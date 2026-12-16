@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Depot">
+<title>Depot</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f2f5f7;--card:#fff;--ink:#14222e;--mute:#5d6e7c;--line:#d5dee5;--up:#087f6b;--down:#c23b50}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101b24;--card:#172631;--ink:#e8eff4;--mute:#93a6b5;--line:#2a3d4b;--up:#35c2a3;--down:#f0687c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:2.3rem;margin:0;letter-spacing:-.02em}
+h2{font-size:1rem;margin:24px 0 8px}
+p{margin:4px 0}small{color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}
+#chart{height:52vh;min-height:300px;background:var(--card);border-radius:8px;overflow:hidden}
+#tfs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;min-width:0}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.row .pick{flex:1;display:flex;justify-content:space-between;gap:8px;background:none;border:0;text-align:left;padding:12px 4px}
+.row .pick span:last-child{text-align:right}
+.row .del{background:none;border:0;color:var(--mute)}
+.row.on{background:var(--card)}
+form{display:grid;gap:8px}
+summary{margin-top:24px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<small>Depotwert</small>
+<h1 id="total">–</h1>
+<p id="pl"></p>
+<p><small id="status">Noch nicht verbunden</small></p>
+
+<h2 id="title">Chart</h2>
+<div id="tfs"></div>
+<div id="chart"></div>
+
+<h2>Positionen</h2>
+<div id="list"></div>
+
+<h2>Position hinzufügen</h2>
+<form id="add">
+<input name="sym" placeholder="US-Kürzel, z. B. AAPL" autocapitalize="characters" autocomplete="off" required>
+<input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
+<input name="buy" placeholder="Kaufkurs je Aktie in €" inputmode="decimal" required>
+<button>Position speichern</button>
+<small>Ein vorhandenes Kürzel wird mit den neuen Werten überschrieben.</small>
+</form>
+
+<details id="setup">
+<summary>Alpaca-Zugang</summary>
+<form id="keys">
+<input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
+<input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
+<button>Zugang speichern</button>
+<small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
+</form>
+</details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{status('Speichern nicht möglich (privater Modus?)')}};
+// [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
+const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
+let pos=load('pos',[]),keys=load('keys',null),sym=pos[0]?.sym,tf=TFS[load('tf',1)]?load('tf',1):1;
+let price={},bars=[],rate=null,ws,seq=0;
+
+function status(t){$('status').textContent=t}
+const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const local=t=>t-new Date(t*1000).getTimezoneOffset()*60;
+
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const chart=LightweightCharts.createChart($('chart'),{autoSize:true,localization:{locale:'de-DE'}});
+const series=chart.addCandlestickSeries();
+function theme(){
+ chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+ const u=css('--up'),d=css('--down');
+ series.applyOptions({upColor:u,downColor:d,wickUpColor:u,wickDownColor:d,borderVisible:false});
+}
+theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+
+async function api(path){
+ const r=await fetch('https://data.alpaca.markets/v2/stocks/'+path,{headers:{'APCA-API-KEY-ID':keys.key,'APCA-API-SECRET-KEY':keys.secret}});
+ if(!r.ok)throw Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status);
+ return r.json();
+}
+const candle=b=>({time:local(b.time),open:b.o*rate,high:b.h*rate,low:b.l*rate,close:b.c*rate});
+function draw(){if(rate)series.setData(bars.map(candle))}
+
+async function loadBars(fit){
+ const n=++seq,[label,name,sec,days]=TFS[tf];
+ $('title').textContent=sym?sym+' in €, '+label+' je Kerze':'Chart';
+ if(fit){bars=[];series.setData([])}
+ if(!keys||!sym)return;
+ const start=days?new Date(Date.now()-days*864e5).toISOString():'2016-01-01';
+ try{
+  const j=await api(`${sym}/bars?timeframe=${name}&start=${start}&limit=1000&sort=desc&feed=iex&adjustment=split`);
+  if(n!==seq)return;
+  bars=(j.bars||[]).reverse().map(b=>({time:Date.parse(b.t)/1000,o:b.o,h:b.h,l:b.l,c:b.c}));
+  chart.applyOptions({timeScale:{timeVisible:sec>0}});
+  draw();
+  if(fit)chart.timeScale().fitContent();
+  if(!bars.length)status('Keine Kursdaten für '+sym);
+ }catch(e){if(n===seq)status(e.message)}
+}
+
+async function loadPrices(){
+ if(!keys||!pos.length)return;
+ try{
+  const j=await api('trades/latest?feed=iex&symbols='+pos.map(p=>p.sym).join(','));
+  for(const s in j.trades)price[s]=j.trades[s].p;
+  render();
+ }catch(e){status(e.message)}
+}
+
+async function loadRate(){
+ try{
+  const j=await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')).json();
+  rate=j.rates.EUR;render();draw();
+ }catch{status('Wechselkurs nicht erreichbar')}
+}
+
+function live(t){
+ price[t.S]=t.p;render();
+ const sec=TFS[tf][2];
+ if(t.S!==sym||!sec||!rate||!bars.length||t.s<100)return;
+ const time=Math.floor(Date.parse(t.t)/1000/sec)*sec;
+ let b=bars[bars.length-1];
+ if(time<b.time)return;
+ if(time>b.time)bars.push(b={time,o:t.p,h:t.p,l:t.p,c:t.p});
+ else{b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p}
+ series.update(candle(b));
+}
+
+function connect(){
+ if(ws){ws.onclose=null;ws.close()}
+ if(!keys)return;
+ let denied=false;
+ ws=new WebSocket('wss://stream.data.alpaca.markets/v2/iex');
+ ws.onopen=()=>ws.send(JSON.stringify({action:'auth',...keys}));
+ ws.onmessage=e=>{for(const m of JSON.parse(e.data)){
+  if(m.T==='t')live(m);
+  else if(m.msg==='authenticated'){status('Live verbunden (IEX)');subscribe()}
+  else if(m.T==='error'){denied=m.code===402;status('Live-Stream: '+m.msg)}
+ }};
+ ws.onclose=()=>{if(!denied){status('Verbindung unterbrochen, neuer Versuch …');setTimeout(connect,5000)}};
+}
+function subscribe(){
+ if(ws?.readyState===1&&pos.length)ws.send(JSON.stringify({action:'subscribe',trades:pos.slice(0,30).map(p=>p.sym)}));
+}
+
+function gain(value,cost){
+ const d=value-cost;
+ return `<span class="${d<0?'down':'up'}">${d>=0?'+':''}${eur(d)} (${(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</span>`;
+}
+function render(){
+ let value=0,cost=0,full=pos.length>0;
+ $('list').innerHTML=pos.length?'':'<small>Noch keine Positionen. Trage unten deine erste ein.</small>';
+ for(const p of pos){
+  const known=rate&&price[p.sym],v=known?p.qty*price[p.sym]*rate:0;
+  if(known){value+=v;cost+=p.qty*p.buy}else full=false;
+  const row=document.createElement('div');
+  row.className='row'+(p.sym===sym?' on':'');
+  row.innerHTML=`<button class="pick"><span><b>${p.sym}</b><br><small>${p.qty.toLocaleString('de-DE')} Stück, Kauf ${eur(p.buy)}</small></span><span>${known?eur(v)+'<br>'+gain(v,p.qty*p.buy):'–'}</span></button><button class="del" aria-label="${p.sym} löschen">✕</button>`;
+  row.querySelector('.pick').onclick=()=>{sym=p.sym;render();loadBars(true)};
+  row.querySelector('.del').onclick=()=>{
+   if(!confirm(p.sym+' löschen?'))return;
+   pos=pos.filter(x=>x!==p);save('pos',pos);
+   if(sym===p.sym){sym=pos[0]?.sym;loadBars(true)}
+   render();connect();
+  };
+  $('list').append(row);
+ }
+ $('total').textContent=full?eur(value):'–';
+ $('pl').innerHTML=full?gain(value,cost):'';
+}
+
+TFS.forEach((t,i)=>{
+ const b=document.createElement('button');
+ b.textContent=t[0];b.setAttribute('aria-pressed',i===tf);
+ b.onclick=()=>{tf=i;save('tf',i);[...$('tfs').children].forEach((x,k)=>x.setAttribute('aria-pressed',k===i));loadBars(true)};
+ $('tfs').append(b);
+});
+$('add').onsubmit=e=>{
+ e.preventDefault();
+ const f=e.target,num=s=>Number(s.trim().replace(',','.'));
+ const p={sym:f.sym.value.trim().toUpperCase(),qty:num(f.qty.value),buy:num(f.buy.value)};
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!(p.qty>0)||!(p.buy>0))return alert('Bitte Kürzel und positive Zahlen ohne Tausenderpunkt eingeben, z. B. 1250,50');
+ pos=[...pos.filter(x=>x.sym!==p.sym),p];save('pos',pos);
+ sym=p.sym;f.reset();render();loadPrices();loadBars(true);connect();
+};
+$('keys').onsubmit=e=>{
+ e.preventDefault();
+ keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
+ e.target.reset();$('setup').open=false;start();
+};
+function start(){loadPrices();loadBars(true);connect()}
+
+$('setup').open=!keys;
+render();loadRate();start();
+setInterval(()=>{if(!document.hidden){loadPrices();loadBars(false)}},30000);
+setInterval(loadRate,36e5);
+</script>
+</body>
+</html>
