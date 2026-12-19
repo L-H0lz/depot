@@ -47,12 +47,20 @@ form{display:grid;gap:8px}
 #hr button{padding:4px 8px;font-size:.72rem}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort{width:100%;margin-bottom:8px}
+[hidden]{display:none!important}
+#q{width:100%;margin-bottom:4px}
+#results button{display:block;width:100%;text-align:left;margin-top:2px}
+#results p{margin:4px 0}
+#acts{display:flex;gap:6px;margin:6px 0 8px}
+#acts button{flex:1}
 #wform{grid-template-columns:1fr auto;margin-top:8px}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
 <body>
 <main>
+<input id="q" type="search" placeholder="Aktie suchen: Ticker oder Name" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+<div id="results"></div>
 <small>Depotwert</small>
 <h1 id="total">–</h1>
 <p id="pl"></p>
@@ -60,6 +68,8 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <p><small id="market"></small></p>
 
 <h2 id="title">Chart</h2>
+<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
+<form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button></div></div>
 <form id="goal" style="grid-template-columns:1fr auto auto;margin-top:8px">
@@ -116,7 +126,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
 let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=(pos[0]||watch[0])?.sym,tf=TFS[load('tf',1)]?load('tf',1):1;
-let prev={},price={},bars=[],rate=null,ws,seq=0;
+let viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
 
 let clock=null;
 async function loadClock(){
@@ -221,7 +231,7 @@ function goalText(p){
  return `<br><small>${t}</small>`;
 }
 function setTitle(){
- const n=[...pos,...watch].find(p=>p.sym===sym)?.name;
+ const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
  $('title').textContent=sym?(n?n+' ('+sym+')':sym)+' in €, '+TFS[tf][0]+' je Kerze':'Chart';
 }
 const asc=a=>a.filter((x,i)=>!i||x.time>a[i-1].time);
@@ -332,7 +342,7 @@ function connect(){
  ws.onclose=()=>{if(!denied){setStatus('Verbindung unterbrochen, neuer Versuch …');setTimeout(connect,5000)}};
 }
 function subscribe(){
- const syms=[...new Set([...pos,...watch].map(p=>p.sym))].slice(0,30);
+ const syms=[...new Set([...pos,...watch,...(viewed?[viewed]:[])].map(p=>p.sym))].slice(0,30);
  if(ws?.readyState===1&&syms.length)ws.send(JSON.stringify({action:'subscribe',trades:syms}));
 }
 
@@ -378,6 +388,70 @@ $('histbox').addEventListener('toggle',()=>{
  $('hr').append(b);
 });
 const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
+const cleanName=n=>(n||'').replace(/\s+(Common Stock|Common Shares|Ordinary Shares?|Capital Stock|American Depositary (Shares?|Receipts?))\b.*$/i,'');
+// Suchliste: alle aktiven US-Aktien und ETFs von Alpaca (ohne OTC), einmal pro Woche neu geladen
+async function loadAssets(){
+ if(!keys)return;
+ const c=load('assets',null);
+ if(c?.list?.length&&Date.now()-c.t<6048e5){assets=c.list;return}
+ try{
+  const r=await fetch('https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity',{headers:{'APCA-API-KEY-ID':keys.key,'APCA-API-SECRET-KEY':keys.secret}});
+  if(!r.ok)throw Error('Status '+r.status);
+  const j=await r.json();
+  assets=j.filter(a=>a.tradable&&a.exchange!=='OTC'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(a.symbol)).map(a=>[a.symbol,cleanName(a.name)]);
+  assetsErr='';save('assets',{t:Date.now(),list:assets});
+ }catch(e){assetsErr=e.message}
+ showResults();
+}
+function search(q){
+ q=q.trim().toLowerCase();
+ if(!q)return[];
+ const out=[];
+ for(const a of assets){
+  const t=a[0].toLowerCase(),n=a[1].toLowerCase();
+  const sc=t===q?0:t.startsWith(q)?1:n.startsWith(q)?2:n.includes(' '+q)?3:t.includes(q)||n.includes(q)?4:9;
+  if(sc<9)out.push([sc,a]);
+ }
+ return out.sort((x,y)=>x[0]-y[0]||x[1][0].length-y[1][0].length).slice(0,8).map(x=>x[1]);
+}
+function showResults(){
+ const box=$('results'),q=$('q').value.trim();
+ box.innerHTML='';
+ if(!q)return;
+ const note=t=>{const p=document.createElement('p');p.innerHTML='<small></small>';p.firstChild.textContent=t;box.append(p)};
+ if(!keys)return note('Bitte zuerst den Alpaca-Zugang eintragen.');
+ if(!assets.length)return note(assetsErr?'Die Suchliste konnte nicht geladen werden ('+assetsErr+'). Tickereingabe unter „Position hinzufügen“ funktioniert weiter.':'Suchliste wird geladen …');
+ const res=search(q);
+ if(!res.length)return note('Nichts gefunden.');
+ for(const a of res){
+  const b=document.createElement('button');
+  b.type='button';
+  b.innerHTML='<b></b> <small></small>';
+  b.firstChild.textContent=a[0];b.lastChild.textContent=a[1];
+  b.onclick=()=>pick(a);
+  box.append(b);
+ }
+}
+function pick(a){
+ const old=viewed;
+ viewed={sym:a[0],name:a[1]};
+ sym=a[0];$('q').value='';$('results').innerHTML='';$('qform').hidden=true;
+ render();loadBars(true);
+ // Live-Kurse für den angesehenen Wert; der zuvor angesehene wird abgemeldet, falls er sonst nicht gebraucht wird
+ if(ws?.readyState===1){
+  const keep=s=>pos.some(p=>p.sym===s)||watch.some(w=>w.sym===s);
+  if(old&&old.sym!==viewed.sym&&!keep(old.sym))ws.send(JSON.stringify({action:'unsubscribe',trades:[old.sym]}));
+  if(!keep(viewed.sym))ws.send(JSON.stringify({action:'subscribe',trades:[viewed.sym]}));
+ }
+}
+function updateActs(){
+ $('acts').hidden=!sym;
+ if(!sym)return;
+ $('actPos').textContent=pos.some(p=>p.sym===sym)?'Nachkauf erfassen':'Position anlegen';
+ const on=watch.some(w=>w.sym===sym);
+ $('actWatch').textContent=on?'Auf Watchlist ✓':'Zur Watchlist';
+ $('actWatch').disabled=on;
+}
 function mkRow(p,sub,right,onDel){
  const row=document.createElement('div');
  row.className='row'+(p.sym===sym?' on':'');
@@ -424,6 +498,7 @@ function render(){
    render();connect();
   }));
  }
+ updateActs();
 }
 
 TFS.forEach((t,i)=>{
@@ -437,21 +512,32 @@ const modeText=()=>{mb.textContent=lineMode?'Kerzen':'Linie'};
 modeText();
 mb.onclick=()=>{lineMode=!lineMode;save('line',lineMode);applyMode();modeText()};
 $('tfs').append(mb);
-$('add').onsubmit=async e=>{
- e.preventDefault();
- const f=e.target,num=s=>Number(s.trim().replace(',','.'));
- const p={sym:f.sym.value.trim().toUpperCase().replace(/^\$/,'').replace('-','.'),qty:num(f.qty.value),buy:num(f.buy.value)};
- if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!(p.qty>0)||!(p.buy>0))return alert('Bitte Kürzel und positive Zahlen ohne Tausenderpunkt eingeben, z. B. 1250,50');
- const name=await lookup(p.sym);
- if(name===null)return alert('Alpaca kennt den Ticker '+p.sym+' nicht.');
+async function addPos(symRaw,qtyRaw,buyRaw){
+ const num=v=>Number(v.trim().replace(',','.'));
+ const p={sym:symRaw.trim().toUpperCase().replace(/^\$/,'').replace('-','.'),qty:num(qtyRaw),buy:num(buyRaw)};
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!(p.qty>0)||!(p.buy>0)){alert('Bitte Kürzel und positive Zahlen ohne Tausenderpunkt eingeben, z. B. 1250,50');return false}
+ const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
+ if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
  const old=pos.find(x=>x.sym===p.sym);
  p.target=old?.target;p.pct=old?.pct;
  // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
  if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
  pos=[...pos.filter(x=>x.sym!==p.sym),p];save('pos',pos);
- sym=p.sym;f.reset();render();loadPrices();loadBars(true);connect();
-};
+ sym=p.sym;render();loadPrices();loadBars(true);connect();
+ return true;
+}
+async function addWatch(raw){
+ const s=raw.trim().toUpperCase().replace(/^\$/,'').replace('-','.');
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)){alert('Bitte einen US-Ticker eingeben, z. B. TSLA');return false}
+ if(watch.some(w=>w.sym===s)){alert(s+' steht schon auf der Watchlist.');return false}
+ const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
+ if(name===null){alert('Alpaca kennt den Ticker '+s+' nicht.');return false}
+ watch.push({sym:s,name});save('watch',watch);
+ sym=s;render();loadPrices();loadBars(true);connect();
+ return true;
+}
+$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value))f.reset()};
 $('goal').onsubmit=e=>{
  e.preventDefault();
  const p=pos.find(x=>x.sym===sym),raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),t=Number(raw.replace(',','.')),pct=e.target.elements.unit.value==='pct';
@@ -460,22 +546,18 @@ $('goal').onsubmit=e=>{
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;save('pos',pos);render();
 };
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
-$('wform').onsubmit=async e=>{
- e.preventDefault();
- const f=e.target,s=f.sym.value.trim().toUpperCase().replace(/^\$/,'').replace('-','.');
- if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s))return alert('Bitte einen US-Ticker eingeben, z. B. TSLA');
- if(watch.some(w=>w.sym===s))return alert(s+' steht schon auf der Watchlist.');
- const name=await lookup(s);
- if(name===null)return alert('Alpaca kennt den Ticker '+s+' nicht.');
- watch.push({sym:s,name});save('watch',watch);
- sym=s;f.reset();render();loadPrices();loadBars(true);connect();
-};
+$('wform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addWatch(f.sym.value))f.reset()};
+$('q').oninput=showResults;
+$('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
+$('actPos').onclick=()=>{const f=$('qform');f.hidden=!f.hidden;if(!f.hidden)f.elements.qty.focus()};
+$('actWatch').onclick=()=>addWatch(sym);
+$('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value)){f.reset();f.hidden=true}};
 $('keys').onsubmit=e=>{
  e.preventDefault();
  keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
  e.target.reset();$('setup').open=false;start();
 };
-function start(){loadClock();fillNames();loadPrices();loadBars(true);connect()}
+function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
 $('setup').open=!keys;
 $('addbox').open=!pos.length;
