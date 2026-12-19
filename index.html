@@ -43,6 +43,9 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row .del{background:none;border:0;color:var(--mute)}
 .row.on{background:var(--card)}
 form{display:grid;gap:8px}
+#hr{display:flex;gap:3px;margin-bottom:8px}
+#hr button{padding:4px 8px;font-size:.72rem}
+#hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort{width:100%;margin-bottom:8px}
 #wform{grid-template-columns:1fr auto;margin-top:8px}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
@@ -54,6 +57,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <h1 id="total">–</h1>
 <p id="pl"></p>
 <p><small id="status">Noch nicht verbunden</small></p>
+<p><small id="market"></small></p>
 
 <h2 id="title">Chart</h2>
 <div id="tfs"></div>
@@ -74,6 +78,14 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <summary>Watchlist</summary>
 <div id="wlist"></div>
 <form id="wform"><input name="sym" placeholder="US-Kürzel, z. B. TSLA" autocapitalize="characters" autocomplete="off" required><button>Beobachten</button></form>
+</details>
+
+<details id="histbox">
+<summary>Depotverlauf</summary>
+<div id="hr"></div>
+<div id="hchart"></div>
+<p><small id="hnote"></small></p>
+<p><small>Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).</small></p>
 </details>
 
 <details id="addbox">
@@ -106,6 +118,33 @@ const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,4
 let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=(pos[0]||watch[0])?.sym,tf=TFS[load('tf',1)]?load('tf',1):1;
 let prev={},price={},bars=[],rate=null,ws,seq=0;
 
+let clock=null;
+async function loadClock(){
+ if(keys){
+  try{
+   const r=await fetch('https://paper-api.alpaca.markets/v2/clock',{headers:{'APCA-API-KEY-ID':keys.key,'APCA-API-SECRET-KEY':keys.secret}});
+   if(r.ok)clock=await r.json();
+  }catch{}
+ }
+ showMarket();
+}
+function showMarket(){
+ const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
+ const g=t=>f.find(x=>x.type===t).value;
+ const mins=(+g('hour')%24)*60+ +g('minute'),weekday=!['Sat','Sun'].includes(g('weekday'));
+ const hm=iso=>new Date(iso).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ const day=iso=>new Date(iso).toLocaleDateString('de-DE',{weekday:'short'});
+ const open=clock?clock.is_open:weekday&&mins>=570&&mins<960;
+ const dot=c=>`<span style="color:${c}">●</span> `;
+ let h;
+ if(open)h=dot('var(--up)')+'US-Börse geöffnet'+(clock?', bis '+hm(clock.next_close)+' Uhr':'');
+ else{
+  const ext=weekday?(mins>=240&&mins<570?'Vorbörse':mins>=960&&mins<1200?'Nachbörse':''):'';
+  h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'US-Börse geschlossen';
+  if(clock)h+=', öffnet '+day(clock.next_open)+' '+hm(clock.next_open)+' Uhr';
+ }
+ $('market').innerHTML=h;
+}
 function status(t){$('status').textContent=t}
 const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const local=t=>t-new Date(t*1000).getTimezoneOffset()*60;
@@ -116,10 +155,18 @@ const series=chart.addCandlestickSeries();
 const vol=chart.addHistogramSeries({priceScaleId:'',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
 vol.priceScale().applyOptions({scaleMargins:{top:.8,bottom:0}});
 series.priceScale().applyOptions({scaleMargins:{top:.2,bottom:.25}});
+let lineMode=load('line',false);
+const lineSeries=chart.addLineSeries({lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,visible:lineMode});
+function applyMode(){
+ const u=css('--up'),d=css('--down'),t='rgba(0,0,0,0)';
+ // Im Linienmodus bleiben die Kerzen unsichtbar im Hintergrund, damit Skala und Linien (Ziel, Kauf) unverändert funktionieren
+ series.applyOptions(lineMode?{upColor:t,downColor:t,wickUpColor:t,wickDownColor:t,borderVisible:false}:{upColor:u,downColor:d,wickUpColor:u,wickDownColor:d,borderVisible:false});
+ lineSeries.applyOptions({visible:lineMode,color:u});
+}
 function theme(){
  chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
  const u=css('--up'),d=css('--down');
- series.applyOptions({upColor:u,downColor:d,wickUpColor:u,wickDownColor:d,borderVisible:false});
+ applyMode();
 }
 chart.applyOptions({rightPriceScale:{minimumWidth:76}});
 // iOS: verhindert, dass eine Zwei-Finger-Geste die Seite bzw. den Tab verkleinert
@@ -208,6 +255,7 @@ function draw(){
  if(!rate||!bars.length)return;
  series.setData(bars.map(candle));
  vol.setData(bars.map(volPoint));
+ lineSeries.setData(bars.map(b=>({time:local(b.time),value:b.c*rate})));
  $('zoom').style.bottom=chart.timeScale().height()+10+'px';
  const k=sym+'|'+TFS[tf][1];
  if(shown!==k){shown=k;restoreView()}
@@ -226,7 +274,7 @@ addEventListener('pagehide',saveView);
 async function loadBars(fit){
  const n=++seq,[,name,sec,days]=TFS[tf];
  setTitle();
- if(fit){showInput();showTarget();saveView();shown=null;bars=[];series.setData([]);vol.setData([]);setFixed(null)}
+ if(fit){showInput();showTarget();saveView();shown=null;bars=[];series.setData([]);lineSeries.setData([]);vol.setData([]);setFixed(null)}
  if(!keys||!sym)return;
  const start=days?new Date(Date.now()-days*864e5).toISOString():'2016-01-01';
  try{
@@ -266,7 +314,7 @@ function live(t){
  if(time<b.time)return;
  if(time>b.time)bars.push(b={time,o:t.p,h:t.p,l:t.p,c:t.p,v:t.s});
  else{b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p;b.v+=t.s}
- series.update(candle(b));vol.update(volPoint(b));
+ series.update(candle(b));vol.update(volPoint(b));lineSeries.update({time:local(b.time),value:b.c*rate});
 }
 
 function connect(){
@@ -291,6 +339,43 @@ function gain(value,cost){
  const d=value-cost;
  return `<span class="${d<0?'down':'up'}">${d>=0?'+':''}${eur(d)} (${(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</span>`;
 }
+// Depotverlauf: Wert und Einstand werden festgehalten, solange die App offen ist
+function compact(h){
+ const cut=Date.now()-14*864e5,keep=[],perDay={};
+ for(const p of h){if(p.t>=cut)keep.push(p);else perDay[new Date(p.t).toDateString()]=p}
+ return[...Object.values(perDay),...keep].sort((a,b)=>a.t-b.t);
+}
+let hist=compact(load('hist',[])),hchart,hv,hc,hrange=load('hrange','1w');
+function record(v,c){
+ const l=hist[hist.length-1],now=Date.now();
+ if(l&&now-l.t<6e5)return;
+ if(l&&Math.abs(l.v-v)<.005&&Math.abs(l.c-c)<.005&&now-l.t<216e5)return;
+ hist=compact([...hist,{t:now,v:Math.round(v*100)/100,c:Math.round(c*100)/100}]);
+ save('hist',hist);drawHist(false);
+}
+function drawHist(fit){
+ if(!hchart)return;
+ const from=hrange==='1d'?Date.now()-864e5:hrange==='1w'?Date.now()-7*864e5:0;
+ const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:p[k]}));
+ hv.setData(pt('v'));hc.setData(pt('c'));
+ if(fit)hchart.timeScale().fitContent();
+ $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
+}
+$('histbox').addEventListener('toggle',()=>{
+ if(!$('histbox').open||hchart)return;
+ const fmt={type:'custom',formatter:v=>eur(v)};
+ hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true},
+  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+ hv=hchart.addLineSeries({color:css('--up'),lineWidth:2,priceFormat:fmt});
+ hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
+ drawHist(true);
+});
+[['1 T','1d'],['1 W','1w'],['Alles','all']].forEach(([t,r])=>{
+ const b=document.createElement('button');
+ b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
+ b.onclick=()=>{hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
+ $('hr').append(b);
+});
 const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
 function mkRow(p,sub,right,onDel){
  const row=document.createElement('div');
@@ -312,6 +397,7 @@ function render(){
  });
  const known=items.filter(i=>i.ok),value=known.reduce((a,i)=>a+i.v,0),cost=known.reduce((a,i)=>a+i.cost,0);
  const full=pos.length>0&&known.length===pos.length;
+ if(full)record(value,cost);
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
  $('list').innerHTML=pos.length?'':'<small>Noch keine Positionen. Lege unten deine erste an.</small>';
@@ -345,6 +431,11 @@ TFS.forEach((t,i)=>{
  b.onclick=()=>{tf=i;save('tf',i);[...$('tfs').children].forEach((x,k)=>x.setAttribute('aria-pressed',k===i));loadBars(true)};
  $('tfs').append(b);
 });
+const mb=document.createElement('button');
+const modeText=()=>{mb.textContent=lineMode?'Kerzen':'Linie'};
+modeText();
+mb.onclick=()=>{lineMode=!lineMode;save('line',lineMode);applyMode();modeText()};
+$('tfs').append(mb);
 $('add').onsubmit=async e=>{
  e.preventDefault();
  const f=e.target,num=s=>Number(s.trim().replace(',','.'));
@@ -383,7 +474,7 @@ $('keys').onsubmit=e=>{
  keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
  e.target.reset();$('setup').open=false;start();
 };
-function start(){fillNames();loadPrices();loadBars(true);connect()}
+function start(){loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
 $('setup').open=!keys;
 $('addbox').open=!pos.length;
@@ -391,6 +482,8 @@ $('sort').value=sortBy;
 render();loadRate();start();
 setInterval(()=>{if(!document.hidden){loadPrices();loadBars(false)}},30000);
 setInterval(loadRate,36e5);
+setInterval(showMarket,6e4);
+setInterval(loadClock,3e5);
 </script>
 </body>
 </html>
