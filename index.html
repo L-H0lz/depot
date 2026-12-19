@@ -50,7 +50,7 @@ form{display:grid;gap:8px}
 #hr{display:flex;gap:3px;margin-bottom:8px}
 #hr button{padding:4px 8px;font-size:.72rem}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-#sort{width:100%;margin-bottom:8px}
+#sort,#wsort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
 #addbtn{display:block;margin:8px 0 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
 #modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
@@ -110,6 +110,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </div>
 <div id="watchview" hidden>
 <h2>Watchlist</h2>
+<select id="wsort" aria-label="Sortierung der Watchlist"><option value="neu">Zuletzt hinzugefügt</option><option value="abc">Alphabet</option><option value="wert_ab">Wert (absteigend)</option><option value="wert_auf">Wert (aufsteigend)</option><option value="aenderung">Größte Veränderung (24 h)</option></select>
 <div id="wlist"></div>
 </div>
 <div id="chartview" hidden>
@@ -483,6 +484,20 @@ function updateActs(){
  $('actWatch').textContent=on?'Auf Watchlist ✓':'Zur Watchlist';
  $('actWatch').disabled=on;
 }
+let wsortBy=load('wsort','neu');
+// Watchlist sortieren; unbekannte Werte stehen immer am Ende. Veränderung = Abstand zum Vortagesschluss (Betrag).
+function sortedWatch(){
+ const it=watch.map((w,i)=>{
+  const px=price[w.sym],pv=prev[w.sym],ok=!!(rate&&px);
+  return{w,i,v:ok?px*rate:null,ch:ok&&pv?Math.abs(px/pv-1):null};
+ });
+ const num=(f,dir)=>(a,b)=>{const x=f(a),y=f(b);if(x===null||y===null)return x===y?0:x===null?1:-1;return dir*(y-x)};
+ const by={
+  abc:(a,b)=>(a.w.name||a.w.sym).localeCompare(b.w.name||b.w.sym,'de'),
+  wert_ab:num(o=>o.v,1),wert_auf:num(o=>o.v,-1),aenderung:num(o=>o.ch,1)
+ }[wsortBy]||((a,b)=>b.i-a.i);
+ return it.sort(by).map(o=>o.w);
+}
 function mkRow(p,sub,right,onDel){
  const row=document.createElement('div');
  row.className='row';
@@ -521,7 +536,7 @@ function render(){
  $('pl').innerHTML=full?gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">Heute ${dayAll>=0?'+':''}${eur(dayAll)}</span>`):'';
  showTarget();
  $('wlist').innerHTML=watch.length?'':'<small>Noch nichts auf der Watchlist.</small>';
- for(const w of watch){
+ for(const w of sortedWatch()){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
   $('wlist').append(mkRow(w,'',ok?eur(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',()=>{
    watch=watch.filter(x=>x!==w);save('watch',watch);
@@ -594,6 +609,7 @@ $('watchbtn').onclick=()=>{
  backTo='home';setView('watch');
 };
 addEventListener('popstate',goBack);
+$('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
 $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
@@ -609,6 +625,7 @@ function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true
 
 $('setup').open=!keys;
 $('sort').value=sortBy;
+$('wsort').value=wsortBy;
 render();loadRate();start();
 setInterval(()=>{if(!document.hidden){loadPrices();if(view==='chart')loadBars(false)}},30000);
 setInterval(loadRate,36e5);
