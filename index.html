@@ -387,7 +387,7 @@ function record(v,c){
 }
 function drawHist(fit){
  if(!hchart)return;
- const from=hrange==='1d'?Date.now()-864e5:hrange==='1w'?Date.now()-7*864e5:0;
+ const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
  const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:p[k]}));
  hv.setData(asc(pt('v')));hc.setData(asc(pt('c')));
  if(fit)hchart.timeScale().fitContent();
@@ -401,7 +401,7 @@ function drawHist(fit){
  hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
  drawHist(true);
 }
-[['1 T','1d'],['1 W','1w'],['Alles','all']].forEach(([t,r])=>{
+[['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']].forEach(([t,r])=>{
  const b=document.createElement('button');
  b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
  b.onclick=()=>{hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
