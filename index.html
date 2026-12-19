@@ -112,7 +112,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <script>
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{status('Speichern nicht möglich (privater Modus?)')}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus('Speichern nicht möglich (privater Modus?)')}};
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
 let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=(pos[0]||watch[0])?.sym,tf=TFS[load('tf',1)]?load('tf',1):1;
@@ -145,7 +145,7 @@ function showMarket(){
  }
  $('market').innerHTML=h;
 }
-function status(t){$('status').textContent=t}
+function setStatus(t){$('status').textContent=t}
 const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const local=t=>t-new Date(t*1000).getTimezoneOffset()*60;
 
@@ -165,7 +165,6 @@ function applyMode(){
 }
 function theme(){
  chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
- const u=css('--up'),d=css('--down');
  applyMode();
 }
 chart.applyOptions({rightPriceScale:{minimumWidth:76}});
@@ -208,8 +207,8 @@ function showTarget(){
 }
 function showInput(){
  const p=pos.find(x=>x.sym===sym),v=p?.pct||p?.target;
- $('goal').target.value=v?String(v).replace('.',','):'';
- $('goal').unit.value=p?.pct?'pct':'eur';
+ $('goal').elements.target.value=v?String(v).replace('.',','):'';
+ $('goal').elements.unit.value=p?.pct?'pct':'eur';
 }
 function goalText(p){
  const goal=targetOf(p);
@@ -225,6 +224,7 @@ function setTitle(){
  const n=[...pos,...watch].find(p=>p.sym===sym)?.name;
  $('title').textContent=sym?(n?n+' ('+sym+')':sym)+' in €, '+TFS[tf][0]+' je Kerze':'Chart';
 }
+const asc=a=>a.filter((x,i)=>!i||x.time>a[i-1].time);
 const volPoint=b=>({time:local(b.time),value:b.v,color:(b.c>=b.o?css('--up'):css('--down'))+'55'});
 const candle=b=>({time:local(b.time),open:b.o*rate,high:b.h*rate,low:b.l*rate,close:b.c*rate});
 // Ansicht je Position und Intervall: Zeitachse relativ zur neuesten Kerze, Preisbereich nur bei eigenem Zoom
@@ -253,9 +253,9 @@ function restoreView(){
 }
 function draw(){
  if(!rate||!bars.length)return;
- series.setData(bars.map(candle));
- vol.setData(bars.map(volPoint));
- lineSeries.setData(bars.map(b=>({time:local(b.time),value:b.c*rate})));
+ series.setData(asc(bars.map(candle)));
+ vol.setData(asc(bars.map(volPoint)));
+ lineSeries.setData(asc(bars.map(b=>({time:local(b.time),value:b.c*rate}))));
  $('zoom').style.bottom=chart.timeScale().height()+10+'px';
  const k=sym+'|'+TFS[tf][1];
  if(shown!==k){shown=k;restoreView()}
@@ -283,8 +283,8 @@ async function loadBars(fit){
   bars=(j.bars||[]).reverse().map(b=>({time:Date.parse(b.t)/1000,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}));
   chart.applyOptions({timeScale:{timeVisible:sec>0}});
   draw();
-  if(!bars.length)status('Keine Kursdaten für '+sym);
- }catch(e){if(n===seq)status(e.message)}
+  if(!bars.length)setStatus('Keine Kursdaten für '+sym);
+ }catch(e){if(n===seq)setStatus(e.message)}
 }
 
 async function loadPrices(){
@@ -295,26 +295,27 @@ async function loadPrices(){
   const m=j.snapshots||j;
   for(const k in m){const x=m[k];if(!x)continue;if(x.latestTrade)price[k]=x.latestTrade.p;if(x.prevDailyBar)prev[k]=x.prevDailyBar.c}
   render();
- }catch(e){status(e.message)}
+ }catch(e){setStatus(e.message)}
 }
 
 async function loadRate(){
  try{
   const j=await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')).json();
   rate=j.rates.EUR;render();draw();
- }catch{status('Wechselkurs nicht erreichbar')}
+ }catch{setStatus('Wechselkurs nicht erreichbar')}
 }
 
 function live(t){
  price[t.S]=t.p;render();
  const sec=TFS[tf][2];
  if(t.S!==sym||!sec||!rate||!bars.length||t.s<100)return;
- const time=Math.floor(Date.parse(t.t)/1000/sec)*sec;
+ const time=Math.floor(Date.parse(t.t.replace(/(\.\d{3})\d+/,'$1'))/1000/sec)*sec;
+ if(!(time>0))return;
  let b=bars[bars.length-1];
  if(time<b.time)return;
  if(time>b.time)bars.push(b={time,o:t.p,h:t.p,l:t.p,c:t.p,v:t.s});
  else{b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p;b.v+=t.s}
- series.update(candle(b));vol.update(volPoint(b));lineSeries.update({time:local(b.time),value:b.c*rate});
+ try{series.update(candle(b));vol.update(volPoint(b));lineSeries.update({time:local(b.time),value:b.c*rate})}catch{}
 }
 
 function connect(){
@@ -323,12 +324,12 @@ function connect(){
  let denied=false;
  ws=new WebSocket('wss://stream.data.alpaca.markets/v2/iex');
  ws.onopen=()=>ws.send(JSON.stringify({action:'auth',...keys}));
- ws.onmessage=e=>{for(const m of JSON.parse(e.data)){
+ ws.onmessage=e=>{let a;try{a=JSON.parse(e.data)}catch{return}for(const m of Array.isArray(a)?a:[a]){
   if(m.T==='t')live(m);
-  else if(m.msg==='authenticated'){status('Live verbunden (IEX)');subscribe()}
-  else if(m.T==='error'){denied=m.code===402;status('Live-Stream: '+m.msg)}
+  else if(m.msg==='authenticated'){setStatus('Live verbunden (IEX)');subscribe()}
+  else if(m.T==='error'){denied=m.code===402;setStatus('Live-Stream: '+m.msg)}
  }};
- ws.onclose=()=>{if(!denied){status('Verbindung unterbrochen, neuer Versuch …');setTimeout(connect,5000)}};
+ ws.onclose=()=>{if(!denied){setStatus('Verbindung unterbrochen, neuer Versuch …');setTimeout(connect,5000)}};
 }
 function subscribe(){
  const syms=[...new Set([...pos,...watch].map(p=>p.sym))].slice(0,30);
@@ -357,7 +358,7 @@ function drawHist(fit){
  if(!hchart)return;
  const from=hrange==='1d'?Date.now()-864e5:hrange==='1w'?Date.now()-7*864e5:0;
  const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:p[k]}));
- hv.setData(pt('v'));hc.setData(pt('c'));
+ hv.setData(asc(pt('v')));hc.setData(asc(pt('c')));
  if(fit)hchart.timeScale().fitContent();
  $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
 }
@@ -453,7 +454,7 @@ $('add').onsubmit=async e=>{
 };
 $('goal').onsubmit=e=>{
  e.preventDefault();
- const p=pos.find(x=>x.sym===sym),raw=e.target.target.value.replace(/[+%€\s]/g,''),t=Number(raw.replace(',','.')),pct=e.target.unit.value==='pct';
+ const p=pos.find(x=>x.sym===sym),raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),t=Number(raw.replace(',','.')),pct=e.target.elements.unit.value==='pct';
  if(!p)return alert('Bitte zuerst eine Position anlegen.');
  if(raw&&!(t>0))return alert('Bitte eine positive Zahl ohne Tausenderpunkt eingeben, z. B. 1250,50');
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;save('pos',pos);render();
