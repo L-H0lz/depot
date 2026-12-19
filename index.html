@@ -52,6 +52,10 @@ form{display:grid;gap:8px}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
+#addbtn{display:block;margin:8px auto 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
+#modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
+#modal .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
+#modal h2{margin:0 0 4px}
 #top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 #q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
 #homebtn,#watchbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
@@ -89,18 +93,10 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <summary>Positionen</summary>
 <select id="sort" aria-label="Sortierung"><option value="wert">Sortiert nach Wert</option><option value="gewinn">Sortiert nach Gewinn %</option><option value="heute">Sortiert nach Heute %</option><option value="name">Sortiert nach Name</option></select>
 <div id="list"></div>
+<button id="addbtn" type="button" aria-label="Position hinzufügen">+</button>
 </details>
 
-<details id="addbox">
-<summary>Position hinzufügen</summary>
-<form id="add">
-<input name="sym" placeholder="US-Kürzel, z. B. AAPL" autocapitalize="characters" autocomplete="off" required>
-<input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
-<input name="buy" placeholder="Kaufkurs je Aktie in €" inputmode="decimal" required>
-<button>Position speichern</button>
-<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Zum Korrigieren die Position erst mit ✕ löschen.</small>
-</form>
-</details>
+
 
 <details id="setup">
 <summary>Alpaca-Zugang</summary>
@@ -130,6 +126,19 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 
 </div>
 </main>
+<div id="modal" hidden>
+<div class="card" role="dialog" aria-label="Position hinzufügen">
+<h2>Position hinzufügen</h2>
+<form id="add">
+<input name="sym" placeholder="US-Kürzel, z. B. AAPL" autocapitalize="characters" autocomplete="off" required>
+<input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
+<input name="buy" placeholder="Kaufkurs je Aktie in €" inputmode="decimal" required>
+<button>Position speichern</button>
+<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Zum Korrigieren die Position erst mit ✕ löschen.</small>
+</form>
+<button id="cancel" type="button">Abbrechen</button>
+</div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -430,7 +439,7 @@ function showResults(){
  if(!q)return;
  const note=t=>{const p=document.createElement('p');p.innerHTML='<small></small>';p.firstChild.textContent=t;box.append(p)};
  if(!keys)return note('Bitte zuerst den Alpaca-Zugang eintragen.');
- if(!assets.length)return note(assetsErr?'Die Suchliste konnte nicht geladen werden ('+assetsErr+'). Tickereingabe unter „Position hinzufügen“ funktioniert weiter.':'Suchliste wird geladen …');
+ if(!assets.length)return note(assetsErr?'Die Suchliste konnte nicht geladen werden ('+assetsErr+'). Tickereingabe über das Plus bei den Positionen funktioniert weiter.':'Suchliste wird geladen …');
  const res=search(q);
  if(!res.length)return note('Nichts gefunden.');
  for(const a of res){
@@ -562,7 +571,7 @@ async function addWatch(raw){
  render();loadPrices();connect();
  return true;
 }
-$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value))f.reset()};
+$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value)){f.reset();closeAdd()}};
 $('goal').onsubmit=e=>{
  e.preventDefault();
  const p=pos.find(x=>x.sym===sym),raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),t=Number(raw.replace(',','.')),pct=e.target.elements.unit.value==='pct';
@@ -570,6 +579,11 @@ $('goal').onsubmit=e=>{
  if(raw&&!(t>0))return alert('Bitte eine positive Zahl ohne Tausenderpunkt eingeben, z. B. 1250,50');
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;save('pos',pos);render();
 };
+function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus()}
+function closeAdd(){$('modal').hidden=true}
+$('addbtn').onclick=openAdd;
+$('cancel').onclick=closeAdd;
+$('modal').onclick=e=>{if(e.target===$('modal'))closeAdd()};
 $('homebtn').onclick=()=>{
  $('q').value='';$('results').innerHTML='';backTo='home';
  if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
@@ -594,7 +608,6 @@ $('keys').onsubmit=e=>{
 function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
 $('setup').open=!keys;
-$('addbox').open=!pos.length;
 $('sort').value=sortBy;
 render();loadRate();start();
 setInterval(()=>{if(!document.hidden){loadPrices();if(view==='chart')loadBars(false)}},30000);
