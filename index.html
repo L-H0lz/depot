@@ -52,8 +52,11 @@ form{display:grid;gap:8px}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
-#q{display:block;width:80%;margin:0 auto 4px;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
-#results{width:80%;margin:0 auto}
+#top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+#q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
+#homebtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#results{margin-bottom:4px}
+#histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
 #results p{margin:4px 0}
 #acts{display:flex;gap:6px;margin:6px 0 8px}
@@ -64,24 +67,23 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </head>
 <body>
 <main>
+<div id="top"><button id="homebtn" type="button" aria-label="Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
 <input id="q" type="search" placeholder="Aktie suchen: Ticker oder Name" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+</div>
 <div id="results"></div>
+<div id="homeview">
 <small>Depotwert</small>
 <h1 id="total">–</h1>
 <p id="pl"></p>
 <p><small id="status">Noch nicht verbunden</small></p>
 <p><small id="market"></small></p>
 
-<h2 id="title">Chart</h2>
-<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
-<form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
-<div id="tfs"></div>
-<div id="wrap"><div id="chart"></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
-<form id="goal" style="grid-template-columns:1fr auto auto;margin-top:8px">
-<input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
-<select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
-<button>Ziel speichern</button>
-</form>
+<div id="histbox">
+<div id="hr"></div>
+<div id="hchart"></div>
+<p><small id="hnote"></small></p>
+<p><small>Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).</small></p>
+</div>
 
 <details id="posbox" open>
 <summary>Positionen</summary>
@@ -93,14 +95,6 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <summary>Watchlist</summary>
 <div id="wlist"></div>
 <form id="wform"><input name="sym" placeholder="US-Kürzel, z. B. TSLA" autocapitalize="characters" autocomplete="off" required><button>Beobachten</button></form>
-</details>
-
-<details id="histbox">
-<summary>Depotverlauf</summary>
-<div id="hr"></div>
-<div id="hchart"></div>
-<p><small id="hnote"></small></p>
-<p><small>Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).</small></p>
 </details>
 
 <details id="addbox">
@@ -123,6 +117,20 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
 </form>
 </details>
+</div>
+<div id="chartview" hidden>
+<h2 id="title">Chart</h2>
+<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
+<form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
+<div id="tfs"></div>
+<div id="wrap"><div id="chart"></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
+<form id="goal" hidden style="grid-template-columns:1fr auto auto;margin-top:8px">
+<input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
+<select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
+<button>Ziel speichern</button>
+</form>
+
+</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -130,8 +138,8 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus('Speichern nicht möglich (privater Modus?)')}};
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=(pos[0]||watch[0])?.sym,tf=TFS[load('tf',1)]?load('tf',1):1;
-let viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
+let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=TFS[load('tf',1)]?load('tf',1):1;
+let view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
 
 let clock=null;
 async function loadClock(){
@@ -251,7 +259,7 @@ function setFixed(v){
 }
 function saveView(){
  const r=chart.timeScale().getVisibleLogicalRange();
- if(!shown||!bars.length||!r)return;
+ if(!shown||!bars.length||!r||$('chart').clientHeight<50)return;
  const h=$('chart').clientHeight-chart.timeScale().height();
  const manual=fixed||!series.priceScale().options().autoScale;
  const hi=series.coordinateToPrice(h*.2),lo=series.coordinateToPrice(h*.75);
@@ -377,15 +385,14 @@ function drawHist(fit){
  if(fit)hchart.timeScale().fitContent();
  $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
 }
-$('histbox').addEventListener('toggle',()=>{
- if(!$('histbox').open||hchart)return;
+{
  const fmt={type:'custom',formatter:v=>eur(v)};
  hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
  hv=hchart.addLineSeries({color:css('--up'),lineWidth:2,priceFormat:fmt});
  hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
  drawHist(true);
-});
+}
 [['1 T','1d'],['1 W','1w'],['Alles','all']].forEach(([t,r])=>{
  const b=document.createElement('button');
  b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
@@ -440,8 +447,8 @@ function showResults(){
 function pick(a){
  const old=viewed;
  viewed={sym:a[0],name:a[1]};
- sym=a[0];$('q').value='';$('results').innerHTML='';$('qform').hidden=true;
- render();loadBars(true);
+ $('q').value='';$('results').innerHTML='';
+ openChart(a[0]);
  // Live-Kurse für den angesehenen Wert; der zuvor angesehene wird abgemeldet, falls er sonst nicht gebraucht wird
  if(ws?.readyState===1){
   const keep=s=>pos.some(p=>p.sym===s)||watch.some(w=>w.sym===s);
@@ -449,7 +456,18 @@ function pick(a){
   if(!keep(viewed.sym))ws.send(JSON.stringify({action:'subscribe',trades:[viewed.sym]}));
  }
 }
+function setView(v){
+ view=v;$('homeview').hidden=v!=='home';$('chartview').hidden=v!=='chart';
+ try{scrollTo(0,0)}catch{}
+}
+function openChart(s){
+ sym=s;shown=null;$('qform').hidden=true;
+ setView('chart');render();loadBars(true);
+ try{if(history.state?.v!=='chart')history.pushState({v:'chart'},'')}catch{}
+}
+function showHome(){if(view==='chart')saveView();setView('home')}
 function updateActs(){
+ $('goal').hidden=!sym||!pos.some(p=>p.sym===sym);
  $('acts').hidden=!sym;
  if(!sym)return;
  $('actPos').textContent=pos.some(p=>p.sym===sym)?'Nachkauf erfassen':'Position anlegen';
@@ -459,14 +477,14 @@ function updateActs(){
 }
 function mkRow(p,sub,right,onDel){
  const row=document.createElement('div');
- row.className='row'+(p.sym===sym?' on':'');
+ row.className='row';
  row.innerHTML='<button class="pick"><span><b class="nm"></b><br><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
  const nm=row.querySelector('.nm');
  nm.textContent=p.name||p.sym;
  if(p.name)nm.after(' ('+p.sym+')');
  row.querySelector('.sb').innerHTML=sub;
  row.querySelector('.rt').innerHTML=right;
- row.querySelector('.pick').onclick=()=>{sym=p.sym;render();loadBars(true)};
+ row.querySelector('.pick').onclick=()=>openChart(p.sym);
  row.querySelector('.del').onclick=()=>{if(confirm((p.name||p.sym)+' löschen?'))onDel()};
  return row;
 }
@@ -486,7 +504,7 @@ function render(){
   const share=i.ok&&value?` · ${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
   $('list').append(mkRow(p,`${p.qty.toLocaleString('de-DE')} Stück, Kauf ${eur(p.buy)}${share}${goalText(p)}`,i.ok?eur(i.v)+'<br>'+gain(i.v,i.cost)+day:'–',()=>{
    pos=pos.filter(x=>x!==p);save('pos',pos);
-   if(sym===p.sym){sym=(pos[0]||watch[0])?.sym;loadBars(true)}
+   if(sym===p.sym){sym=null;loadBars(true)}
    render();connect();
   }));
  }
@@ -499,7 +517,7 @@ function render(){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
   $('wlist').append(mkRow(w,'',ok?eur(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',()=>{
    watch=watch.filter(x=>x!==w);save('watch',watch);
-   if(sym===w.sym){sym=(pos[0]||watch[0])?.sym;loadBars(true)}
+   if(sym===w.sym){sym=null;loadBars(true)}
    render();connect();
   }));
  }
@@ -532,7 +550,7 @@ async function addPos(symRaw,qtyRaw,buyRaw){
  // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
  if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
  pos=[...pos.filter(x=>x.sym!==p.sym),p];save('pos',pos);
- sym=p.sym;render();loadPrices();loadBars(true);connect();
+ render();loadPrices();connect();
  return true;
 }
 async function addWatch(raw){
@@ -542,7 +560,7 @@ async function addWatch(raw){
  const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
  if(name===null){alert('Alpaca kennt den Ticker '+s+' nicht.');return false}
  watch.push({sym:s,name});save('watch',watch);
- sym=s;render();loadPrices();loadBars(true);connect();
+ render();loadPrices();connect();
  return true;
 }
 $('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value))f.reset()};
@@ -553,6 +571,11 @@ $('goal').onsubmit=e=>{
  if(raw&&!(t>0))return alert('Bitte eine positive Zahl ohne Tausenderpunkt eingeben, z. B. 1250,50');
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;save('pos',pos);render();
 };
+$('homebtn').onclick=()=>{
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart'&&history.state?.v==='chart')history.back();else showHome();
+};
+addEventListener('popstate',showHome);
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
 $('wform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addWatch(f.sym.value))f.reset()};
 $('q').oninput=showResults;
@@ -571,7 +594,7 @@ $('setup').open=!keys;
 $('addbox').open=!pos.length;
 $('sort').value=sortBy;
 render();loadRate();start();
-setInterval(()=>{if(!document.hidden){loadPrices();loadBars(false)}},30000);
+setInterval(()=>{if(!document.hidden){loadPrices();if(view==='chart')loadBars(false)}},30000);
 setInterval(loadRate,36e5);
 setInterval(showMarket,6e4);
 setInterval(loadClock,3e5);
