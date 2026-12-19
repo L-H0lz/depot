@@ -54,14 +54,13 @@ form{display:grid;gap:8px}
 [hidden]{display:none!important}
 #top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 #q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
-#homebtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#homebtn,#watchbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
 #results{margin-bottom:4px}
 #histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
 #results p{margin:4px 0}
 #acts{display:flex;gap:6px;margin:6px 0 8px}
 #acts button{flex:1}
-#wform{grid-template-columns:1fr auto;margin-top:8px}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
@@ -69,6 +68,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <main>
 <div id="top"><button id="homebtn" type="button" aria-label="Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
 <input id="q" type="search" placeholder="Aktie suchen: Ticker oder Name" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+<button id="watchbtn" type="button" aria-label="Watchlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
 </div>
 <div id="results"></div>
 <div id="homeview">
@@ -89,12 +89,6 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <summary>Positionen</summary>
 <select id="sort" aria-label="Sortierung"><option value="wert">Sortiert nach Wert</option><option value="gewinn">Sortiert nach Gewinn %</option><option value="heute">Sortiert nach Heute %</option><option value="name">Sortiert nach Name</option></select>
 <div id="list"></div>
-</details>
-
-<details id="watchbox" open>
-<summary>Watchlist</summary>
-<div id="wlist"></div>
-<form id="wform"><input name="sym" placeholder="US-Kürzel, z. B. TSLA" autocapitalize="characters" autocomplete="off" required><button>Beobachten</button></form>
 </details>
 
 <details id="addbox">
@@ -118,6 +112,10 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </form>
 </details>
 </div>
+<div id="watchview" hidden>
+<h2>Watchlist</h2>
+<div id="wlist"></div>
+</div>
 <div id="chartview" hidden>
 <h2 id="title">Chart</h2>
 <div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
@@ -139,7 +137,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
 let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=TFS[load('tf',1)]?load('tf',1):1;
-let view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
+let backTo='home',view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
 
 let clock=null;
 async function loadClock(){
@@ -457,15 +455,16 @@ function pick(a){
  }
 }
 function setView(v){
- view=v;$('homeview').hidden=v!=='home';$('chartview').hidden=v!=='chart';
+ view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('chartview').hidden=v!=='chart';
  try{scrollTo(0,0)}catch{}
 }
 function openChart(s){
+ if(view!=='chart')backTo=view;
  sym=s;shown=null;$('qform').hidden=true;
  setView('chart');render();loadBars(true);
  try{if(history.state?.v!=='chart')history.pushState({v:'chart'},'')}catch{}
 }
-function showHome(){if(view==='chart')saveView();setView('home')}
+function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
 function updateActs(){
  $('goal').hidden=!sym||!pos.some(p=>p.sym===sym);
  $('acts').hidden=!sym;
@@ -572,12 +571,16 @@ $('goal').onsubmit=e=>{
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;save('pos',pos);render();
 };
 $('homebtn').onclick=()=>{
- $('q').value='';$('results').innerHTML='';
- if(view==='chart'&&history.state?.v==='chart')history.back();else showHome();
+ $('q').value='';$('results').innerHTML='';backTo='home';
+ if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
 };
-addEventListener('popstate',showHome);
+$('watchbtn').onclick=()=>{
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart')saveView();
+ backTo='home';setView('watch');
+};
+addEventListener('popstate',goBack);
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
-$('wform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addWatch(f.sym.value))f.reset()};
 $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
 $('actPos').onclick=()=>{const f=$('qform');f.hidden=!f.hidden;if(!f.hidden)f.elements.qty.focus()};
