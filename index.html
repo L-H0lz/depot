@@ -666,11 +666,13 @@ $('homebtn').onclick=()=>{
  if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
 };
 $('setbtn').onclick=()=>{
+ if(view==='settings')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
  if(view==='chart')saveView();
  backTo='home';setView('settings');
 };
 $('watchbtn').onclick=()=>{
+ if(view==='watch')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
  if(view==='chart')saveView();
  backTo='home';setView('watch');
