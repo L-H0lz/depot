@@ -498,6 +498,8 @@ function showResults(){
   b.type='button';
   b.innerHTML='<b></b> <small></small>';
   b.firstChild.textContent=a[0];b.lastChild.textContent=a[1];
+  const im=logoImg(a[0]);
+  if(im)b.append(im);
   b.onclick=()=>pick(a);
   box.append(b);
  }
