@@ -249,7 +249,7 @@ function showInput(){
 }
 function goalText(p){
  const goal=targetOf(p);
- if(!goal)return '';
+ if(!goal||hide)return '';
  let t='Ziel '+eur(goal)+(p.pct?` (+${p.pct.toLocaleString('de-DE')} % ab Kauf)`:'');
  if(rate&&price[p.sym]){
   const c=price[p.sym]*rate,d=goal-c;
@@ -482,7 +482,7 @@ function openChart(s){
 }
 function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
 function updateActs(){
- $('goal').hidden=!sym||!pos.some(p=>p.sym===sym);
+ $('goal').hidden=hide||!sym||!pos.some(p=>p.sym===sym);
  $('acts').hidden=!sym;
  if(!sym)return;
  $('actPos').textContent=pos.some(p=>p.sym===sym)?'Nachkauf erfassen':'Position anlegen';
