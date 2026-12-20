@@ -90,7 +90,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="hr"></div>
 <div id="hchart"></div>
 <p><small id="hnote"></small></p>
-<p><small>Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).</small></p>
+<p><small id="hlegend"></small></p>
 </div>
 
 <details id="posbox" open>
@@ -378,6 +378,7 @@ function gain(value,cost){
  return `<span class="${d<0?'down':'up'}">${d>=0?'+':''}${eur(d)} (${(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</span>`;
 }
 // Depotverlauf: Wert und Einstand werden festgehalten, solange die App offen ist
+const pctAxis=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
 function compact(h){
  const cut=Date.now()-14*864e5,keep=[],perDay={};
  for(const p of h){if(p.t>=cut)keep.push(p);else perDay[new Date(p.t).toDateString()]=p}
@@ -394,13 +395,13 @@ function record(v,c){
 function drawHist(fit){
  if(!hchart)return;
  const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
- const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:p[k]}));
+ const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k]}));
  hv.setData(asc(pt('v')));hc.setData(asc(pt('c')));
  if(fit)hchart.timeScale().fitContent();
  $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
 }
 {
- const fmt={type:'custom',formatter:eurRaw};
+ const fmt={type:'custom',formatter:hide?pctAxis:eurRaw};
  hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
  hv=hchart.addLineSeries({color:css('--up'),lineWidth:2,priceFormat:fmt});
@@ -644,8 +645,11 @@ const EYE={
 function applyHide(){
  $('eyebtn').innerHTML=hide?EYE.off:EYE.on;
  $('eyebtn').setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
- hchart.applyOptions({rightPriceScale:{visible:!hide}});
- hv.applyOptions({lastValueVisible:!hide,priceLineVisible:!hide});
+ // Inkognito: Skala in Prozent zum eingesetzten Geld statt in Euro
+ const f={type:'custom',formatter:hide?pctAxis:eurRaw};
+ hv.applyOptions({priceFormat:f});hc.applyOptions({priceFormat:f});
+ $('hlegend').textContent=hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).';
+ drawHist(true);
  render();
 }
 $('eyebtn').onclick=()=>{hide=!hide;save('hide',hide);applyHide()};
