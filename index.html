@@ -59,7 +59,7 @@ form{display:grid;gap:8px}
 #posinfo span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 .sh{font-size:.95rem;margin:20px 0 8px}
-#addbtn{display:block;margin:8px 0 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
+#addbtn{display:grid;place-items:center;margin:8px 0 0;width:44px;height:44px;padding:0}
 #modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
 #modal h2{margin:0 0 4px}
@@ -104,7 +104,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <summary>Positionen</summary>
 <select id="sort" aria-label="Sortierung"><option value="wert">Sortiert nach Wert</option><option value="gewinn">Sortiert nach Gewinn %</option><option value="heute">Sortiert nach Heute %</option><option value="name">Sortiert nach Name</option></select>
 <div id="list"></div>
-<button id="addbtn" type="button" aria-label="Position hinzufügen">+</button>
+<button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </details>
 
 
