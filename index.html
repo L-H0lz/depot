@@ -58,6 +58,7 @@ form{display:grid;gap:8px}
 #posinfo b{font-weight:600;text-align:right;white-space:nowrap}
 #posinfo span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
+.sh{font-size:.95rem;margin:20px 0 8px}
 #addbtn{display:block;margin:8px 0 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
 #modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
@@ -67,7 +68,7 @@ form{display:grid;gap:8px}
 #totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
 #titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#homebtn,#watchbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#homebtn,#watchbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
 #results{margin-bottom:4px}
 #histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
@@ -80,8 +81,9 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <body>
 <main>
 <div id="top"><button id="homebtn" type="button" aria-label="Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
-<input id="q" type="search" placeholder="Aktie suchen: Ticker oder Name" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+<input id="q" type="search" placeholder="Aktie suchen" autocomplete="off" autocapitalize="off" enterkeyhint="search">
 <button id="watchbtn" type="button" aria-label="Watchlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
+<button id="setbtn" type="button" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div id="results"></div>
 <div id="homeview">
@@ -107,20 +109,23 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 
 
 
-<details id="setup">
-<summary>Zugänge</summary>
+
+</div>
+<div id="settingsview" hidden>
+<h2>Einstellungen</h2>
+<h3 class="sh">Alpaca-Zugang</h3>
 <form id="keys">
 <input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
 <input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
 <button>Zugang speichern</button>
 <small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
 </form>
-<form id="lform" style="margin-top:12px">
+<h3 class="sh">Firmenlogos</h3>
+<form id="lform">
 <input name="lkey" placeholder="Logo.dev Schlüssel (pk_…), optional" autocomplete="off">
 <button>Logo-Schlüssel speichern</button>
 <small>Für Firmenlogos. Den öffentlichen Schlüssel (pk_) verwenden, nie den geheimen (sk_). Leer speichern schaltet die Logos ab.</small>
 </form>
-</details>
 </div>
 <div id="watchview" hidden>
 <h2>Watchlist</h2>
@@ -510,7 +515,7 @@ function pick(a){
  }
 }
 function setView(v){
- view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('chartview').hidden=v!=='chart';
+ view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('chartview').hidden=v!=='chart';
  try{scrollTo(0,0)}catch{}
 }
 function openChart(s){
@@ -658,6 +663,11 @@ $('homebtn').onclick=()=>{
  $('q').value='';$('results').innerHTML='';backTo='home';
  if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
 };
+$('setbtn').onclick=()=>{
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart')saveView();
+ backTo='home';setView('settings');
+};
 $('watchbtn').onclick=()=>{
  $('q').value='';$('results').innerHTML='';
  if(view==='chart')saveView();
@@ -681,11 +691,11 @@ $('lform').onsubmit=e=>{
 $('keys').onsubmit=e=>{
  e.preventDefault();
  keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
- e.target.reset();$('setup').open=false;start();
+ e.target.reset();setView('home');start();
 };
 function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
-$('setup').open=!keys;
+if(!keys)setView('settings');
 const EYE={
  on:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9.1 9.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'};
