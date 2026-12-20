@@ -504,6 +504,11 @@ function sortedWatch(){
  }[wsortBy]||((a,b)=>b.i-a.i);
  return it.sort(by).map(o=>o.w);
 }
+// Ausgeblendeter Modus der Kopfzeile: nur Vorzeichen und Prozent in Klammern, ohne Beträge und ohne „Heute“
+function gainShort(value,cost){
+ const d=value-cost,p=Math.abs(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2});
+ return `<span class="${d<0?'down':'up'}">${d<0?'−':'+'} (${p} %)</span>`;
+}
 function mkRow(p,sub,right,onDel){
  const row=document.createElement('div');
  row.className='row';
@@ -539,7 +544,7 @@ function render(){
  }
  const dayAll=full&&items.every(i=>i.dd!==null)?items.reduce((a,i)=>a+i.dd,0):null;
  $('total').innerHTML=full?eur(value):'–';
- $('pl').innerHTML=full?gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">Heute ${dayAll>=0?'+':''}${eur(dayAll)}</span>`):'';
+ $('pl').innerHTML=!full?'':hide?gainShort(value,cost):gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">Heute ${dayAll>=0?'+':''}${eur(dayAll)}</span>`);
  showTarget();
  $('wlist').innerHTML=watch.length?'':'<small>Noch nichts auf der Watchlist.</small>';
  for(const w of sortedWatch()){
