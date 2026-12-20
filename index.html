@@ -52,6 +52,8 @@ form{display:grid;gap:8px}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort,#wsort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
+/* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
+.bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
 #addbtn{display:block;margin:8px 0 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
 #modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
@@ -179,7 +181,9 @@ function showMarket(){
  $('market').innerHTML=h;
 }
 function setStatus(t){$('status').textContent=t}
-const eur=v=>hide?'•••• €':v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const eurRaw=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+// Ausgeblendet: der Betrag bleibt im Text, wird aber per Weichzeichner unleserlich gemacht
+const eur=v=>hide?`<span class="bl">${eurRaw(v)}</span>`:eurRaw(v);
 const local=t=>t-new Date(t*1000).getTimezoneOffset()*60;
 
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -396,7 +400,7 @@ function drawHist(fit){
  $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
 }
 {
- const fmt={type:'custom',formatter:v=>eur(v)};
+ const fmt={type:'custom',formatter:eurRaw};
  hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
  hv=hchart.addLineSeries({color:css('--up'),lineWidth:2,priceFormat:fmt});
@@ -534,7 +538,7 @@ function render(){
   }));
  }
  const dayAll=full&&items.every(i=>i.dd!==null)?items.reduce((a,i)=>a+i.dd,0):null;
- $('total').textContent=full?eur(value):'–';
+ $('total').innerHTML=full?eur(value):'–';
  $('pl').innerHTML=full?gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">Heute ${dayAll>=0?'+':''}${eur(dayAll)}</span>`):'';
  showTarget();
  $('wlist').innerHTML=watch.length?'':'<small>Noch nichts auf der Watchlist.</small>';
