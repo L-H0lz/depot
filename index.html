@@ -54,6 +54,9 @@ form{display:grid;gap:8px}
 [hidden]{display:none!important}
 /* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
 .bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
+#posinfo{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#posinfo b{font-weight:600;text-align:right;white-space:nowrap}
+#posinfo span{color:var(--mute)}
 #addbtn{display:block;margin:8px 0 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
 #modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
@@ -123,6 +126,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
+<div id="posinfo" hidden></div>
 <form id="goal" hidden style="grid-template-columns:1fr auto auto;margin-top:8px">
 <input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
 <select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
@@ -247,15 +251,26 @@ function showInput(){
  $('goal').elements.target.value=v?String(v).replace('.',','):'';
  $('goal').elements.unit.value=p?.pct?'pct':'eur';
 }
+// Liste: nur Kursziel, die Klammer „(+30 % ab Kauf)“ bleibt immer in einer Zeile. Der Abstand zum Ziel steht in der Positionsansicht.
 function goalText(p){
  const goal=targetOf(p);
  if(!goal||hide)return '';
- let t='Ziel '+eur(goal)+(p.pct?` (+${p.pct.toLocaleString('de-DE')} % ab Kauf)`:'');
- if(rate&&price[p.sym]){
-  const c=price[p.sym]*rate,d=goal-c;
-  t+=d>0?` · noch +${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:' · erreicht ✓';
+ return `<br><small>Ziel ${eur(goal)}${p.pct?` <span style="white-space:nowrap">(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</span>`:''}</small>`;
+}
+// Positionsansicht: übersichtliche Kennzahlen zur Position inkl. Abstand zum Kursziel
+function updatePosInfo(){
+ const p=pos.find(x=>x.sym===sym),box=$('posinfo');
+ box.hidden=!p;
+ if(!p)return;
+ const px=price[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
+ const row=(l,r)=>`<span>${l}</span><b>${r}</b>`;
+ let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
+ if(goal&&!hide){
+  h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
+  if(ok){const c=px*rate,d=goal-c;h+=row('Noch bis zum Ziel',d>0?`+${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'erreicht ✓')}
+  else h+=row('Noch bis zum Ziel','–');
  }
- return `<br><small>${t}</small>`;
+ box.innerHTML=h;
 }
 function setTitle(){
  const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
@@ -559,6 +574,7 @@ function render(){
   }));
  }
  updateActs();
+ updatePosInfo();
 }
 
 TFS.forEach((t,i)=>{
