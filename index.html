@@ -64,7 +64,8 @@ form{display:grid;gap:8px}
 #top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 #q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
 #totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#eyebtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #homebtn,#watchbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
 #results{margin-bottom:4px}
 #histbox{margin-top:8px}
@@ -121,7 +122,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="wlist"></div>
 </div>
 <div id="chartview" hidden>
-<h2 id="title">Chart</h2>
+<div id="titlerow"><h2 id="title">Chart</h2><button id="eyebtn2" type="button"></button></div>
 <div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
 <form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
 <div id="tfs"></div>
@@ -274,7 +275,7 @@ function updatePosInfo(){
 }
 function setTitle(){
  const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
- $('title').textContent=sym?(n?n+' ('+sym+')':sym)+' in €, '+TFS[tf][0]+' je Kerze':'Chart';
+ $('title').textContent=sym?(n?n+' ('+sym+')':sym)+' in €':'Chart';
 }
 const asc=a=>a.filter((x,i)=>!i||x.time>a[i-1].time);
 const volPoint=b=>({time:local(b.time),value:b.v,color:(b.c>=b.o?css('--up'):css('--down'))+'55'});
@@ -659,8 +660,10 @@ const EYE={
  off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9.1 9.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'};
 // Beträge ausblenden: alle Eurobeträge werden verdeckt, Prozentwerte bleiben sichtbar
 function applyHide(){
- $('eyebtn').innerHTML=hide?EYE.off:EYE.on;
- $('eyebtn').setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
+ for(const b of [$('eyebtn'),$('eyebtn2')]){
+  b.innerHTML=hide?EYE.off:EYE.on;
+  b.setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
+ }
  // Inkognito: Skala in Prozent zum eingesetzten Geld statt in Euro
  const f={type:'custom',formatter:hide?pctAxis:eurRaw};
  hv.applyOptions({priceFormat:f});hc.applyOptions({priceFormat:f});
@@ -668,7 +671,7 @@ function applyHide(){
  drawHist(true);
  render();
 }
-$('eyebtn').onclick=()=>{hide=!hide;save('hide',hide);applyHide()};
+for(const b of [$('eyebtn'),$('eyebtn2')])b.onclick=()=>{hide=!hide;save('hide',hide);applyHide()};
 applyHide();
 $('sort').value=sortBy;
 $('wsort').value=wsortBy;
