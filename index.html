@@ -199,6 +199,10 @@ vol.priceScale().applyOptions({scaleMargins:{top:.8,bottom:0}});
 series.priceScale().applyOptions({scaleMargins:{top:.2,bottom:.25}});
 let lineMode=load('line',false);
 const lineSeries=chart.addLineSeries({lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,visible:lineMode});
+// Preisachse und Fadenkreuz-Beschriftung in Euro statt nur als Zahl
+const eurFmt={type:'custom',formatter:eurRaw,minMove:.01};
+series.applyOptions({priceFormat:eurFmt});
+lineSeries.applyOptions({priceFormat:eurFmt});
 function applyMode(){
  const u=css('--up'),d=css('--down'),t='rgba(0,0,0,0)';
  // Im Linienmodus bleiben die Kerzen unsichtbar im Hintergrund, damit Skala und Linien (Ziel, Kauf) unverändert funktionieren
@@ -275,7 +279,7 @@ function updatePosInfo(){
 }
 function setTitle(){
  const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
- $('title').textContent=sym?(n?n+' ('+sym+')':sym)+' in €':'Chart';
+ $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
 }
 const asc=a=>a.filter((x,i)=>!i||x.time>a[i-1].time);
 const volPoint=b=>({time:local(b.time),value:b.v,color:(b.c>=b.o?css('--up'):css('--down'))+'55'});
