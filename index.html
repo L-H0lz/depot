@@ -534,7 +534,7 @@ function render(){
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
  $('list').innerHTML=pos.length?'':'<small>Noch keine Positionen. Lege unten deine erste an.</small>';
  for(const i of items){
-  const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
+  const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
   const share=i.ok&&value?` · ${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
   // Inkognito: nur Stückzahl und unscharfer Kaufpreis in der ersten Zeile, der Depotanteil komplett in einer eigenen Zeile
   const sub=hide?`${p.qty.toLocaleString('de-DE')} Stück, ${eur(p.buy)}`+(share?`<br><span style="white-space:nowrap">${share.slice(3)}</span>`:''):`${p.qty.toLocaleString('de-DE')} Stück, Kauf ${eur(p.buy)}${share}${goalText(p)}`;
