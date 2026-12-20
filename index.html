@@ -536,7 +536,9 @@ function render(){
  for(const i of items){
   const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
   const share=i.ok&&value?` · ${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
-  $('list').append(mkRow(p,`${p.qty.toLocaleString('de-DE')} Stück, Kauf ${eur(p.buy)}${share}${goalText(p)}`,i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:'–',()=>{
+  // Inkognito: nur Stückzahl und unscharfer Kaufpreis in der ersten Zeile, der Depotanteil komplett in einer eigenen Zeile
+  const sub=hide?`${p.qty.toLocaleString('de-DE')} Stück, ${eur(p.buy)}`+(share?`<br><span style="white-space:nowrap">${share.slice(3)}</span>`:''):`${p.qty.toLocaleString('de-DE')} Stück, Kauf ${eur(p.buy)}${share}${goalText(p)}`;
+  $('list').append(mkRow(p,sub,i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:'–',()=>{
    pos=pos.filter(x=>x!==p);save('pos',pos);
    if(sym===p.sym){sym=null;loadBars(true)}
    render();connect();
