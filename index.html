@@ -57,6 +57,7 @@ form{display:grid;gap:8px}
 #posinfo{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
 #posinfo b{font-weight:600;text-align:right;white-space:nowrap}
 #posinfo span{color:var(--mute)}
+.logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 #addbtn{display:block;margin:8px 0 0;width:44px;height:44px;padding:0;font-size:1.6rem;line-height:1}
 #modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
@@ -107,12 +108,17 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 
 
 <details id="setup">
-<summary>Alpaca-Zugang</summary>
+<summary>Zugänge</summary>
 <form id="keys">
 <input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
 <input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
 <button>Zugang speichern</button>
 <small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
+</form>
+<form id="lform" style="margin-top:12px">
+<input name="lkey" placeholder="Logo.dev Schlüssel (pk_…), optional" autocomplete="off">
+<button>Logo-Schlüssel speichern</button>
+<small>Für Firmenlogos. Den öffentlichen Schlüssel (pk_) verwenden, nie den geheimen (sk_). Leer speichern schaltet die Logos ab.</small>
 </form>
 </details>
 </div>
@@ -156,7 +162,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
 let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=TFS[load('tf',1)]?load('tf',1):1;
-let hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
+let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=null,ws,seq=0;
 
 let clock=null;
 async function loadClock(){
@@ -277,9 +283,21 @@ function updatePosInfo(){
  }
  box.innerHTML=h;
 }
+// Firmenlogo über Logo.dev (Ticker-Endpunkt); fehlt ein Logo, wird nichts angezeigt
+const logoFail=new Set();
+function logoImg(sym){
+ if(!logoKey||logoFail.has(sym))return null;
+ const im=new Image();
+ im.className='logo';im.alt='';
+ im.onerror=()=>{logoFail.add(sym);im.remove()};
+ im.src='https://img.logo.dev/ticker/'+encodeURIComponent(sym)+'?token='+encodeURIComponent(logoKey)+'&size=64&format=png&fallback=404';
+ return im;
+}
 function setTitle(){
  const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
  $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
+ const im=sym?logoImg(sym):null;
+ if(im)$('title').append(im);
 }
 const asc=a=>a.filter((x,i)=>!i||x.time>a[i-1].time);
 const volPoint=b=>({time:local(b.time),value:b.v,color:(b.c>=b.o?css('--up'):css('--down'))+'55'});
@@ -537,6 +555,8 @@ function mkRow(p,sub,right,onDel){
  const nm=row.querySelector('.nm');
  nm.textContent=p.name||p.sym;
  if(p.name)nm.after(' ('+p.sym+')');
+ const im=logoImg(p.sym);
+ if(im)row.querySelector('br').before(im);
  row.querySelector('.sb').innerHTML=sub;
  row.querySelector('.rt').innerHTML=right;
  row.querySelector('.pick').onclick=()=>openChart(p.sym);
@@ -651,6 +671,13 @@ $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value
 $('actPos').onclick=()=>{const f=$('qform');f.hidden=!f.hidden;if(!f.hidden)f.elements.qty.focus()};
 $('actWatch').onclick=()=>addWatch(sym);
 $('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value)){f.reset();f.hidden=true}};
+$('lform').onsubmit=e=>{
+ e.preventDefault();
+ const v=e.target.elements.lkey.value.trim();
+ if(/^sk_/i.test(v))return alert('Das ist ein geheimer Schlüssel (sk_). Bitte den öffentlichen Schlüssel (pk_) verwenden.');
+ logoKey=v;save('logokey',v);logoFail.clear();
+ e.target.reset();render();setTitle();
+};
 $('keys').onsubmit=e=>{
  e.preventDefault();
  keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
