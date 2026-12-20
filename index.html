@@ -549,7 +549,7 @@ function render(){
  $('wlist').innerHTML=watch.length?'':'<small>Noch nichts auf der Watchlist.</small>';
  for(const w of sortedWatch()){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
-  $('wlist').append(mkRow(w,'',ok?eur(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',()=>{
+  $('wlist').append(mkRow(w,'',ok?eur(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">${hide?`${px<pv?'−':'+'} (${Math.abs((px/pv-1)*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'Heute '+pct(px/pv-1)}</small>`:''):'–',()=>{
    watch=watch.filter(x=>x!==w);save('watch',watch);
    if(sym===w.sym){sym=null;loadBars(true)}
    render();connect();
