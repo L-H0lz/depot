@@ -350,7 +350,7 @@ function zoom(f){
 }
 $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveView();saveHView()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveView();saveHView()}else maybeBackfill()});
 addEventListener('pagehide',()=>{saveView();saveHView()});
 
 async function loadBars(fit){
@@ -430,12 +430,58 @@ function compact(h){
  return[...Object.values(perDay),...keep].sort((a,b)=>a.t-b.t);
 }
 let hist=compact(load('hist',[])),hchart,hv,hc,hrange=load('hrange','1w');
+// Depotverlauf auf festem 10-Minuten-Raster: ein Punkt je Zeitfenster, der Messwert nahe der Rastermarke gewinnt
+const SLOT=6e5;
+let lastRec=0,lastBackfill=0;
 function record(v,c){
- const l=hist[hist.length-1],now=Date.now();
- if(l&&now-l.t<6e5)return;
- if(l&&Math.abs(l.v-v)<.005&&Math.abs(l.c-c)<.005&&now-l.t<216e5)return;
- hist=compact([...hist,{t:now,v:Math.round(v*100)/100,c:Math.round(c*100)/100}]);
+ const now=Date.now(),slot=Math.round(now/SLOT)*SLOT,l=hist[hist.length-1];
+ if(l&&l.t>slot)return;
+ if(l&&l.t===slot&&(now-lastRec<15000||Math.abs(now-slot)>=Math.abs((l.o??1e15)-slot)))return;
+ lastRec=now;
+ const pt={t:slot,v:Math.round(v*100)/100,c:Math.round(c*100)/100,o:now};
+ hist=compact(l&&l.t===slot?[...hist.slice(0,-1),pt]:[...hist,pt]);
  save('hist',hist);drawHist(false);
+}
+// Lücken (App war zu) schließen: 10-Minuten-Kurse der Positionen holen und den Depotwert nachrechnen.
+// Nur dort, wo der Einstand an beiden Rändern der Lücke gleich ist (Bestand unverändert). Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
+async function backfill(){
+ if(!keys||!rate||!pos.length)return;
+ const now=Date.now(),cutoff=now-14*864e5,cost=pos.reduce((a,p)=>a+p.qty*p.buy,0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
+ for(let i=0;i<hist.length;i++){
+  const a=hist[i],b=hist[i+1];
+  if(a.t<cutoff)continue;
+  if(b){if(b.t-a.t>SLOT*1.5&&eq(a.c,b.c))gaps.push([a.t,b.t,a.c])}
+  else if(now-a.t>SLOT*1.5&&eq(a.c,cost))gaps.push([a.t,now,a.c]);
+ }
+ if(!gaps.length)return;
+ const syms=pos.map(p=>p.sym),from=Math.min(...gaps.map(g=>g[0]))-2*864e5,bars={};
+ try{
+  let tok='';
+  for(let n=0;n<6;n++){
+   const j=await api('bars?symbols='+syms.join(',')+'&timeframe=10Min&start='+new Date(from).toISOString()+'&limit=10000&feed=iex&adjustment=split&sort=asc'+(tok?'&page_token='+tok:''));
+   for(const k in j.bars||{})(bars[k]=bars[k]||[]).push(...j.bars[k].map(b=>[Date.parse(b.t)+SLOT,b.c]));
+   tok=j.next_page_token;
+   if(!tok)break;
+  }
+ }catch{return}
+ const slots=[...new Set(Object.values(bars).flat().map(x=>x[0]))].sort((x,y)=>x-y),at={},last={},add=[];
+ for(const k of syms)at[k]=0;
+ for(const T of slots){
+  for(const k of syms){const arr=bars[k]||[];while(at[k]<arr.length&&arr[at[k]][0]<=T){last[k]=arr[at[k]][1];at[k]++}}
+  const g=gaps.find(x=>T>x[0]+SLOT/2&&T<x[1]-SLOT/2);
+  if(!g||!syms.every(k=>last[k]!==undefined))continue;
+  const v=pos.reduce((a,p)=>a+p.qty*last[p.sym]*rate,0);
+  add.push({t:T,v:Math.round(v*100)/100,c:Math.round(g[2]*100)/100});
+ }
+ if(!add.length)return;
+ const have=new Set(hist.map(p=>p.t));
+ hist=compact([...hist,...add.filter(p=>!have.has(p.t))].sort((x,y)=>x.t-y.t));
+ save('hist',hist);drawHist(false);
+}
+function maybeBackfill(){
+ if(Date.now()-lastBackfill<3e5)return;
+ lastBackfill=Date.now();
+ backfill().catch(()=>{});
 }
 // Zoom des Depotverlaufs je Zeitraum (und je Euro-/Prozentmodus) getrennt merken
 let hviews=load('hviews',{}),hshown=null,hfixed=null,hn=0;
@@ -619,7 +665,7 @@ function render(){
  });
  const known=items.filter(i=>i.ok),value=known.reduce((a,i)=>a+i.v,0),cost=known.reduce((a,i)=>a+i.cost,0);
  const full=pos.length>0&&known.length===pos.length;
- if(full)record(value,cost);
+ if(full){record(value,cost);maybeBackfill()}
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
  $('list').innerHTML=pos.length?'':'<small>Noch keine Positionen. Lege unten deine erste an.</small>';
