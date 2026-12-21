@@ -49,6 +49,8 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 form{display:grid;gap:8px}
 #hr{display:flex;gap:3px;margin-bottom:8px}
 #hr button{padding:4px 8px;font-size:.72rem}
+#hwrap{position:relative}
+#htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort,#wsort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
@@ -95,7 +97,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 
 <div id="histbox">
 <div id="hr"></div>
-<div id="hchart"></div>
+<div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
 <p><small id="hnote"></small></p>
 <p><small id="hlegend"></small></p>
 </div>
@@ -451,6 +453,17 @@ function drawHist(fit){
  hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
  drawHist(true);
 }
+// Beim Wischen durch den Verlauf steht der Depotwert des jeweiligen Zeitpunkts über dem Punkt (im Inkognitomodus als Prozent)
+hchart.subscribeCrosshairMove(p=>{
+ const tip=$('htip'),d=p.seriesData&&p.seriesData.get(hv);
+ if(!p.time||!p.point||!d){tip.hidden=true;return}
+ tip.textContent=hide?pctAxis(d.value):eurRaw(d.value);
+ tip.hidden=false;
+ let pw=0;try{pw=hchart.priceScale('right').width()}catch{}
+ const y=hv.priceToCoordinate(d.value),w=tip.offsetWidth,cw=$('hchart').clientWidth;
+ tip.style.left=Math.max(w/2+4,Math.min(p.point.x+1,cw-pw-w/2-4))+'px';
+ tip.style.top=Math.max(tip.offsetHeight+4,(y===null?p.point.y:y)-10)+'px';
+});
 [['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']].forEach(([t,r])=>{
  const b=document.createElement('button');
  b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
