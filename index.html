@@ -350,8 +350,8 @@ function zoom(f){
 }
 $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveView()});
-addEventListener('pagehide',saveView);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveView();saveHView()}});
+addEventListener('pagehide',()=>{saveView();saveHView()});
 
 async function loadBars(fit){
  const n=++seq,[,name,sec,days]=TFS[tf];
@@ -437,12 +437,40 @@ function record(v,c){
  hist=compact([...hist,{t:now,v:Math.round(v*100)/100,c:Math.round(c*100)/100}]);
  save('hist',hist);drawHist(false);
 }
+// Zoom des Depotverlaufs je Zeitraum (und je Euro-/Prozentmodus) getrennt merken
+let hviews=load('hviews',{}),hshown=null,hfixed=null,hn=0;
+const hkey=()=>hrange+(hide?'%':'€');
+function setHFixed(v){
+ hfixed=v;
+ const p=auto=>hfixed?{priceRange:{minValue:hfixed[0],maxValue:hfixed[1]}}:auto();
+ hv.applyOptions({autoscaleInfoProvider:p});hc.applyOptions({autoscaleInfoProvider:p});
+ hv.priceScale().applyOptions({autoScale:true});
+}
+function saveHView(){
+ if(!hchart||!hshown||!hn||$('hchart').clientHeight<50)return;
+ const r=hchart.timeScale().getVisibleLogicalRange();
+ if(!r)return;
+ const h=$('hchart').clientHeight-hchart.timeScale().height();
+ const manual=hfixed||!hv.priceScale().options().autoScale;
+ const hi=hv.coordinateToPrice(h*.2),lo=hv.coordinateToPrice(h*.9);
+ hviews[hshown]={from:r.from-hn,to:r.to-hn,price:manual&&hi!==null&&lo!==null?[lo,hi]:null};
+ save('hviews',hviews);
+}
+function restoreHView(last){
+ const v=hviews[hshown];
+ setHFixed(null);
+ if(!v||!hn)return hchart.timeScale().fitContent();
+ hchart.timeScale().setVisibleLogicalRange({from:v.from+hn,to:v.to+hn});
+ if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
+}
 function drawHist(fit){
  if(!hchart)return;
  const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
  const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k]}));
- hv.setData(asc(pt('v')));hc.setData(asc(pt('c')));
- if(fit)hchart.timeScale().fitContent();
+ const pv=asc(pt('v'));
+ hv.setData(pv);hc.setData(asc(pt('c')));
+ hn=pv.length;
+ if(fit){hshown=hkey();restoreHView(pv.length?pv[pv.length-1].value:null)}
  $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
 }
 {
@@ -467,7 +495,7 @@ hchart.subscribeCrosshairMove(p=>{
 [['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']].forEach(([t,r])=>{
  const b=document.createElement('button');
  b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
- b.onclick=()=>{hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
+ b.onclick=()=>{saveHView();hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
  $('hr').append(b);
 });
 const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
@@ -530,6 +558,7 @@ function pick(a){
  }
 }
 function setView(v){
+ if(view==='home'&&v!=='home')saveHView();
  view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('chartview').hidden=v!=='chart';
  try{scrollTo(0,0)}catch{}
 }
@@ -719,6 +748,7 @@ const EYE={
  off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9.1 9.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'};
 // Beträge ausblenden: alle Eurobeträge werden verdeckt, Prozentwerte bleiben sichtbar
 function applyHide(){
+ saveHView();
  for(const b of [$('eyebtn'),$('eyebtn2')]){
   b.innerHTML=hide?EYE.off:EYE.on;
   b.setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
