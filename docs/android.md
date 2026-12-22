@@ -5,7 +5,7 @@ Installieren und aktualisieren auf dem Handy: <https://l-h0lz.github.io/depot/ap
 ## Neue Version veröffentlichen
 
 1. [Actions > Android](https://github.com/L-H0lz/depot/actions/workflows/android.yml) öffnen.
-2. Rechts auf **Run workflow** klicken, `main` lassen, noch einmal **Run workflow**.
+2. Rechts auf **Run workflow** klicken, `main` lassen, noch einmal **Run workflow**. Ohne Haken bei „Veröffentlichen“ wird nur gebaut und der Schlüssel geprüft.
 3. Nach einigen Minuten steht die neue APK unter dem Link oben bereit.
 
 Die Versionsnummer steigt mit jedem Lauf von selbst (Laufnummer des Workflows). Deshalb `android.yml` nicht umbenennen.

@@ -7,6 +7,11 @@ on:
   pull_request:
     paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'index.html', '*.js', '.github/workflows/android.yml', 'tools/**']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Veröffentlichen (aus = nur bauen und Schlüssel prüfen)
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -113,6 +118,7 @@ jobs:
 
   publish:
     needs: sign
+    if: inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
