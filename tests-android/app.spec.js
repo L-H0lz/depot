@@ -90,8 +90,13 @@ test('Sicherung speichern und wieder einlesen',async()=>{
  await shot('speicherdialog');
  console.log('Speicherdialog: '+await page.locator('#bkmsg').textContent()+' | '+await sh('dumpsys activity activities | grep -m1 topResumedActivity'));
  await dev.wait({res:'android:id/button1'});
- await dev.tap({res:'android:id/button1'});
- await expect(page.locator('#bkmsg')).toHaveText('Sicherung gespeichert.');
+ const save=await dev.info({res:'android:id/button1'}),{x,y,width,height}=save.bounds;
+ console.log('Speichern-Knopf '+JSON.stringify(save));
+ await sh(`input tap ${Math.round(x+width/2)} ${Math.round(y+height/2)}`);
+ await page.waitForTimeout(3000);
+ await shot('nach-speichern');
+ console.log('Nach dem Tippen: '+await page.locator('#bkmsg').textContent()+' | im Vordergrund: '+await front()+' | '+await sh('logcat -d -t 400 | grep -iE "Capacitor|DocumentsUI|AndroidRuntime" | tail -15'));
+ await expect(page.locator('#bkmsg')).toHaveText('Sicherung gespeichert.',{timeout:2e4});
  const name=await page.evaluate(()=>'depot-sicherung-'+today()+'.json');
  const file=await sh(`find /sdcard/ -name "${name}" 2>/dev/null | head -1`);
  expect(JSON.parse(await sh(`cat "${file}"`)).data.pos[0].sym).toBe('AAPL');
