@@ -295,11 +295,11 @@ function sessionDay(){
 const isOld=(s,day=sessionDay())=>!!priceAt[s]&&nyTime(priceAt[s]).d<day;
 // Kurs in den letzten Minuten von Alpaca bestätigt (auch wenn der letzte Handel länger her ist)
 const isSeen=s=>Date.now()-(seenAt[s]||0)<3e5;
-// Letzte Kurse als {Kürzel: [Kurs, Vortagesschluss, Zeitpunkt]} auf dem Gerät, damit die App ohne Internet nicht leer startet.
+// Letzte Kurse als {Kürzel: [Kurs, Vortagesschluss, Zeitpunkt, New Yorker Tag der Speicherung]} auf dem Gerät, damit die App ohne Internet nicht leer startet.
 // seenAt bleibt beim Laden leer: Gespeicherte Kurse gelten nicht als bestätigt und kommen so nie in den Depotverlauf.
 function savePrices(){
  const o={};
- for(const s of allSyms())if(price[s]&&priceAt[s])o[s]=[price[s],prev[s]||0,priceAt[s]];
+ for(const s of allSyms())if(price[s]&&priceAt[s])o[s]=[price[s],prev[s]||0,priceAt[s],nyToday()];
  try{localStorage.setItem('prices',JSON.stringify(o))}catch{}
 }
 for(const [s,x] of Object.entries(load('prices',{}))){
@@ -378,7 +378,12 @@ const factor=a=>a.reduce((n,x)=>n*x.f,1);
 const openSplit=p=>splits.list.length?splitsOf(p.sym,'').find(x=>x.ex>=(p.sd||SPLIT_BASE)):undefined;
 const ratioTxt=f=>f>=1?plainNum(f,4)+':1':'1:'+plainNum(1/f,4);
 // Kurse aus der Zeit vor dem Ex-Tag auf heutige Aktien umrechnen (letzter Kurs vor Handelsbeginn, Vortagesschluss)
-const adjusted=(s,px,t)=>splits.list.length?px/factor(splitsOf(s,nyDate(t))):px;
+const adjusted=(s,px,t)=>splits.list.length&&t?px/factor(splitsOf(s,nyDate(t))):px;
+// Gespeicherte Kurse gelten für die Aktien am Tag der Speicherung
+for(const [s,x] of Object.entries(load('prices',{})))if(price[s]&&isDate(x[3])){
+ const f=factor(splitsOf(s,x[3]));
+ price[s]/=f;if(prev[s])prev[s]/=f;
+}
 function checkSplits(){
  const syms=[...new Set([...pos,...watch,...sales].map(p=>p.sym))].sort();
  if(!keys||!syms.length)return null;
