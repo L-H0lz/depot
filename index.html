@@ -890,7 +890,7 @@ $('keys').onsubmit=e=>{
 };
 // ---------- Konto (Firebase): Anmeldung und Abgleich der Positionen ----------
 // Beide Werte sind öffentlich; geschützt werden die Daten durch Passwort und Firestore-Regeln.
-const FB_DEFAULT={apiKey:'',projectId:''};
+const FB_DEFAULT={apiKey:'AIzaSyApr0X1deq5GLHs4P30-nwXjwgkGE5mNdM',projectId:'depot-3e6b7'};
 let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=load('acct',null),idTok=null,idExp=0;
 // sync: uid = Konto, zu dem die lokalen Positionen gehören; t = zuletzt gesehener Stand; dirty = lokal geändert, noch nicht im Konto
 let syncSt=load('sync',{uid:null,t:null,dirty:false}),gen=0,syncing=false,again=false,syncTimer=0;
