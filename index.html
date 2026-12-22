@@ -65,7 +65,7 @@ form{display:grid;gap:8px}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
-#acctmsg{color:var(--mute);min-height:1.4em}
+#acctmsg,#bkmsg{color:var(--mute);min-height:1.4em}
 textarea{resize:vertical;font-size:.8rem}
 .sh{font-size:.95rem;margin:20px 0 8px}
 #addbtn{display:grid;place-items:center;margin:8px 0 0;width:44px;height:44px;padding:0}
@@ -153,6 +153,11 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </form>
 </div>
 <p id="acctmsg" role="status"></p>
+<h3 class="sh">Datensicherung</h3>
+<div class="two"><button id="bksave" type="button">Als Datei sichern</button><button id="bkload" type="button">Wiederherstellen</button></div>
+<input id="bkfile" type="file" accept="application/json,.json" aria-label="Sicherungsdatei" hidden>
+<p id="bkmsg" role="status"></p>
+<small>Die Datei enthält Positionen, Verkäufe, Watchlist und Depotverlauf, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
 <h3 class="sh">Alpaca-Zugang</h3>
 <form id="keys">
 <input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
@@ -1080,7 +1085,10 @@ function readSales(a){
 const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slice(4)]).sort((x,y)=>x[0]-y[0]));
 const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
 const countTxt=(a,v)=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v.length?' und '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'');
-function ask(title,text,a,b,c){
+// Rückfragen kommen nacheinander: Eine zweite würde sonst die erste verdrängen, und deren Antwort käme nie an
+let askQ=Promise.resolve();
+const ask=(...x)=>askQ=askQ.then(()=>showAsk(...x));
+function showAsk(title,text,a,b,c){
  $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;$('askc').textContent=c||'';$('askc').hidden=!c;
  $('ask').hidden=false;$('aska').focus();
  return new Promise(ok=>{const end=v=>()=>{$('ask').hidden=true;ok(v)};$('aska').onclick=end('a');$('askb').onclick=end('b');$('askc').onclick=end('c')});
@@ -1127,6 +1135,8 @@ async function syncOnce(){
  const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list,sold)+'. Auf diesem Gerät: '+countTxt(pos,sales)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
  if(acct!==who)return;
  if(pickd==='b'&&foreign){ex.uid=null;saveEx()}
+ // Stand aus dem Konto gewählt: dann ersetzt eine eben wiederhergestellte Sicherung dort auch Watchlist und Verlauf nicht
+ if(pickd==='a'){delete ex.rw;delete ex.rh;saveEx()}
  return pickd==='a'?takeRemote(list,t,sold,old):upload(t);
 }
 // ---------- Watchlist und Depotverlauf im Konto: werden zusammengeführt, ohne nachzufragen ----------
@@ -1155,19 +1165,23 @@ async function syncWatch(who){
  if(acct!==who)return;
  if(ex.uid&&ex.uid!==who.uid){watch=[];hist=[];save('watch',watch);save('hist',hist);render();subscribe();ex={uid:who.uid,w:[],h:0};drawHist(true)}
  const remote=cleanWatch(d?.v),base=new Set(d&&ex.uid===who.uid?ex.w:[]),here=new Map(watch.map(w=>[w.sym,w])),there=new Set(remote.map(w=>w.sym));
- const merged=[...remote.filter(w=>here.has(w.sym)||!base.has(w.sym)).map(w=>({sym:w.sym,name:w.name||here.get(w.sym)?.name||''})),...cleanWatch(watch).filter(w=>!there.has(w.sym)&&!base.has(w.sym))];
+ // Nach dem Wiederherstellen einer Sicherung gilt die Liste von hier, statt mit dem Konto vermischt zu werden
+ const own=ex.rw;
+ const merged=own?cleanWatch(watch):[...remote.filter(w=>here.has(w.sym)||!base.has(w.sym)).map(w=>({sym:w.sym,name:w.name||here.get(w.sym)?.name||''})),...cleanWatch(watch).filter(w=>!there.has(w.sym)&&!base.has(w.sym))];
  const was=JSON.stringify(cleanWatch(watch)),now=JSON.stringify(merged);
  if(ex.uid!==who.uid)ex={uid:who.uid,w:[],h:0};
  if(was!==now){watch=merged;save('watch',watch);render();loadPrices();subscribe()}
  if(!d||JSON.stringify(remote)!==now){await putSub('watch',d,merged);if(acct!==who)return}
- ex.w=merged.map(w=>w.sym);saveEx();
+ ex.w=merged.map(w=>w.sym);if(ex.rw===own)delete ex.rw;saveEx();
 }
 async function syncHist(who){
  const d=await getSub('hist');
  if(acct!==who)return;
  let remote=unpackHist(d?.v),by=new Map(remote.map(p=>[p.t,p]));
  // Erster Abgleich dieses Geräts mit eigenem, abweichendem Verlauf: nicht ungefragt vermischen
- if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3))){
+ const own=ex.rh;
+ if(own)by=new Map();
+ else if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3))){
   const since=h=>h.length+(h.length===1?' Punkt':' Punkte')+' seit '+new Date(h[0].t).toLocaleDateString('de-DE');
   const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen');
   if(acct!==who)return;
@@ -1181,14 +1195,14 @@ async function syncHist(who){
  if(JSON.stringify(packHist(merged))!==JSON.stringify(packHist(hist))){hist=merged;save('hist',hist);drawHist(empty)}
  if(JSON.stringify(packHist(merged))!==JSON.stringify(packHist(remote)))await putSub('hist',d,packHist(merged));
  if(acct!==who)return;
- ex.h=Date.now();saveEx();
+ ex.h=Date.now();if(ex.rh===own)delete ex.rh;saveEx();
 }
 async function syncExtras(force){
  const who=acct;
  if(!who)return;
  try{
   await syncWatch(who);
-  if(acct===who&&(force||Date.now()-ex.h>=HIST_EVERY))await syncHist(who);
+  if(acct===who&&(force||ex.rh||Date.now()-ex.h>=HIST_EVERY))await syncHist(who);
   exNote='';
  }catch(e){
   if(e.code!=='PERMISSION_DENIED')throw e;
@@ -1280,6 +1294,89 @@ $('fbform').onsubmit=e=>{
  if(!c.apiKey||!c.projectId)return note('Darin fehlen „apiKey“ oder „projectId“. Bitte den ganzen Block einfügen.');
  fb=c;save('fb',c);e.target.reset();note('Konto-Dienst verbunden. Lege jetzt ein Konto an.');showAcct();
 };
+// ---------- Datensicherung als Datei ----------
+// Aufbau: {app:'depot',format:1,created:ISO-Zeit,data:{pos,sales,watch,hist}}, die Einträge in derselben Form wie im Konto.
+// Neue Felder kommen automatisch mit, sobald pack und read sie kennen; neue Datenarten brauchen hier eine Zeile und eine in applyBackup.
+// Ändert sich die Form so, dass alte Dateien anders gelesen werden müssen, BK_FORMAT erhöhen und alte Formate in readBackup umwandeln.
+// read = strenge Prüfung wie beim Konto, ok = zusätzliche Bedingung je Eintrag
+const BK_FORMAT=1;
+const BK={
+ pos:{now:()=>pos,pack:cleanPos,read:cleanPos},
+ sales:{now:()=>sales,pack:packSales,read:a=>readSales([{sales:a}])||[],ok:x=>!isNaN(Date.parse(x.d))},
+ watch:{now:()=>watch,pack:cleanWatch,read:cleanWatch},
+ hist:{now:()=>hist,pack:packHist,read:unpackHist,ok:p=>p.t>0&&p.t<Date.now()+864e5}
+};
+function makeBackup(){
+ const data={};
+ let lost=0;
+ for(const k in BK){const {now,pack,read}=BK[k],a=now();data[k]=pack(read(pack(a)));lost+=a.length-data[k].length}
+ return{text:JSON.stringify({app:'depot',format:BK_FORMAT,created:new Date().toISOString(),data}),lost};
+}
+// Steht alles aus a unverändert auch in b? So fällt auf, wenn beim Einlesen ein Eintrag oder Feld verloren ginge
+const covers=(a,b)=>a&&typeof a==='object'?!!b&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&covers(a[k],b[k])):a===b;
+// Liefert die geprüften Daten oder wirft einen Fehler; ändert selbst nichts
+function readBackup(text){
+ const bad=t=>Error(t+' Es wurde nichts geändert.'),newer='Diese Sicherung stammt aus einer neueren App-Version. Bitte die App neu laden.';
+ let j;try{j=JSON.parse(text)}catch{throw bad('Die Datei ist keine lesbare Sicherung.')}
+ const d=j?.data;
+ if(j?.app!=='depot'||!Number.isInteger(j.format)||j.format<1||!d||typeof d!=='object')throw bad('Das ist keine Sicherung dieser App.');
+ if(j.format>BK_FORMAT||Object.keys(d).some(k=>!Object.hasOwn(BK,k)))throw bad(newer);
+ const out={created:new Date(j.created)};
+ for(const k in BK){
+  const {pack,read,ok}=BK[k],v=Array.isArray(d[k])?read(d[k]):null;
+  if(!v||v.length!==d[k].length||ok&&!v.every(ok)||!covers(d[k],pack(v)))throw bad('Die Sicherung ist beschädigt oder unvollständig.');
+  out[k]=v;
+ }
+ return out;
+}
+const backupTxt=b=>countTxt(b.pos,b.sales)+', '+b.watch.length+' auf der Watchlist, '+b.hist.length+(b.hist.length===1?' Punkt':' Punkte')+' im Depotverlauf';
+// Entweder wird alles gespeichert oder nichts
+function applyBackup(b){
+ const h=compact(b.hist),now=Date.now(),put={pos:b.pos,sales:b.sales,watch:b.watch,hist:h,gapsok:0,sync:{...syncSt,dirty:true},syncx:ex.uid?{...ex,rw:now,rh:now}:ex},old={};
+ try{
+  for(const k in put)old[k]=localStorage.getItem(k);
+  for(const k in put)localStorage.setItem(k,JSON.stringify(put[k]));
+ }catch{
+  for(const k in old)localStorage.removeItem(k);
+  for(const k in old)if(old[k]!==null)localStorage.setItem(k,old[k]);
+  throw Error('Auf diesem Gerät ist nicht genug Speicher frei. Es wurde nichts geändert.');
+ }
+ pos=b.pos;sales=b.sales;watch=b.watch;hist=h;syncSt=put.sync;ex=put.syncx;gen++;lastBackfill=0;
+ render();drawHist(true);setTitle();loadPrices();subscribe();fillNames();syncSoon();
+}
+const bkNote=t=>{$('bkmsg').textContent=t};
+async function saveBackup(){
+ const {text,lost}=makeBackup(),name='depot-sicherung-'+today()+'.json';
+ const extra=lost?' Achtung: '+lost+(lost===1?' beschädigter Eintrag fehlt':' beschädigte Einträge fehlen')+' darin.':'';
+ // Als App auf dem iPhone-Startbildschirm klappt der normale Download nicht zuverlässig, dort das Teilen-Menü nutzen („In Dateien sichern“)
+ if(navigator.standalone){
+  const files=[new File([text],name,{type:'application/json'})];
+  if(navigator.canShare?.({files}))try{await navigator.share({files});bkNote('Sicherung übergeben.'+extra);return}
+  catch(e){if(e.name==='AbortError'){bkNote('Sichern abgebrochen.');return}}
+ }
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+ a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),6e4);
+ bkNote('Sicherung „'+name+'“ erstellt.'+extra);
+}
+async function restoreBackup(file){
+ try{
+  if(file.size>2e7)throw Error('Die Datei ist zu groß für eine Sicherung. Es wurde nichts geändert.');
+  let text;try{text=await file.text()}catch{throw Error('Die Datei konnte nicht gelesen werden. Es wurde nichts geändert.')}
+  const b=readBackup(text),when=isNaN(b.created)?'':' vom '+b.created.toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+  for(;;){
+   const c=await ask('Sicherung wiederherstellen?','Sicherung'+when+': '+backupTxt(b)+'. Sie ersetzt den Stand auf diesem Gerät: '+backupTxt({pos,sales,watch,hist})+'.'+(acct?' Auch der Stand im Konto wird ersetzt.':''),'Ersetzen','Erst den jetzigen Stand sichern','Abbrechen');
+   if(c==='c'){bkNote('Abgebrochen. Es wurde nichts geändert.');return}
+   if(c==='a')break;
+   await saveBackup();
+  }
+  applyBackup(b);
+  bkNote('Wiederhergestellt: '+backupTxt(b)+'.');
+ }catch(e){bkNote(e.message)}
+}
+$('bksave').onclick=saveBackup;
+$('bkload').onclick=()=>$('bkfile').click();
+$('bkfile').onchange=e=>{const f=e.target.files[0];if(f)restoreBackup(f).finally(()=>{e.target.value=''})};
 showAcct();
 function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
