@@ -815,10 +815,30 @@ const ICON={
 const modeText=()=>{mb.innerHTML=lineMode?ICON.candle:ICON.line;mb.setAttribute('aria-label',lineMode?'Zur Kerzenansicht wechseln':'Zur Linienansicht wechseln')};
 modeText();
 mb.onclick=()=>{lineMode=!lineMode;save('line',lineMode);applyMode();modeText()};
+// Zahl in deutscher Schreibweise: Komma trennt Dezimalstellen, Punkte trennen Tausender (1.250,50). Ein Punkt als Dezimalzeichen (12.5) geht auch.
+// Ergebnis: alle möglichen Lesarten. Leer = ungültig, zwei = mehrdeutig (1.250 kann 1250 oder 1,25 heißen).
+function readNum(raw){
+ const v=raw.trim(),out=[];
+ if(/^[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(v))out.push(Number(v.replace(/\./g,'').replace(',','.')));
+ if(/^(\d+[.,]?\d*|[.,]\d+)$/.test(v))out.push(Number(v.replace(',','.')));
+ return out;
+}
+// Liefert die Zahl, NaN bei ungültiger Eingabe oder null bei Abbruch der Rückfrage
+async function askNum(label,raw){
+ const [a,b]=readNum(raw);
+ if(b===undefined)return a??NaN;
+ const de=v=>v.toLocaleString('de-DE',{useGrouping:false,maximumFractionDigits:3});
+ const c=await ask(label+' prüfen','„'+raw.trim()+'“ ist nicht eindeutig. Was ist gemeint?',de(a)+' (Punkt trennt Tausender)',de(b)+' (Punkt als Komma)','Abbrechen');
+ return c==='a'?a:c==='b'?b:null;
+}
+const NUM_HINT='z. B. 1250,50 oder 1.250,50';
 async function addPos(symRaw,qtyRaw,buyRaw){
- const num=v=>Number(v.trim().replace(',','.'));
- const p={sym:symRaw.trim().toUpperCase().replace(/^\$/,'').replace('-','.'),qty:num(qtyRaw),buy:num(buyRaw)};
- if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!(p.qty>0)||!(p.buy>0)){alert('Bitte Kürzel und positive Zahlen ohne Tausenderpunkt eingeben, z. B. 1250,50');return false}
+ const p={sym:symRaw.trim().toUpperCase().replace(/^\$/,'').replace('-','.')},ok=v=>readNum(v)[0]>0;
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!ok(qtyRaw)||!ok(buyRaw)){alert('Bitte Kürzel und positive Zahlen eingeben, '+NUM_HINT);return false}
+ p.qty=await askNum('Stückzahl',qtyRaw);
+ if(p.qty===null)return false;
+ p.buy=await askNum('Kaufkurs',buyRaw);
+ if(p.buy===null)return false;
  const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
  if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
@@ -841,11 +861,15 @@ async function addWatch(raw){
  return true;
 }
 $('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value)){f.reset();closeAdd()}};
-$('goal').onsubmit=e=>{
+$('goal').onsubmit=async e=>{
  e.preventDefault();
- const p=pos.find(x=>x.sym===sym),raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),t=Number(raw.replace(',','.')),pct=e.target.elements.unit.value==='pct';
- if(!p)return alert('Bitte zuerst eine Position anlegen.');
- if(raw&&!(t>0))return alert('Bitte eine positive Zahl ohne Tausenderpunkt eingeben, z. B. 1250,50');
+ const s=sym,raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),pct=e.target.elements.unit.value==='pct';
+ if(!pos.some(x=>x.sym===s))return alert('Bitte zuerst eine Position anlegen.');
+ if(raw&&!(readNum(raw)[0]>0))return alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);
+ const t=raw?await askNum('Kursziel',raw):0;
+ // Erst nach der Rückfrage suchen, ein Abgleich mit dem Konto kann die Liste inzwischen ersetzt haben
+ const p=pos.find(x=>x.sym===s);
+ if(t===null||!p)return;
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;savePos();render();
 };
 function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus()}
