@@ -165,7 +165,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div class="two"><button id="bksave" type="button">Als Datei sichern</button><button id="bkload" type="button">Wiederherstellen</button></div>
 <input id="bkfile" type="file" accept="application/json,.json" aria-label="Sicherungsdatei" hidden>
 <p id="bkmsg" role="status"></p>
-<small>Die Datei enthält Positionen, Verkäufe, Watchlist und Depotverlauf, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
+<small>Die Datei enthält Positionen, Verkäufe, Dividenden, Watchlist und Depotverlauf, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
 <h3 class="sh">Alpaca-Zugang</h3>
 <form id="keys">
 <input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
@@ -1991,7 +1991,7 @@ $('fbform').onsubmit=e=>{
  fb=c;save('fb',c);e.target.reset();note('Konto-Dienst verbunden. Lege jetzt ein Konto an.');showAcct();
 };
 // ---------- Datensicherung als Datei ----------
-// Aufbau: {app:'depot',format:1,created:ISO-Zeit,data:{pos,sales,watch,hist}}, die Einträge in derselben Form wie im Konto.
+// Aufbau: {app:'depot',format:1,created:ISO-Zeit,data:{pos,sales,divs,watch,hist}}, die Einträge in derselben Form wie im Konto.
 // Neue Felder kommen automatisch mit, sobald pack und read sie kennen; neue Datenarten brauchen hier eine Zeile und eine in applyBackup.
 // Ändert sich die Form so, dass alte Dateien anders gelesen werden müssen, BK_FORMAT erhöhen und alte Formate in readBackup umwandeln.
 // read = strenge Prüfung wie beim Konto, ok = zusätzliche Bedingung je Eintrag
@@ -1999,6 +1999,7 @@ const BK_FORMAT=1;
 const BK={
  pos:{now:()=>pos,pack:cleanPos,read:cleanPos},
  sales:{now:()=>sales,pack:packSales,read:a=>readStand(JSON.stringify([{sales:a}])).sales,ok:x=>!isNaN(Date.parse(x.d))},
+ divs:{now:()=>divs,pack:packDivs,read:a=>readStand(JSON.stringify([{sales:[],div:a}])).divs,ok:x=>!isNaN(Date.parse(x.d))},
  watch:{now:()=>watch,pack:cleanWatch,read:cleanWatch},
  hist:{now:()=>hist,pack:packHist,read:unpackHist,ok:p=>p.t>0&&p.t<Date.now()+864e5}
 };
@@ -2025,20 +2026,20 @@ function readBackup(text){
  }
  return out;
 }
-const backupTxt=b=>countTxt(b.pos,b.sales)+', '+b.watch.length+' auf der Watchlist, '+b.hist.length+(b.hist.length===1?' Punkt':' Punkte')+' im Depotverlauf';
+const backupTxt=b=>countTxt(b)+', '+b.watch.length+' auf der Watchlist, '+b.hist.length+(b.hist.length===1?' Punkt':' Punkte')+' im Depotverlauf';
 // Entweder wird alles gespeichert oder nichts. Gegenüber dem Konto zählt die Sicherung wie bewusste Änderungen seit dem letzten Abgleich:
 // Was ein anderes Gerät seither geändert hat, geht nicht still verloren. Ohne lost gilt, was in der Sicherung fehlt, als gelöscht bzw. wird erfragt.
 function applyBackup(b){
  refresh();
  const {lost,...st}=syncSt,h=compact(b.hist),now=Date.now(),before=new Set(failed);
- const next={pos:b.pos,sales:b.sales,watch:b.watch,hist:h,gapsok:0,sync:{...st,dirty:true},syncx:ex.uid?{...ex,rw:now,rh:now}:ex};
+ const next={pos:b.pos,sales:b.sales,divs:b.divs,watch:b.watch,hist:h,gapsok:0,sync:{...st,dirty:true},syncx:ex.uid?{...ex,rw:now,rh:now}:ex};
  if(!put(Object.fromEntries(Object.entries(next).map(([k,v])=>[k,JSON.stringify(v)])))){
   // Hier ging keine Eingabe verloren, die Meldung unten genügt
   for(const k in next)if(!before.has(k))failed.delete(k);
   showWarn();
   throw Error(FULL+' Es wurde nichts geändert.');
  }
- pos=b.pos;sales=b.sales;watch=b.watch;hist=h;syncSt=next.sync;ex=next.syncx;lastBackfill=0;
+ pos=b.pos;sales=b.sales;divs=b.divs;watch=b.watch;hist=h;syncSt=next.sync;ex=next.syncx;lastBackfill=0;
  dropAsk();render();drawHist(true);setTitle();loadPrices();subscribe();fillNames();syncSoon();
 }
 const bkNote=t=>{$('bkmsg').textContent=t};
@@ -2064,7 +2065,7 @@ async function restoreBackup(file){
   const b=readBackup(text),when=isNaN(b.created)?'':' vom '+b.created.toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
   for(;;){
    refresh();
-   const c=await ask('Sicherung wiederherstellen?','Sicherung'+when+': '+backupTxt(b)+'. Sie ersetzt den Stand auf diesem Gerät: '+backupTxt({pos,sales,watch,hist})+'.'+(acct?' Das gilt auch für dein Konto. Änderungen von anderen Geräten, die hier noch nicht angekommen sind, bleiben erhalten oder werden erfragt.':''),'Ersetzen','Erst den jetzigen Stand sichern','Abbrechen');
+   const c=await ask('Sicherung wiederherstellen?','Sicherung'+when+': '+backupTxt(b)+'. Sie ersetzt den Stand auf diesem Gerät: '+backupTxt({pos,sales,divs,watch,hist})+'.'+(acct?' Das gilt auch für dein Konto. Änderungen von anderen Geräten, die hier noch nicht angekommen sind, bleiben erhalten oder werden erfragt.':''),'Ersetzen','Erst den jetzigen Stand sichern','Abbrechen');
    if(c==='c'){bkNote('Abgebrochen. Es wurde nichts geändert.');return}
    if(c==='a')break;
    await saveBackup();

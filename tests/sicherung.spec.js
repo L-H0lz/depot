@@ -1,10 +1,10 @@
 const {readFileSync}=require('fs');
 const {test,expect,FIRESTORE,stored,local}=require('./helpers');
-const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:200},BRK={sym:'BRK.B',name:'Berkshire',qty:1.25,buy:300,pct:30};
-const SALE={id:1700000000000,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:2,price:250,buy:200};
+const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:200,sd:'2026-11-11',sf:2},BRK={sym:'BRK.B',name:'Berkshire',qty:1.25,buy:300,pct:30};
+const SALE={id:1700000000000,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:2,price:250,buy:200,more:[4.9]},DIV={id:1700000000001,d:'2026-02-03',sym:'AAPL',name:'Apple Inc.',amount:12.34};
 const DAY=864e5,T=Math.floor(Date.now()/6e5)*6e5;
-const STORE={pos:[AAPL,BRK],sales:[SALE],watch:[{sym:'MSFT',name:'Microsoft Corporation'}],hist:[{t:T-2*DAY,v:1000,c:900},{t:T-DAY,v:1100.55,c:900}]};
-const KEYS_STORED=['pos','sales','watch','hist','sync','syncx','gapsok','keys'];
+const STORE={pos:[AAPL,BRK],sales:[SALE],divs:[DIV],watch:[{sym:'MSFT',name:'Microsoft Corporation'}],hist:[{t:T-2*DAY,v:1000,c:900},{t:T-DAY,v:1100.55,c:900}]};
+const KEYS_STORED=['pos','sales','divs','watch','hist','sync','syncx','gapsok','keys'];
 
 const settings=async p=>{if(await p.locator('#settingsview').isHidden())await p.locator('#setbtn').click()};
 async function download(page,button){
@@ -16,7 +16,7 @@ const pickFile=(page,text)=>page.locator('#bkfile').setInputFiles({name:'sicheru
 const answer=(page,text)=>page.locator('#ask').getByRole('button',{name:text,exact:true}).click();
 const msg=page=>page.locator('#bkmsg');
 // Gespeicherter und angezeigter Stand
-const state=page=>page.evaluate(k=>JSON.stringify([k.map(x=>localStorage.getItem(x)),pos,sales,watch,hist]),KEYS_STORED);
+const state=page=>page.evaluate(k=>JSON.stringify([k.map(x=>localStorage.getItem(x)),pos,sales,divs,watch,hist]),KEYS_STORED);
 async function restore(page,text){
  await settings(page);
  await pickFile(page,text);
@@ -32,7 +32,8 @@ test('Sicherung enthält alle Daten, aber keine Zugangsdaten',async({device})=>{
  expect(name).toMatch(/^depot-sicherung-\d{4}-\d\d-\d\d\.json$/);
  expect(app).toBe('depot');expect(format).toBe(1);
  expect(data.pos).toEqual([AAPL,BRK]);
- expect(data.sales).toHaveLength(1);
+ expect(data.sales).toEqual([[SALE.id,SALE.d,'TSLA','Tesla, Inc.',2,250,200,4.9]]);
+ expect(data.divs).toEqual([[DIV.id,DIV.d,'AAPL','Apple Inc.',12.34]]);
  expect(data.watch).toEqual(STORE.watch);
  expect(data.hist.length).toBeGreaterThanOrEqual(2);
  expect(text).not.toMatch(/TEST-KEY|TEST-SECRET|pk_geheim/);
@@ -44,7 +45,7 @@ test('Sicherung auf einem leeren Gerät wiederherstellen; Abbrechen ändert nich
  await settings(b);
  const before=await state(b);
  await pickFile(b,text);
- await expect(b.locator('#askx')).toContainText('2 Positionen (AAPL, BRK.B) und 1 Verkauf');
+ await expect(b.locator('#askx')).toContainText('2 Positionen (AAPL, BRK.B), 1 Verkauf, 1 Dividende');
  await answer(b,'Abbrechen');
  await expect(msg(b)).toContainText('Abgebrochen');
  expect(await state(b)).toBe(before);
@@ -77,6 +78,7 @@ test('Ungültige Dateien ändern nichts',async({device})=>{
   'negative Stückzahl':edit(d=>{d.pos[0].qty=-1}),'Stückzahl als Text':edit(d=>{d.pos[0].qty='10'}),'doppelte Position':edit(d=>{d.pos.push(d.pos[0])}),
   'falsches Kürzel':edit(d=>{d.pos[0].sym='<b>'}),'negatives Ziel':edit(d=>{d.pos[0].target=-3}),'Name als Zahl':edit(d=>{d.watch[0].name=5}),
   'falsches Verkaufsdatum':edit(d=>{d.sales[0][1]='2026-99-01'}),'Verkauf unvollständig':edit(d=>{d.sales[0].length=4}),
+  'Dividenden fehlen':edit(d=>{delete d.divs}),'negative Dividende':edit(d=>{d.divs[0][4]=-1}),
   'Verlaufswert als Text':edit(d=>{d.hist[0][1]='x'}),'Verlauf in der Zukunft':edit(d=>{d.hist[0][0]=1e12}),'leerer Verlaufspunkt':edit(d=>{d.hist[0]=null})
  };
  const before=await state(page);
@@ -137,7 +139,7 @@ test('Mit Konto ersetzt die Sicherung auch den Stand im Konto',async({device})=>
  await expect.poll(()=>stored(uid,'hist')).toHaveLength(1);
 
  await restore(page,text);
- await expect.poll(()=>stored(uid)).toEqual([...data.pos,{sales:data.sales}]);
+ await expect.poll(()=>stored(uid)).toEqual([...data.pos,{sales:data.sales,div:data.divs}]);
  await expect.poll(()=>stored(uid,'watch')).toEqual(data.watch);
  await expect.poll(()=>stored(uid,'hist')).toEqual(data.hist);
  // Ein weiterer Abgleich holt den alten Stand nicht zurück
