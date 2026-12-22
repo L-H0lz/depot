@@ -101,6 +101,7 @@ function identity(url,body,accounts){
    accounts.set(j.email,{uid:'u'+randomUUID(),password:j.password});
    return[200,session(j.email,accounts.get(j.email))];
   case 'signInWithPassword':return a&&a.password===j.password?[200,session(j.email,a)]:fail('INVALID_LOGIN_CREDENTIALS');
+  case 'sendOobCode':accounts.resets=[...(accounts.resets||[]),j.email];return[200,{email:j.email}];
   case 'delete':
    {const {sub}=JSON.parse(Buffer.from(j.idToken.split('.')[1],'base64url'));for(const [mail,x] of accounts)if(x.uid===sub)accounts.delete(mail)}
    return[200,{}];
@@ -134,6 +135,7 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
   const req=route.request(),url=new URL(req.url()),h=url.hostname;
   let res;
   if(net.offline)return route.abort('internetdisconnected');
+  if(h==='img.logo.dev')return route.fulfill({path:path.join(__dirname,'..','icon-180.png'),headers:CORS});
   if(!source&&(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets'))res=alpaca(url,req.headers(),m);
   else if(h==='api.frankfurter.dev')res=[200,{date:new Date().toISOString().slice(0,10),rates:{EUR:m.rate}}];
   else if(h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com')res=identity(url,req.postData(),accounts);
