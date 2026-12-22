@@ -78,7 +78,8 @@ test('Kaufgebühr zählt zum Kaufkurs',async({device})=>{
 });
 
 test('Gewinnkurve enthält Dividende ab ihrem Tag und Gebühr ab dem Verkauf',async({device})=>{
- const DAY=864e5,t=Math.floor(Date.now()/6e5)*6e5,day=n=>new Date(t-n*DAY).toISOString().slice(0,10);
+ // Der Tag gilt nach deutscher Zeit wie in der App: Nach UTC wäre es zwischen 0 und 1 Uhr noch der Vortag
+ const DAY=864e5,t=Math.floor(Date.now()/6e5)*6e5,day=n=>new Date(t-n*DAY).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
  const hist=[5,3,1].map(n=>({t:t-n*DAY,v:1000,c:800}));
  const page=await device({storage:{pos:[AAPL],hist,divs:[{...DIV,d:day(4)}],sales:[{...FEESALE,id:t-2*DAY}]}});
  // Verkauf: 2 × (100 − 80) − 5 = 35

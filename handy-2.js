@@ -3,7 +3,7 @@
 // Bei jeder Änderung einen neuen Dateinamen vergeben (handy-2.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
 // Für iOS genügt es, das kleine Plugin „Datei“ (pick, write) dort nachzubauen; alles andere kommt aus @capacitor/app.
 const handy=(()=>{
- const cap=window.Capacitor,app=!!cap?.isNativePlatform?.(),native=(plugin,method,args)=>cap.nativePromise(plugin,method,args||{});
+ const cap=window.Capacitor,app=!!(cap==null?undefined:(cap.isNativePlatform==null?undefined:cap.isNativePlatform())),native=(plugin,method,args)=>cap.nativePromise(plugin,method,args||{});
  if(app)document.documentElement.classList.add('app');
 
  function download(name,text,type){
@@ -23,7 +23,7 @@ const handy=(()=>{
   // Als App auf dem iPhone-Startbildschirm klappt der normale Download nicht zuverlässig, dort das Teilen-Menü nutzen („In Dateien sichern“)
   if(navigator.standalone){
    const files=[new File([text],name,{type})];
-   if(navigator.canShare?.({files}))try{await navigator.share({files});return'geteilt'}
+   if((navigator.canShare==null?undefined:navigator.canShare({files})))try{await navigator.share({files});return'geteilt'}
    catch(e){if(e.name==='AbortError')return'abgebrochen'}
   }
   download(name,text,type);

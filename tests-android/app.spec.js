@@ -13,6 +13,10 @@ async function open({signin}={}){
  await sh(`am start -W -n ${PKG}/.MainActivity`);
  const page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
  await page.waitForLoadState();
+ // Direkt nach dem Hochfahren braucht der Emulator für den ersten Start manchmal viele Sekunden
+ const t=Date.now();
+ await expect.poll(()=>page.evaluate(()=>window.depotReady===true),{timeout:6e4,message:'App ist vollständig gestartet'}).toBe(true);
+ if(Date.now()-t>2000)console.log('Start der App dauerte nach dem Laden noch '+(Date.now()-t)+' ms');
  if(!signin)await skipSignin(page);
  return page;
 }
@@ -262,6 +266,8 @@ test('Beim Öffnen erscheint das Anmelde-Fenster, nach der Anmeldung nicht mehr'
  const accounts=new Map(),problems=[];
  let page=await open({signin:true});
  await expect(page.locator('#signin')).toBeVisible();
+ // Das Startbild von Android verschwindet erst kurz nach dem Laden
+ await page.waitForTimeout(3000);
  await shot('anmeldung');
  await simulate(page.context(),page,{accounts,problems});
  await page.locator('#login [name=email]').click();

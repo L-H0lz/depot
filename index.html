@@ -10,12 +10,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Depot</title>
+<script src="start-1.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
-<script src="handy-1.js"></script>
+<script src="handy-2.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 main{max-width:640px;margin:auto;padding:16px}
 h1{font-size:2.3rem;margin:0;letter-spacing:-.02em}
 h2{font-size:1rem;margin:24px 0 8px}
@@ -23,18 +24,18 @@ p{margin:4px 0}small{color:var(--mute)}
 .up{color:var(--up)}.down{color:var(--down)}
 #chart{height:52vh;min-height:300px;background:var(--card);border-radius:8px;overflow:hidden;touch-action:none;margin-right:28px}
 #wrap{position:relative}
-#cmsg{position:absolute;inset:40% 100px auto 16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
+#cmsg{position:absolute;top:40%;right:100px;bottom:auto;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
 /* Rahmen 43 × 36 px; die Tippflächen reichen unsichtbar darüber hinaus */
 #zoom{position:absolute;left:10px;bottom:38px;z-index:5;width:65px;height:36px;display:grid;grid-template:1fr 1fr/22px 19px 22px;grid-auto-flow:column;border:1px solid var(--line);border-radius:4px;background:var(--card);opacity:.7;touch-action:manipulation}
 #zoom button{position:relative;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;font-size:16px;line-height:17px}
 #zoom button::after{content:"";position:absolute}
 #zoom #reset{grid-row:span 2;font-size:18px;line-height:34px}
-#reset::after{inset:-4px 0 -4px -8px}
+#reset::after{top:-4px;right:0;bottom:-4px;left:-8px}
 #mode{grid-row:span 2}
 #zoom button svg{display:block;margin:auto}
-#mode::after{inset:-4px -8px -4px 0}
-#zin::after{inset:-4px -8px 0 0}
-#zout::after{inset:0 -8px -4px 0}
+#mode::after{top:-4px;right:-8px;bottom:-4px;left:0}
+#zin::after{top:-4px;right:-8px;bottom:0;left:0}
+#zout::after{top:0;right:-8px;bottom:-4px;left:0}
 #tv-attr-logo{top:8px!important;bottom:auto!important}
 #tfs{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;margin:8px 0}
 #tfs button{padding:4px 8px;font-size:.72rem;white-space:nowrap}
@@ -69,8 +70,8 @@ form{display:grid;gap:8px}
 #acctmsg,#bkmsg{color:var(--mute);min-height:1.4em}
 textarea{resize:vertical;font-size:.8rem}
 .sh{font-size:.95rem;margin:20px 0 8px}
-#addbtn{display:grid;place-items:center;margin:8px 0 0;width:44px;height:44px;padding:0}
-#modal,#ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
+#addbtn{display:flex;align-items:center;justify-content:center;margin:8px 0 0;width:44px;height:44px;padding:0}
+#modal,#ask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:40px 16px 16px;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card,#ask .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
 #modal h2,#ask h2{margin:0 0 4px}
 /* Anmeldung beim Öffnen der Handy-App; top statt inset, das ältere Android-Fassungen nicht kennen */
@@ -82,9 +83,9 @@ textarea{resize:vertical;font-size:.8rem}
 #top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 #q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
 #totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
 #titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#homebtn,#watchbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#homebtn,#watchbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
 #results{margin-bottom:4px}
 #histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
@@ -100,8 +101,15 @@ textarea{resize:vertical;font-size:.8rem}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 /* Nur in der Handy-App: Inhalt nie unter Statusleiste, Navigationsleiste oder Kameraloch, auch quer; Dialoge bleiben bei offener Tastatur scrollbar */
 .app body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.app body::before{content:"";position:fixed;inset:0 0 auto;z-index:15;height:env(safe-area-inset-top);background:var(--bg)}
+.app body::before{content:"";position:fixed;top:0;right:0;bottom:auto;left:0;z-index:15;height:env(safe-area-inset-top);background:var(--bg)}
 .app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
+/* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
+@supports not (inset:0){
+#tfs>*,#hr>*,#hm>*{margin:0 3px 3px 0}
+.row .pick>*+*,#totalrow>*+*,#titlerow>*+*{margin-left:8px}
+#top>*+*,#acts>*+*,#acts2>*+*,#acts3>*+*{margin-left:6px}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
+}
 </style>
 </head>
 <body>
@@ -299,7 +307,7 @@ const createSource=ctx=>{
    try{await snapshots(syms,m,rejected)}catch(e){error=e.message}
    for(const s in m){
     const x=m[s];
-    if(x)quotes[s]={...(x.latestTrade?.p>0&&{price:x.latestTrade.p,at:time(x.latestTrade.t)}),...(x.prevDailyBar&&{prev:x.prevDailyBar.c,prevAt:time(x.prevDailyBar.t)})};
+    if(x)quotes[s]={...((x.latestTrade==null?undefined:x.latestTrade.p)>0&&{price:x.latestTrade.p,at:time(x.latestTrade.t)}),...(x.prevDailyBar&&{prev:x.prevDailyBar.c,prevAt:time(x.prevDailyBar.t)})};
    }
    return{quotes,rejected,error};
   },
@@ -385,7 +393,7 @@ const ready=()=>source.ready();
 const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
 // Passt der gespeicherte Wert nicht zur Art des Standardwerts, gilt der Standardwert: Ein kaputter Eintrag darf den Start nicht verhindern
 const load=(k,d)=>{
- let v;try{v=JSON.parse(localStorage.getItem(k))??d}catch{return d}
+ let v;try{v=nn(JSON.parse(localStorage.getItem(k)),d)}catch{return d}
  return d===null||(Array.isArray(d)?Array.isArray(v):isObj(d)?isObj(v):typeof v===typeof d)?v:d;
 };
 // ---------- Speicher: Alle offenen Tabs teilen sich diese Einträge ----------
@@ -393,7 +401,7 @@ const load=(k,d)=>{
 const SHARED={
  pos:v=>{pos=v},sales:v=>{sales=v},divs:v=>{divs=v},watch:v=>{watch=v},hist:v=>{hist=compact(v)},
  // Gleiches Konto: Objekt behalten, damit ein laufender Abgleich weiß, dass sich nichts geändert hat
- acct:v=>{if(v?.uid!==acct?.uid)idTok=null;acct=v&&acct&&v.uid===acct.uid?Object.assign(acct,v):v},
+ acct:v=>{if((v==null?undefined:v.uid)!==(acct==null?undefined:acct.uid))idTok=null;acct=v&&acct&&v.uid===acct.uid?Object.assign(acct,v):v},
  sync:v=>{syncSt=v},syncx:v=>{ex=v}
 };
 const CHECK={pos:cleanPos,sales:cleanSales,divs:cleanDivs,watch:cleanWatch,hist:cleanHist};
@@ -458,7 +466,7 @@ function read(k){
  let v=null;try{v=JSON.parse(raw)}catch{}
  if(NORM[k])return NORM[k](v);
  if(raw===null){
-  if((k==='pos'||k==='sales'||k==='divs')&&readStand(load('sync',{}).base)?.[k]?.length)unlink(k);
+  if((k==='pos'||k==='sales'||k==='divs')&&opt(readStand(load('sync',{}).base),o=>(o[k]==null?undefined:o[k].length)))unlink(k);
   return[];
  }
  const good=CHECK[k](v);
@@ -571,10 +579,10 @@ function showStatus(){
  if(ready()&&at)t+=(/[.…]$/.test(t)?' ':'. ')+'Letzter Kurs: '+when(at);
  $('status').textContent=notice||t;
 }
-const NY=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const NY=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 function nyTime(t){
  const g={};for(const x of NY.formatToParts(t))g[x.type]=x.value;
- return{d:g.year+'-'+g.month+'-'+g.day,m:g.hour*60+ +g.minute};
+ return{d:g.year+'-'+g.month+'-'+g.day,m:g.hour%24*60+ +g.minute};
 }
 // Letzter Werktag, an dem die US-Börse schon geöffnet hat. Feiertage sind nicht bekannt: dann steht das (richtige) Datum am Kurs.
 function sessionDay(){
@@ -722,7 +730,7 @@ async function splitsSettled(s){
   if(c==='c')return false;
   settleSplit(s,sp.ex,c==='a');
   // Nicht gespeichert (Speicher voll)
-  if(pos.some(x=>x.sym===s&&openSplit(x)?.ex===sp.ex))return false;
+  if(pos.some(x=>x.sym===s&&opt(openSplit(x),o=>o.ex)===sp.ex))return false;
  }
  return true;
 }
@@ -755,7 +763,7 @@ async function fillNames(){
 }
 let line,buyLine;
 // Zielkurs in €: entweder Prozent über dem Einstand oder fester Betrag
-const targetOf=p=>p?.pct?p.buy*(1+p.pct/100):p?.target;
+const targetOf=p=>(p==null?undefined:p.pct)?p.buy*(1+p.pct/100):(p==null?undefined:p.target);
 function setLine(l,price,o){
  if(l&&!price){series.removePriceLine(l);return null}
  if(l){l.applyOptions({price});return l}
@@ -764,12 +772,12 @@ function setLine(l,price,o){
 function showTarget(){
  const p=pos.find(x=>x.sym===sym);
  line=setLine(line,hide?null:targetOf(p),{color:'#c98a12',title:'Ziel'});
- buyLine=setLine(buyLine,hide?null:p?.buy,{color:MUTE,lineStyle:2,title:'Kauf'});
+ buyLine=setLine(buyLine,hide?null:(p==null?undefined:p.buy),{color:MUTE,lineStyle:2,title:'Kauf'});
 }
 function showInput(){
- const p=pos.find(x=>x.sym===sym),v=p?.pct||p?.target;
+ const p=pos.find(x=>x.sym===sym),v=(p==null?undefined:p.pct)||(p==null?undefined:p.target);
  $('goal').elements.target.value=v?String(v).replace('.',','):'';
- $('goal').elements.unit.value=p?.pct?'pct':'eur';
+ $('goal').elements.unit.value=(p==null?undefined:p.pct)?'pct':'eur';
 }
 // Liste: nur Kursziel, die Klammer „(+30 % ab Kauf)“ bleibt immer in einer Zeile. Der Abstand zum Ziel steht in der Positionsansicht.
 function goalText(p){
@@ -806,7 +814,7 @@ function logoImg(sym){
  return im;
 }
 function setTitle(){
- const n=[...pos,...watch,...(viewed?[viewed]:[]),...sales,...divs].find(p=>p.sym===sym)?.name;
+ const n=opt([...pos,...watch,...(viewed?[viewed]:[]),...sales,...divs].find(p=>p.sym===sym),o=>o.name);
  $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
  const im=sym?logoImg(sym):null;
  if(im)$('title').append(im);
@@ -856,7 +864,7 @@ function zoom(f){
 $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
 let awayAt=0;
-function leave(){awayAt||=Date.now();saveView();saveHView();savePrices()}
+function leave(){awayAt=awayAt||Date.now();saveView();saveHView();savePrices()}
 function comeBack(){
  // Die Handy-App meldet Weggehen und Rückkehr doppelt, über Android und über den Browserteil
  if(handy.app&&!awayAt)return;
@@ -868,7 +876,7 @@ function comeBack(){
  if(Date.now()-rateTry>36e5)loadRate();
  if(view==='chart')loadBars(false);
  // Android legt die App im Hintergrund schlafen; die Verbindung kann danach tot sein, obwohl sie noch als offen gilt
- if(!stream?.alive()||handy.app&&away>6e4)connect();
+ if(!(stream==null?undefined:stream.alive())||handy.app&&away>6e4)connect();
 }
 document.addEventListener('visibilitychange',()=>document.hidden?leave():comeBack());
 handy.onAway(leave,comeBack);
@@ -1001,7 +1009,7 @@ function gain(value,cost){
 }
 const plus=v=>`<span class="${v<0?'down':'up'}">${v>=0?'+':''}${eur(v)}</span>`;
 // Gebühr eines Verkaufs: erster Zusatzwert in more. App-Versionen, die sie nicht kennen, lassen sie so stehen
-const feeOf=x=>x.more?.[0]>0&&isFinite(x.more[0])?+x.more[0]:0;
+const feeOf=x=>(x.more==null?undefined:x.more[0])>0&&isFinite(x.more[0])?+x.more[0]:0;
 const soldGain=a=>a.reduce((n,x)=>n+x.qty*(x.price-x.buy)-feeOf(x),0);
 const sumDivs=a=>a.reduce((n,x)=>n+x.amount,0);
 // Realisierter Gewinn aus Verkäufen, je Verkauf gegen den damaligen Ø Kaufkurs und nach Abzug der Gebühr
@@ -1025,7 +1033,7 @@ function record(v,c){
  pull(['hist']);
  const now=Date.now(),slot=Math.round(now/SLOT)*SLOT,l=hist[hist.length-1];
  if(l&&l.t>slot)return;
- if(l&&l.t===slot&&(now-lastRec<15000||Math.abs(now-slot)>=Math.abs((l.o??1e15)-slot)))return;
+ if(l&&l.t===slot&&(now-lastRec<15000||Math.abs(now-slot)>=Math.abs(((l.o==null?1e15:l.o))-slot)))return;
  lastRec=now;
  const pt={t:slot,v:Math.round(v*100)/100,c:Math.round(c*100)/100,o:now};
  hist=compact(l&&l.t===slot?[...hist.slice(0,-1),pt]:[...hist,pt]);
@@ -1179,7 +1187,7 @@ const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits
 async function loadAssets(){
  if(!ready())return;
  const c=load('assets',null);
- if(c?.list?.length&&Date.now()-c.t<6048e5){assets=c.list;return}
+ if((c==null?undefined:(c.list==null?undefined:c.list.length))&&Date.now()-c.t<6048e5){assets=c.list;return}
  try{
   assets=(await source.symbols()).filter(a=>/^[A-Z]{1,5}(\.[A-Z])?$/.test(a[0]));
   assetsErr='';save('assets',{t:Date.now(),list:assets});
@@ -1232,7 +1240,7 @@ function openChart(s){
  if(view!=='chart')backTo=view;else saveView();
  sym=s;shown=null;showForm(null);
  setView('chart');render();loadBars(true);
- try{if(history.state?.v!=='chart')history.pushState({v:'chart'},'')}catch{}
+ try{if((history.state==null?undefined:history.state.v)!=='chart')history.pushState({v:'chart'},'')}catch{}
 }
 function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
 // In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
@@ -1407,7 +1415,7 @@ function readNum(raw){
 // Liefert die Zahl, NaN bei ungültiger Eingabe oder null bei Abbruch der Rückfrage
 async function askNum(label,raw){
  const [a,b]=readNum(raw);
- if(b===undefined)return a??NaN;
+ if(b===undefined)return (a==null?NaN:a);
  const de=v=>v.toLocaleString('de-DE',{useGrouping:false,maximumFractionDigits:3});
  const c=await ask(label+' prüfen','„'+raw.trim()+'“ ist nicht eindeutig. Was ist gemeint?',de(a)+' (Punkt trennt Tausender)',de(b)+' (Punkt als Komma)','Abbrechen');
  return c==='a'?a:c==='b'?b:null;
@@ -1426,7 +1434,7 @@ async function addPos(symRaw,qtyRaw,buyRaw,feeRaw){
  const fee=await askFee(feeRaw);
  if(fee===null)return false;
  p.buy+=fee/p.qty;
- const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
+ const name=((viewed==null?undefined:viewed.sym)===p.sym&&viewed.name)||await lookup(p.sym);
  if(name===null){alert(source.name+' kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
  if(!await splitsSettled(p.sym))return false;
@@ -1435,8 +1443,8 @@ async function addPos(symRaw,qtyRaw,buyRaw,feeRaw){
  // Nachkauf: der Bestand behält seinen Split-Stand. Neue Position: Splits vor heute stecken schon in den Angaben.
  const sd=old?old.sd:nyToday();
  if(sd)p.sd=sd;
- if(old?.sf)p.sf=old.sf;
- p.target=old?.target;p.pct=old?.pct;
+ if((old==null?undefined:old.sf))p.sf=old.sf;
+ p.target=(old==null?undefined:old.target);p.pct=(old==null?undefined:old.pct);
  // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
  if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
  pos=[...pos.filter(x=>x.sym!==p.sym),p];
@@ -1514,7 +1522,7 @@ async function addDiv(s,raw,d){
  const amount=await askNum('Dividende',raw);
  if(amount===null)return false;
  refresh();
- const name=[...pos,...sales,...divs].find(x=>x.sym===s)?.name||'';
+ const name=opt([...pos,...sales,...divs].find(x=>x.sym===s),o=>o.name)||'';
  divs=[...divs,{id:divs.reduce((m,x)=>Math.max(m,x.id+1),Date.now()),d,sym:s,name,amount}];
  if(!savePos())return false;
  render();
@@ -1549,7 +1557,7 @@ async function editPos(s,f){
  if(b===null||!p)return false;
  // Die Angaben ersetzen den Bestand: nie einen Kauf überschreiben, den dieses Formular noch nicht zeigte
  if(held(p)!==editFrom&&(q!==undefined||b!==undefined)){fillEdit();alert(CHANGED);return false}
- const qty=q??p.qty,buy=b??p.buy;
+ const qty=(q==null?p.qty:q),buy=(b==null?p.buy:b);
  if(!(qty>0&&isFinite(qty))||!(buy>0&&isFinite(buy))){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
  if(qty===p.qty&&buy===p.buy)return true;
  p.qty=qty;p.buy=buy;
@@ -1561,7 +1569,7 @@ async function addWatch(raw){
  const s=raw.trim().toUpperCase().replace(/^\$/,'').replace('-','.');
  if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)){alert('Bitte einen US-Ticker eingeben, z. B. TSLA');return false}
  if(watch.some(w=>w.sym===s)){alert(s+' steht schon auf der Watchlist.');return false}
- const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
+ const name=((viewed==null?undefined:viewed.sym)===s&&viewed.name)||await lookup(s);
  if(name===null){alert(source.name+' kennt den Ticker '+s+' nicht.');return false}
  refresh();
  if(!watch.some(w=>w.sym===s)){watch.push({sym:s,name});if(!saveWatch())return false}
@@ -1589,7 +1597,7 @@ $('cancel').onclick=closeAdd;
 $('modal').onclick=e=>{if(e.target===$('modal'))closeAdd()};
 $('homebtn').onclick=()=>{
  $('q').value='';$('results').innerHTML='';backTo='home';
- if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
+ if(view==='chart'&&(history.state==null?undefined:history.state.v)==='chart')history.back();else goBack();
 };
 $('setbtn').onclick=()=>{
  if(view==='settings')return $('homebtn').onclick();
@@ -1616,7 +1624,7 @@ handy.onBack(()=>{
  if($('q').value){$('q').value='';$('results').innerHTML='';return true}
  if(view==='chart'&&FORMS.some(f=>!$(f).hidden)){showForm(null);return true}
  if(view==='home')return false;
- if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
+ if(view==='chart'&&(history.state==null?undefined:history.state.v)==='chart')history.back();else goBack();
  return true;
 });
 $('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
@@ -1688,7 +1696,7 @@ async function call(url,opt){
  try{r=await fetch(url,opt)}catch{throw Object.assign(Error('Keine Verbindung zum Konto-Dienst.'),{code:'OFFLINE'})}
  try{j=await r.json()}catch{j={}}
  if(r.ok)return j;
- const e=j.error||{},raw=String(e.message||''),code=[raw.split(/[ :]/)[0],e.details?.find?.(d=>d.reason)?.reason,e.status].find(c=>ERR[c])||e.status||raw||'HTTP '+r.status;
+ const e=j.error||{},raw=String(e.message||''),code=[raw.split(/[ :]/)[0],(e.details==null?undefined:(e.details.find==null?undefined:opt(e.details.find(d=>d.reason),o=>o.reason))),e.status].find(c=>ERR[c])||e.status||raw||'HTTP '+r.status;
  throw Object.assign(Error(ERR[code]||'Konto-Dienst meldet: '+(raw||code)),{code,http:r.status,raw});
 }
 const idp=(m,body)=>call('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(fb.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -1723,7 +1731,7 @@ function cleanPos(a){
 // Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs].
 // Dividenden stehen daneben im Feld div als [id, Datum, Kürzel, Name, Betrag], auch wenn es keine gibt: Fehlt das Feld, schrieb eine ältere Version.
 // Was eine neuere App-Version zusätzlich ablegt, bleibt erhalten: weitere Werte je Verkauf in more, weitere Felder und Einträge in rest.
-const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...(rest?.items||[]),{...rest?.fields,sales:packSales(x.sales),div:packDivs(x.divs||[])}]);
+const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...((rest==null?undefined:rest.items)||[]),{...(rest==null?undefined:rest.fields),sales:packSales(x.sales),div:packDivs(x.divs||[])}]);
 const packSales=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.qty,x.price,x.buy,...(x.more||[])]);
 const packDivs=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.amount]);
 function cleanDivs(a){
@@ -1750,7 +1758,7 @@ const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slic
 const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0,p.sd||'',p.sf||1]).sort((x,y)=>x[0]<y[0]?-1:1));
 const divKey=x=>JSON.stringify(packDivs([{...x,name:''}]));
 const printOf=x=>fingerprint(x.pos)+salesPrint(x.sales||[])+(x.divs||[]).map(divKey).sort().join('');
-const countTxt=({pos:a,sales:v,divs:w})=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v?.length?', '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'')+(w?.length?', '+w.length+(w.length===1?' Dividende':' Dividenden'):'');
+const countTxt=({pos:a,sales:v,divs:w})=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+((v==null?undefined:v.length)?', '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'')+((w==null?undefined:w.length)?', '+w.length+(w.length===1?' Dividende':' Dividenden'):'');
 // Rückfragen erscheinen nacheinander. v = Stand, zu dem eine Frage des Abgleichs gehört: Ändern sich die Daten vorher, entfällt sie (Ergebnis null)
 let askTail=Promise.resolve(),askOpen=null,stand=0;
 function ask(title,text,a,b,c,v){
@@ -1763,20 +1771,20 @@ function ask(title,text,a,b,c,v){
  });
  return askTail=askTail.then(show);
 }
-function dropAsk(){stand++;if(askOpen?.sync)askOpen.end(null)}
+function dropAsk(){stand++;if((askOpen==null?undefined:askOpen.sync))askOpen.end(null)}
 // ---------- Zwei Stände zusammenführen, je Aktie ----------
 // Gerundet verglichen, damit Rechenreste einer Umrechnung nicht als Änderung zählen
 const held=p=>p?+p.qty.toPrecision(9)+'|'+ +p.buy.toPrecision(9):'';
-const goalOf=p=>p?.pct?'p'+p.pct:p?.target?'t'+ +p.target.toPrecision(9):'';
+const goalOf=p=>(p==null?undefined:p.pct)?'p'+p.pct:(p==null?undefined:p.target)?'t'+ +p.target.toPrecision(9):'';
 // Split-Stand beider Seiten angleichen, bevor verglichen wird: Wer einen Split noch nicht umgerechnet hat, wird mit dem Faktor der anderen
 // Seite umgerechnet. So gilt eine reine Umrechnung nicht als Kauf, und Käufe auf der anderen Seite gehen nicht verloren.
 function alignSplits(pb,pm,pt){
  // Eine ältere App-Version lässt sd weg. Der Stand stammt trotzdem vom letzten gemeinsamen ab und behält dessen Split-Stand.
- const inherit=(p,...from)=>{const o=p&&!p.sd&&from.find(x=>x?.sd&&(x===pb||held(x)===held(p)));return o?{...p,sd:o.sd,sf:o.sf}:p};
+ const inherit=(p,...from)=>{const o=p&&!p.sd&&from.find(x=>(x==null?undefined:x.sd)&&(x===pb||held(x)===held(p)));return o?{...p,sd:o.sd,sf:o.sf}:p};
  pt=inherit(pt,pb,pm);
  const all=[pm,pt].filter(Boolean),top=all.reduce((a,p)=>!a||(p.sd||'')>(a.sd||'')?p:a,null);
  const up=p=>{
-  if(!p||(p.sd||'')>=(top?.sd||''))return p;
+  if(!p||(p.sd||'')>=((top==null?undefined:top.sd)||''))return p;
   const q={...p},f=(top.sf||1)/(p.sf||1);
   if(f!==1)rescale(q,f);
   return{...q,sd:top.sd,sf:top.sf};
@@ -1794,7 +1802,7 @@ let answers=new Map();
 function mergeStand(b,m,t,strict){
  const out={pos:[],sales:[],asks:[]},of=(x,s)=>x?x.sales.filter(v=>v.sym===s):[];
  for(const s of new Set([...m.pos,...t.pos,...m.sales,...t.sales].map(x=>x.sym))){
-  const al=alignSplits(...[b,m,t].map(x=>x?.pos.find(p=>p.sym===s))),{b:pb,m:pm,t:pt}=al,[sb,sm,st]=[b,m,t].map(x=>of(x,s)),[kb,km,kt]=[sb,sm,st].map(a=>new Set(a.map(saleKey)));
+  const al=alignSplits(...[b,m,t].map(x=>(x==null?undefined:x.pos.find(p=>p.sym===s)))),{b:pb,m:pm,t:pt}=al,[sb,sm,st]=[b,m,t].map(x=>of(x,s)),[kb,km,kt]=[sb,sm,st].map(a=>new Set(a.map(saleKey)));
   const newM=sm.some(x=>!kb.has(saleKey(x))&&!kt.has(saleKey(x))),newT=st.some(x=>!kb.has(saleKey(x))&&!km.has(saleKey(x)));
   let h,g;
   if(b){
@@ -1819,8 +1827,8 @@ function mergeStand(b,m,t,strict){
   }
   let c=null;
   if(h==='?'||g==='?'){
-   const key=JSON.stringify([held(pb),held(pm),held(pt),goalOf(pm),goalOf(pt),al.raw.map(p=>[held(p),p?.sd]),[...km],[...kt]]),a=answers.get(s);
-   if(a?.key!==key){out.asks.push({s,key,name:pm?.name||pt?.name||sm[0]?.name||st[0]?.name||'',pm:al.raw[0],pt:al.raw[1],sm,st,both,goal:g==='?',only:h!=='?'});continue}
+   const key=JSON.stringify([held(pb),held(pm),held(pt),goalOf(pm),goalOf(pt),al.raw.map(p=>[held(p),(p==null?undefined:p.sd)]),[...km],[...kt]]),a=answers.get(s);
+   if((a==null?undefined:a.key)!==key){out.asks.push({s,key,name:(pm==null?undefined:pm.name)||(pt==null?undefined:pt.name)||(sm[0]==null?undefined:sm[0].name)||(st[0]==null?undefined:st[0].name)||'',pm:al.raw[0],pt:al.raw[1],sm,st,both,goal:g==='?',only:h!=='?'});continue}
    c=a.c;
   }
   // Bei einer bewussten Wahl gilt die Seite so, wie sie angezeigt wurde, samt noch offenem Split
@@ -1828,8 +1836,8 @@ function mergeStand(b,m,t,strict){
   let gp=(g==='?'||al.clash?c==='a':g==='t')?pt:pm;
   // Kursziel in die Aktien der gewählten Seite umrechnen
   const n=c==='a'?pt:pm;
-  if(own&&p&&gp?.target&&!al.clash)gp={...gp,target:gp.target*((n.sf||1)/(p.sf||1))};
-  if(p)out.pos.push({sym:s,name:pm?.name||pt?.name||'',qty:p.qty,buy:p.buy,...(gp?.target&&{target:gp.target}),...(gp?.pct&&{pct:gp.pct}),...(p.sd&&{sd:p.sd}),...(p.sf&&p.sf!==1&&{sf:p.sf})});
+  if(own&&p&&(gp==null?undefined:gp.target)&&!al.clash)gp={...gp,target:gp.target*((n.sf||1)/(p.sf||1))};
+  if(p)out.pos.push({sym:s,name:(pm==null?undefined:pm.name)||(pt==null?undefined:pt.name)||'',qty:p.qty,buy:p.buy,...((gp==null?undefined:gp.target)&&{target:gp.target}),...((gp==null?undefined:gp.pct)&&{pct:gp.pct}),...(p.sd&&{sd:p.sd}),...(p.sf&&p.sf!==1&&{sf:p.sf})});
   // Verkäufe: Neues von beiden Seiten behalten, Gelöschtes weglassen
   if(h==='?'&&c!=='c')out.sales.push(...(c==='a'?st:sm));
   else out.sales.push(...sm.filter(x=>kt.has(saleKey(x))||!kb.has(saleKey(x))),...st.filter(x=>!km.has(saleKey(x))&&!kb.has(saleKey(x))));
@@ -1838,7 +1846,7 @@ function mergeStand(b,m,t,strict){
  const ids=new Set();
  out.sales=out.sales.map(x=>{let id=x.id;while(ids.has(id))id++;ids.add(id);return id===x.id?x:{...x,id}});
  // Dividenden hängen nicht am Bestand und lassen sich ohne Rückfrage vereinen
- const [db,dm,dt]=[b,m,t].map(x=>x?.divs||[]),[kb,km,kt]=[db,dm,dt].map(a=>new Set(a.map(divKey))),dids=new Set();
+ const [db,dm,dt]=[b,m,t].map(x=>(x==null?undefined:x.divs)||[]),[kb,km,kt]=[db,dm,dt].map(a=>new Set(a.map(divKey))),dids=new Set();
  out.divs=[...dm.filter(x=>kt.has(divKey(x))||!kb.has(divKey(x))),...dt.filter(x=>!km.has(divKey(x))&&!kb.has(divKey(x)))]
   .map(x=>{let id=x.id;while(dids.has(id))id++;dids.add(id);return id===x.id?x:{...x,id}});
  return out;
@@ -1897,7 +1905,7 @@ async function syncOnce(){
   syncSt={uid:who.uid,t:null,dirty:true,lost:true};
   return upload(null);
  }
- const raw=d.fields?.pos?.stringValue,theirs=readStand(raw),t=d.updateTime;
+ const raw=(d.fields==null?undefined:(d.fields.pos==null?undefined:d.fields.pos.stringValue)),theirs=readStand(raw),t=d.updateTime;
  if(!theirs)throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.');
  const old=!theirs.sales;
  if(theirs.bad){keepCopy('konto',raw);showWarn()}
@@ -1916,8 +1924,8 @@ async function syncOnce(){
  // Eine Version ohne Dividenden hat geschrieben und dabei womöglich auch Gebühren verworfen: beides aus dem letzten gemeinsamen Stand ergänzen
  const noDivs=!theirs.divs;
  if(noDivs){
-  const from=base||(known?mine:null),plain=x=>saleKey({...x,more:undefined}),had=new Map((from?.sales||[]).filter(x=>x.more).map(x=>[plain(x),x.more]));
-  theirs.divs=from?.divs||[];
+  const from=base||(known?mine:null),plain=x=>saleKey({...x,more:undefined}),had=new Map(((from==null?undefined:from.sales)||[]).filter(x=>x.more).map(x=>[plain(x),x.more]));
+  theirs.divs=(from==null?undefined:from.divs)||[];
   theirs.sales=theirs.sales.map(x=>!x.more&&had.has(plain(x))?{...x,more:had.get(plain(x))}:x);
  }
  // Eigener Upload, dessen Antwort nicht ankam
@@ -1970,10 +1978,10 @@ async function syncWatch(who){
  refresh();
  if(acct!==who)return;
  if(ex.uid&&ex.uid!==who.uid){watch=[];hist=[];save('watch',watch);save('hist',hist);render();subscribe();ex={uid:who.uid,w:[],h:0};drawHist(true)}
- const remote=cleanWatch(d?.v),base=new Set(d&&ex.uid===who.uid?ex.w:[]),here=new Map(watch.map(w=>[w.sym,w])),there=new Set(remote.map(w=>w.sym));
+ const remote=cleanWatch((d==null?undefined:d.v)),base=new Set(d&&ex.uid===who.uid?ex.w:[]),here=new Map(watch.map(w=>[w.sym,w])),there=new Set(remote.map(w=>w.sym));
  // Nach dem Wiederherstellen einer Sicherung gilt die Liste von hier, statt mit dem Konto vermischt zu werden
  const own=ex.uid===who.uid?ex.rw:undefined;
- const merged=own?cleanWatch(watch):[...remote.filter(w=>here.has(w.sym)||!base.has(w.sym)).map(w=>({sym:w.sym,name:w.name||here.get(w.sym)?.name||''})),...cleanWatch(watch).filter(w=>!there.has(w.sym)&&!base.has(w.sym))];
+ const merged=own?cleanWatch(watch):[...remote.filter(w=>here.has(w.sym)||!base.has(w.sym)).map(w=>({sym:w.sym,name:w.name||opt(here.get(w.sym),o=>o.name)||''})),...cleanWatch(watch).filter(w=>!there.has(w.sym)&&!base.has(w.sym))];
  const was=JSON.stringify(cleanWatch(watch)),now=JSON.stringify(merged);
  if(ex.uid!==who.uid)ex={uid:who.uid,w:[],h:0};
  if(was!==now){watch=merged;if(!save('watch',watch)){watch=read('watch');throw Error(FULL)}render();loadPrices();subscribe()}
@@ -1984,13 +1992,13 @@ async function syncHist(who){
  const d=await getSub('hist');
  refresh();
  if(acct!==who)return;
- let remote=unpackHist(d?.v),by=new Map(remote.map(p=>[p.t,p]));
+ let remote=unpackHist((d==null?undefined:d.v)),by=new Map(remote.map(p=>[p.t,p]));
  // Erster Abgleich dieses Geräts mit eigenem, abweichendem Verlauf: nicht ungefragt vermischen
  const own=ex.rh;
  if(own)by=new Map();
  else if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3))){
   const since=h=>h.length+(h.length===1?' Punkt':' Punkte')+' seit '+new Date(h[0].t).toLocaleDateString('de-DE');
-  if(histPick?.uid!==who.uid){const v=stand;return async()=>{const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen',v);if(c)histPick={uid:who.uid,c}}}
+  if((histPick==null?undefined:histPick.uid)!==who.uid){const v=stand;return async()=>{const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen',v);if(c)histPick={uid:who.uid,c}}}
   const c=histPick.c;histPick=null;
   if(c==='a'){hist=remote;save('hist',hist);drawHist(true)}
   if(c==='b')by=new Map();
@@ -2112,7 +2120,7 @@ $('delform').onsubmit=e=>{
 };
 $('fbform').onsubmit=e=>{
  e.preventDefault();
- const t=e.target.elements.cfg.value,get=k=>t.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'))?.[1];
+ const t=e.target.elements.cfg.value,get=k=>opt(t.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']')),o=>o[1]);
  const c={apiKey:get('apiKey'),projectId:get('projectId')};
  if(!c.apiKey||!c.projectId)return note('Darin fehlen „apiKey“ oder „projectId“. Bitte den ganzen Block einfügen.');
  fb=c;save('fb',c);e.target.reset();note('Konto-Dienst verbunden. Lege jetzt ein Konto an.');showAcct();
@@ -2142,8 +2150,8 @@ const covers=(a,b)=>a&&typeof a==='object'?!!b&&typeof b==='object'&&Array.isArr
 function readBackup(text){
  const bad=t=>Error(t+' Es wurde nichts geändert.'),newer='Diese Sicherung stammt aus einer neueren App-Version. Bitte die App neu laden.';
  let j;try{j=JSON.parse(text)}catch{throw bad('Die Datei ist keine lesbare Sicherung.')}
- const d=j?.data;
- if(j?.app!=='depot'||!Number.isInteger(j.format)||j.format<1||!d||typeof d!=='object')throw bad('Das ist keine Sicherung dieser App.');
+ const d=(j==null?undefined:j.data);
+ if((j==null?undefined:j.app)!=='depot'||!Number.isInteger(j.format)||j.format<1||!d||typeof d!=='object')throw bad('Das ist keine Sicherung dieser App.');
  if(j.format>BK_FORMAT||Object.keys(d).some(k=>!Object.hasOwn(BK,k)))throw bad(newer);
  const out={created:new Date(j.created)};
  for(const k in BK){
@@ -2241,6 +2249,8 @@ setInterval(loadClock,3e5);
 // Offline-Start: sw.js selbst nie aus dem Browser-Cache prüfen, damit auch dessen Änderungen sofort ankommen
 // In der Android-App liegen alle Dateien auf dem Gerät, dort wäre der Service Worker überflüssig.
 if(!window.Capacitor&&'serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
+// Ab hier sind alle Knöpfe verbunden. Fehlt das, zeigt start-1.js nach dem Laden eine Meldung.
+depotReady=true;
 </script>
 </body>
 </html>

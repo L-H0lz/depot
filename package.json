@@ -8,11 +8,13 @@
     "app:www": "node scripts/www.js",
     "app:sync": "node scripts/www.js && cap sync android",
     "test:android": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/playwright.config.js\"",
+    "test:android-alt": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/alt.config.js\"",
     "test:android-alle": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/alle.config.js\""
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1",
     "@playwright/test": "^1.63.0",
+    "acorn": "8.19.2",
     "firebase-tools": "^14.27.0",
     "http-server": "^14.1.1"
   },
