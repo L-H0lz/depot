@@ -11,6 +11,7 @@ npm ci
 npx playwright install chromium   # einmalig
 npm test                          # alles
 npm run test:app                  # nur App, Zahleneingabe und Offline-Start, ohne Java
+npm run test:android              # gebaute App in einem laufenden Android-Emulator (tests-android/)
 ```
 
 Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Regeln muss der Emulator laufen:
@@ -30,6 +31,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `datenverlust.spec.js` | Mehrere Tabs und Geräte, voller Speicher, beschädigte Einträge |
 | `sicherung.spec.js` | Datensicherung: Datei speichern, prüfen und wiederherstellen |
 | `handy.spec.js` | Handy-App: Zurück-Taste, Dateien speichern, Rückkehr aus dem Hintergrund (Handy-Seite nachgebaut) |
+| `ansichten.spec.js` | Sortierung, Charts, Watchlist, Logos, Passwort vergessen, Abmelden |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
 

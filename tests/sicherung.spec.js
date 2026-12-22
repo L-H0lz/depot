@@ -1,5 +1,4 @@
-const {readFileSync}=require('fs');
-const {test,expect,FIRESTORE,stored,local}=require('./helpers');
+const {test,expect,FIRESTORE,stored,local,download}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:200,sd:'2026-11-11',sf:2},BRK={sym:'BRK.B',name:'Berkshire',qty:1.25,buy:300,pct:30};
 const SALE={id:1700000000000,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:2,price:250,buy:200,more:[4.9]},DIV={id:1700000000001,d:'2026-02-03',sym:'AAPL',name:'Apple Inc.',amount:12.34};
 const DAY=864e5,T=Math.floor(Date.now()/6e5)*6e5;
@@ -7,10 +6,6 @@ const STORE={pos:[AAPL,BRK],sales:[SALE],divs:[DIV],watch:[{sym:'MSFT',name:'Mic
 const KEYS_STORED=['pos','sales','divs','watch','hist','sync','syncx','gapsok','keys'];
 
 const settings=async p=>{if(await p.locator('#settingsview').isHidden())await p.locator('#setbtn').click()};
-async function download(page,button){
- const [d]=await Promise.all([page.waitForEvent('download'),button.click()]);
- return{name:d.suggestedFilename(),text:readFileSync(await d.path(),'utf8')};
-}
 const saveFile=async page=>{await settings(page);return download(page,page.locator('#bksave'))};
 const pickFile=(page,text)=>page.locator('#bkfile').setInputFiles({name:'sicherung.json',mimeType:'application/json',buffer:Buffer.from(typeof text==='string'?text:JSON.stringify(text))});
 const answer=(page,text)=>page.locator('#ask').getByRole('button',{name:text,exact:true}).click();
@@ -175,10 +170,12 @@ test('Änderung eines anderen Geräts geht beim Wiederherstellen nicht still ver
  const {uid}=await local(a,'acct'),{text}=await saveFile(a);
  const b=await device({keys:null});
  await login(b);
+ // Den nachlaufenden Abgleich von a anhalten: Auf langsamen Geräten käme die Aktie sonst vorher an und würde zu Recht ersetzt.
  // a löscht BRK.B, danach legt b eine neue Aktie an, die a noch nicht kennt
- await a.evaluate(async()=>{pos=pos.filter(p=>p.sym!=='BRK.B');savePos();await sync()});
+ await a.evaluate(async()=>{pos=pos.filter(p=>p.sym!=='BRK.B');savePos();await sync();clearTimeout(syncTimer)});
  await b.evaluate(async()=>{await sync()});
  await b.evaluate(async m=>{pos=[...pos,m];savePos();await sync()},MSFT);
+ expect((await local(a,'pos')).map(p=>p.sym)).toEqual(['AAPL']);
  await restore(a,text);
  await expect.poll(async()=>(await stored(uid)).filter(p=>p.sym).map(p=>p.sym).sort()).toEqual(['AAPL','BRK.B','MSFT']);
 });

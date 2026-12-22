@@ -7,7 +7,8 @@
     "test:app": "playwright test app.spec zahlen.spec offline.spec",
     "app:www": "node scripts/www.js",
     "app:sync": "node scripts/www.js && cap sync android",
-    "test:android": "playwright test -c tests-android/playwright.config.js"
+    "test:android": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/playwright.config.js\"",
+    "test:android-alle": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/alle.config.js\""
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1",

@@ -1,5 +1,5 @@
 // Mehrere Tabs, mehrere Geräte, voller Speicher und beschädigte Einträge dürfen keine Käufe oder Verkäufe kosten
-const {test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition}=require('./helpers');
+const {test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:2,buy:150},TSLA={sym:'TSLA',name:'Tesla, Inc.',qty:4,buy:100};
 const SALE={id:1,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:1,price:120,buy:100};
 const symbols=a=>a.filter(p=>p.sym).map(p=>p.sym).sort();
@@ -142,8 +142,7 @@ test.describe('Beschädigte Einträge',()=>{
   await a.reload();
   await expect(a.locator('#warn')).toContainText('Positionen');
   expect(await copies(a)).toEqual([raw]);
-  const [file]=await Promise.all([a.waitForEvent('download'),a.getByRole('button',{name:'Original herunterladen'}).click()]);
-  expect(require('fs').readFileSync(await file.path(),'utf8')).toContain(raw);
+  expect((await download(a,a.getByRole('button',{name:'Original herunterladen'}))).text).toContain(raw);
   await a.getByRole('button',{name:'Original löschen'}).click();
   await expect(a.locator('#warn')).toBeHidden();
   expect(await copies(a)).toEqual([]);
