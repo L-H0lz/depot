@@ -101,12 +101,14 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="results"></div>
 <div id="splitbox" role="status" hidden></div>
 <div id="homeview">
-<small>Depotwert</small>
+<small id="tlabel">Depotwert</small>
 <div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
 <p id="pl"></p>
+<p id="pnote" hidden></p>
 <p id="rz" hidden></p>
 <p><small id="status">Noch nicht verbunden</small></p>
 <p><small id="market"></small></p>
+<p><small id="fx"></small></p>
 
 <div id="histbox">
 <div id="hm"></div>
@@ -253,10 +255,56 @@ function showMarket(){
  }
  $('market').innerHTML=h;
 }
-// Fehlermeldungen verschwinden wieder, sobald der nächste Abruf klappt
-let statusErr=false,liveOk=false;
-function setStatus(t,err=true){$('status').textContent=t;statusErr=err}
-function clearStatus(){if(statusErr)setStatus(liveOk?'Live verbunden (IEX)':'Live-Stream wird verbunden …',!liveOk)}
+// ---------- Verbindungsstatus und Alter der Kurse ----------
+// priceAt: Zeitpunkt des Handels hinter price; seenAt: wann Alpaca diesen Kurs zuletzt bestätigt hat; rejected: von Alpaca abgelehnte Kürzel
+// liveSyms: von Alpaca bestätigte Live-Anmeldungen; wsNote: warum der Live-Stream gerade nicht (richtig) läuft
+let priceAt={},seenAt={},rejected=new Map(),priceErr='',priceOk=0,liveOk=false,liveSyms=new Set(),wsNote='',notice='';
+let rateDate=load('ratedate',null),rateErr=false,rateTry=0,rateTimer=0;
+// Einzelne Fehlermeldungen verschwinden wieder, sobald der nächste Kursabruf klappt
+function setStatus(t){notice=t;showStatus()}
+const allSyms=()=>[...new Set([...pos,...watch].map(p=>p.sym))];
+const hhmm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+const dayTxt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',...(new Date(t).getFullYear()!==new Date().getFullYear()&&{year:'numeric'})});
+const when=t=>new Date(t).toDateString()===new Date().toDateString()?hhmm(t):dayTxt(t)+', '+hhmm(t);
+function showStatus(){
+ const all=allSyms(),n=all.filter(x=>liveSyms.has(x)).length,at=Math.max(0,...all.map(x=>priceAt[x]||0));
+ let t;
+ if(!keys)t='Noch nicht verbunden';
+ else if(priceErr)t='Kursabruf gestört: '+priceErr;
+ else if(!liveOk||wsNote)t=(wsNote||'Live-Stream wird verbunden …')+(priceOk?' Kurse kommen alle 30 Sekunden.':'');
+ else if(!all.length)t='Live-Stream verbunden';
+ else if(!at)t='Live-Stream verbunden, aber noch keine Kurse erhalten';
+ else if(!n)t='Live-Stream verbunden, Aktien werden angemeldet …';
+ else t=n<all.length?'Live verbunden (IEX) für '+n+' von '+all.length+' Aktien, die übrigen alle 30 Sekunden':'Live verbunden (IEX)';
+ if(keys&&at)t+=(/[.…]$/.test(t)?' ':'. ')+'Letzter Kurs: '+when(at);
+ $('status').textContent=notice||t;
+}
+const NY=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function nyTime(t){
+ const g={};for(const x of NY.formatToParts(t))g[x.type]=x.value;
+ return{d:g.year+'-'+g.month+'-'+g.day,m:g.hour*60+ +g.minute};
+}
+// Letzter Werktag, an dem die US-Börse schon geöffnet hat. Feiertage sind nicht bekannt: dann steht das (richtige) Datum am Kurs.
+function sessionDay(){
+ const n=nyTime(Date.now()),d=new Date(n.d+'T12:00:00Z');
+ if(n.m<570)d.setUTCDate(d.getUTCDate()-1);
+ while(d.getUTCDay()%6===0)d.setUTCDate(d.getUTCDate()-1);
+ return d.toISOString().slice(0,10);
+}
+const isOld=(s,day=sessionDay())=>!!priceAt[s]&&nyTime(priceAt[s]).d<day;
+// Kurs in den letzten Minuten von Alpaca bestätigt (auch wenn der letzte Handel länger her ist)
+const isSeen=s=>Date.now()-(seenAt[s]||0)<3e5;
+const oldTxt=s=>'<br><small>Kurs vom '+dayTxt(priceAt[s])+'</small>';
+const noPrice=()=>'–'+(rate&&priceOk?'<br><small>Kein Kurs verfügbar</small>':'');
+// Die EZB legt den Wechselkurs an Werktagen fest; über Feiertage sind bis zu vier Tage Abstand normal
+const rateFresh=()=>!!rateDate&&Date.now()-Date.parse(rateDate)<5*864e5;
+function showRate(){
+ const d=rateDate&&rateDate.split('-').reverse().join('.');
+ $('fx').textContent=!rate?(rateErr?'Wechselkurs nicht erreichbar, deshalb fehlen die Euro-Werte':'')
+  :!d?(rateErr?'Wechselkurs von einem früheren Abruf, Datum unbekannt':'')
+  :rateFresh()?'Wechselkurs vom '+d:'Wechselkurs veraltet, Stand '+d;
+ $('fx').className=rate&&d&&!rateFresh()?'down':'';
+}
 function chartMsg(t){$('cmsg').textContent=t;$('cmsg').hidden=!t}
 // Gemeinsame Anmeldedaten für alle Alpaca-Abrufe
 const auth=()=>({headers:{'APCA-API-KEY-ID':keys.key,'APCA-API-SECRET-KEY':keys.secret}});
@@ -295,8 +343,9 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
 theme();
 
 async function api(path){
- const r=await fetch('https://data.alpaca.markets/v2/stocks/'+path,auth());
- if(!r.ok)throw Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status);
+ let r;
+ try{r=await fetch('https://data.alpaca.markets/v2/stocks/'+path,auth())}catch{throw Error('Alpaca nicht erreichbar')}
+ if(!r.ok)throw Object.assign(Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status),{http:r.status});
  return r.json();
 }
 // ---------- Aktiensplits ----------
@@ -305,8 +354,7 @@ async function api(path){
 // immer zusammen mit der Stückzahl: So wird jeder Split genau einmal umgerechnet, auch auf mehreren Geräten.
 // Positionen von vor dieser Funktion haben kein sd; für sie zählen Splits ab SPLIT_BASE.
 const SPLIT_BASE='2026-10-01';
-const nyFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
-const nyDate=t=>nyFmt.format(new Date(t)),nyToday=()=>nyDate(Date.now());
+const nyDate=t=>nyTime(new Date(t)).d,nyToday=()=>nyDate(Date.now());
 const nextDay=d=>new Date(Date.parse(d)+864e5).toISOString().slice(0,10);
 const round6=v=>Math.round(v*1e6)/1e6||v;
 // t = letzter Versuch, day = New Yorker Tag des Versuchs, syms = geprüfte Kürzel, wait = Pause bis zum nächsten Versuch, list = [{sym,ex,f}] mit f = neue je alte Aktie
@@ -436,7 +484,7 @@ function updatePosInfo(){
  box.hidden=!p&&!sold.length;
  if(!p){setHTML(box,soldRows);return}
  const px=price[p.sym],ok=!!(rate&&px)&&!openSplit(p),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
- let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
+ let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+(ok&&priceAt[p.sym]?row('Kurs von',when(priceAt[p.sym])):'')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
  if(goal&&!hide){
   h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
   if(ok){const c=px*rate,d=goal-c;h+=row('Noch bis zum Ziel',d>0?`+${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'erreicht ✓')}
@@ -507,7 +555,8 @@ $('zout').onclick=()=>zoom(1/.7);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){saveView();saveHView();return}
  // Zurück in der App: sofort frische Kurse und eine lebende Verbindung
- loadPrices();loadClock();maybeBackfill();sync();
+ loadPrices();loadClock();sync();
+ if(Date.now()-rateTry>36e5)loadRate();
  if(view==='chart')loadBars(false);
  if(!ws||ws.readyState>1)connect();
 });
@@ -538,38 +587,74 @@ async function loadBars(fit,full){
  }catch(e){if(n===seq&&!bars.length)chartMsg(e.message)}
 }
 
-async function loadPrices(){
- const syms=[...new Set([...pos,...watch].map(p=>p.sym))];
- // Erst die Splits: sonst würde ein Kurs nach dem Split mit der alten Stückzahl verrechnet
- await checkSplits();
- if(!keys||!syms.length)return;
+// Zeitstempel mit Nanosekunden kann nicht jeder Browser lesen
+const tradeTime=t=>Date.parse(String(t).replace(/(\.\d{3})\d+/,'$1'));
+// Ein älterer Kurs überschreibt nie einen neueren, egal in welcher Reihenfolge die Antworten eintreffen
+function setPrice(s,p,t){
+ const at=tradeTime(t)||Date.now();
+ seenAt[s]=Date.now();
+ if(at<(priceAt[s]||0))return;
+ price[s]=p;priceAt[s]=at;
+}
+// Lehnt Alpaca die Abfrage wegen eines Kürzels ab, wird sie halbiert, bis nur noch das betroffene Kürzel fehlt
+async function snapshots(syms,out){
  try{
   const j=await api('snapshots?feed=iex&symbols='+syms.join(','));
-  const m=j.snapshots||j;
-  for(const k in m){const x=m[k];if(!x)continue;if(x.latestTrade)price[k]=adjusted(k,x.latestTrade.p,x.latestTrade.t);if(x.prevDailyBar)prev[k]=adjusted(k,x.prevDailyBar.c,x.prevDailyBar.t)}
-  clearStatus();render();
- }catch(e){setStatus(e.message)}
+  Object.assign(out,j.snapshots||j);
+ }catch(e){
+  if(![400,404,422].includes(e.http))throw e;
+  if(syms.length===1){rejected.set(syms[0],Date.now());return}
+  const h=syms.length>>1,r=await Promise.allSettled([snapshots(syms.slice(0,h),out),snapshots(syms.slice(h),out)]);
+  const bad=r.find(x=>x.status==='rejected');
+  if(bad)throw bad.reason;
+ }
+}
+// Abgelehnte Kürzel erst nach zehn Minuten erneut versuchen
+const RETRY=6e5;
+async function loadPrices(){
+ // Erst die Splits: sonst würde ein Kurs nach dem Split mit der alten Stückzahl verrechnet
+ await checkSplits();
+ const syms=allSyms().filter(s=>Date.now()-(rejected.get(s)||0)>RETRY);
+ if(!keys||!syms.length)return render();
+ const m={},who=keys;
+ let err='';
+ try{await snapshots(syms,m)}catch(e){err=e.message}
+ if(keys!==who)return;
+ for(const k in m){
+  const x=m[k];
+  if(!x)continue;
+  rejected.delete(k);
+  if(x.latestTrade?.p>0)setPrice(k,adjusted(k,x.latestTrade.p,tradeTime(x.latestTrade.t)),x.latestTrade.t);
+  if(x.prevDailyBar)prev[k]=adjusted(k,x.prevDailyBar.c,x.prevDailyBar.t);
+ }
+ if(!err&&syms.every(s=>rejected.has(s)))err='Alpaca lehnt die Abfrage ab';
+ priceErr=err;
+ if(!err){priceOk=Date.now();notice=''}
+ render();
 }
 
-// Der letzte Wechselkurs bleibt gespeichert, damit die App auch bei einem Ausfall des Dienstes Euro-Werte zeigt
+// Der letzte Wechselkurs bleibt mit seinem Datum gespeichert, damit die App auch bei einem Ausfall des Dienstes Euro-Werte zeigt
 async function loadRate(){
+ clearTimeout(rateTimer);rateTry=Date.now();
  try{
-  const r=(await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')).json()).rates.EUR;
+  const j=await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')).json(),r=j.rates.EUR;
   if(!(r>0))throw 0;
   const old=rate;
-  rate=r;save('rate',r);
-  if(old!==r){render();draw();if(bars.length)chartMsg('')}
- }catch{if(!rate)setStatus('Wechselkurs nicht erreichbar');setTimeout(loadRate,6e4)}
+  rate=r;rateDate=isDate(j.date)?j.date:null;rateErr=false;
+  save('rate',r);save('ratedate',rateDate);
+  render();
+  if(old!==r){draw();if(bars.length)chartMsg('')}
+ }catch{rateErr=true;render();clearTimeout(rateTimer);rateTimer=setTimeout(loadRate,6e4)}
 }
 
 // Viele Live-Kurse pro Sekunde zu höchstens zwei Anzeige-Aktualisierungen bündeln
 let renderTimer=0;
 function renderSoon(){if(!renderTimer)renderTimer=setTimeout(()=>{renderTimer=0;render()},500)}
 function live(t){
- price[t.S]=t.p;renderSoon();
+ setPrice(t.S,t.p,t.t);renderSoon();
  const sec=TFS[tf][2];
  if(t.S!==sym||!sec||!rate||!bars.length||t.s<100)return;
- const time=Math.floor(Date.parse(t.t.replace(/(\.\d{3})\d+/,'$1'))/1000/sec)*sec;
+ const time=Math.floor(tradeTime(t.t)/1000/sec)*sec;
  if(!(time>0))return;
  let b=bars[bars.length-1];
  if(time<b.time)return;
@@ -582,8 +667,9 @@ function live(t){
 let subs=new Set(),wsTimer=0,wsWait=5000;
 function connect(){
  clearTimeout(wsTimer);
- const old=ws;ws=null;liveOk=false;
+ const old=ws;ws=null;liveOk=false;liveSyms=new Set();wsNote='';
  if(old)old.close();
+ showStatus();
  if(!keys)return;
  const s=ws=new WebSocket('wss://stream.data.alpaca.markets/v2/iex');
  let denied=false;
@@ -593,15 +679,17 @@ function connect(){
   let a;try{a=JSON.parse(e.data)}catch{return}
   for(const m of Array.isArray(a)?a:[a]){
    if(m.T==='t')live(m);
-   else if(m.msg==='authenticated'){liveOk=true;wsWait=5000;subs=new Set();setStatus('Live verbunden (IEX)',false);subscribe()}
-   else if(m.T==='error'){denied=m.code===402;setStatus('Live-Stream: '+m.msg)}
+   else if(m.msg==='authenticated'){liveOk=true;wsWait=5000;wsNote='';subs=new Set();subscribe();showStatus()}
+   // Erst diese Antwort bestätigt, welche Aktien wirklich live kommen
+   else if(m.T==='subscription'){liveSyms=new Set(m.trades||[]);wsNote='';showStatus()}
+   else if(m.T==='error'){denied=m.code===402;wsNote='Live-Stream meldet: '+m.msg+'.';showStatus()}
   }
  };
  s.onclose=()=>{
   if(s!==ws)return;
-  liveOk=false;
-  if(denied)return;
-  setStatus('Verbindung unterbrochen, neuer Versuch …');
+  liveOk=false;liveSyms=new Set();
+  if(denied)return showStatus();
+  wsNote='Live-Stream unterbrochen, neuer Versuch …';showStatus();
   wsTimer=setTimeout(connect,wsWait);wsWait=Math.min(wsWait*2,6e4);
  };
 }
@@ -716,6 +804,8 @@ function restoreHView(last){
  hchart.timeScale().setVisibleLogicalRange({from:v.from+hn,to:v.to+hn});
  if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
 }
+let hpause='',hcount=0;
+function showHNote(){$('hnote').textContent=hpause||(hcount<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'')}
 // Gewinnkurve: Wert minus Einstand plus alles bis dahin Realisierte. Ein Kauf hebt Wert und Einstand gleich stark, ein Verkauf macht aus
 // Buchgewinn realisierten Gewinn: Beides verschiebt die Kurve nicht, nur Kursänderungen tun das.
 function profitPoints(){
@@ -754,7 +844,7 @@ function drawHist(fit){
  hv.setData(pv);hc.setData(asc(pt('c')));
  hn=pv.length;
  if(fit){hshown=hkey();restoreHView(pv.length?pv[pv.length-1].value:null)}
- $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
+ hcount=d.length;showHNote();
 }
 {
  const fmt={type:'custom',formatter:hide?pctAxis:eurRaw};
@@ -873,9 +963,9 @@ function updateActs(){
 let wsortBy=load('wsort','neu');
 // Watchlist sortieren; unbekannte Werte stehen immer am Ende. Veränderung = Abstand zum Vortagesschluss (Betrag).
 function sortedWatch(){
- const it=watch.map((w,i)=>{
+ const lastDay=sessionDay(),it=watch.map((w,i)=>{
   const px=price[w.sym],pv=prev[w.sym],ok=!!(rate&&px);
-  return{w,i,v:ok?px*rate:null,ch:ok&&pv?Math.abs(px/pv-1):null};
+  return{w,i,v:ok?px*rate:null,ch:ok&&pv&&!isOld(w.sym,lastDay)?Math.abs(px/pv-1):null};
  });
  const num=(f,dir)=>(a,b)=>{const x=f(a),y=f(b);if(x===null||y===null)return x===y?0:x===null?1:-1;return dir*(y-x)};
  const by={
@@ -922,13 +1012,19 @@ function syncRows(box,rows,empty){
  for(const [id,row] of have)if(!keep.has(id)){row.remove();have.delete(id)}
 }
 function render(){
- const items=pos.map(p=>{
+ const lastDay=sessionDay(),items=pos.map(p=>{
   const px=price[p.sym],pv=prev[p.sym],split=openSplit(p),ok=!!(rate&&px)&&!split,v=ok?p.qty*px*rate:0,cost=p.qty*p.buy;
-  return{p,ok,split,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:ok&&pv?p.qty*(px-pv)*rate:null,dp:ok&&pv?px/pv-1:-1e9};
+  // Bei einem älteren Kurs ist die Veränderung von heute unbekannt
+  const old=ok&&isOld(p.sym,lastDay),day=ok&&pv&&!old;
+  return{p,ok,old,split,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:day?p.qty*(px-pv)*rate:null,dp:day?px/pv-1:-1e9};
  });
  const known=items.filter(i=>i.ok),value=known.reduce((a,i)=>a+i.v,0),cost=known.reduce((a,i)=>a+i.cost,0);
  const full=pos.length>0&&known.length===pos.length;
- if(full&&!splitJob){record(value,cost);maybeBackfill()}
+ // In den Verlauf kommt nur der volle Depotwert, mit frisch bestätigten Kursen und aktuellem Wechselkurs
+ const seen=full&&items.every(i=>isSeen(i.p.sym));
+ if(seen&&!splitJob&&rateFresh()){record(value,cost);maybeBackfill()}
+ hpause=!keys||!pos.length||!priceOk&&!priceErr?'':!rateFresh()?(rateErr?'Der Verlauf pausiert, bis ein aktueller Wechselkurs vorliegt.':''):seen?'':pos.some(openSplit)?'Der Verlauf pausiert, bis der Aktiensplit bestätigt ist.':'Der Verlauf pausiert, bis für alle Positionen aktuelle Kurse vorliegen.';
+ showHNote();showStatus();showRate();
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
  const rows=[];
@@ -936,23 +1032,30 @@ function render(){
   const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
   // Linke Spalte in festen Zeilen: 1) Stückzahl und Kaufpreis, 2) Depotanteil, 3) Ziel. Umbrüche nur zwischen zusammengehörigen Angaben.
   const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
-  const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
+  const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom ${full?'Depot':'Teilwert'}`:'';
   const sub=nw(p.qty.toLocaleString('de-DE')+' Stück,')+' '+nw((hide?'':'Kauf ')+eur(p.buy))+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
-  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:i.split?'<small>Split bestätigen</small>':'–',onDel:()=>{
+  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+(i.old?oldTxt(p.sym):day):i.split?'<small>Split bestätigen</small>':noPrice(),onDel:()=>{
    pos=pos.filter(x=>x!==p);savePos();
    if(sym===p.sym){sym=null;loadBars(true)}
    render();subscribe();
   }});
  }
  syncRows($('list'),rows,'Noch keine Positionen. Lege unten deine erste an.');
- const dayAll=full&&items.every(i=>i.dd!==null)?items.reduce((a,i)=>a+i.dd,0):null;
- setHTML($('total'),full?eur(value):'–');
- setHTML($('pl'),!full?'':hide?gainShort(value,cost):gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">Heute ${dayAll>=0?'+':''}${eur(dayAll)}</span>`));
+ const names=a=>a.map(i=>i.p.sym).sort().join(', ');
+ const withDay=known.filter(i=>i.dd!==null),dayAll=withDay.length?withDay.reduce((a,i)=>a+i.dd,0):null;
+ const dayLabel='Heute'+(withDay.length<pos.length?` (${withDay.length} von ${pos.length})`:'');
+ // Fehlt nur ein Teil der Kurse, steht die Teilsumme da und ist als solche beschriftet
+ const partial=known.length>0&&!full,missing=items.filter(i=>!i.ok&&!i.split),unsplit=items.filter(i=>i.split),older=known.filter(i=>i.old);
+ $('tlabel').textContent=partial?`Teilwert: ${known.length} von ${pos.length} Positionen`:'Depotwert';
+ setHTML($('total'),known.length?eur(value):'–');
+ setHTML($('pl'),!known.length?'':hide?gainShort(value,cost):gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">${dayLabel} ${dayAll>=0?'+':''}${eur(dayAll)}</span>`));
+ const pn=[partial&&missing.length?'Nicht enthalten, weil der Kurs fehlt: '+names(missing):'',partial&&unsplit.length?'Nicht enthalten, bis der Split bestätigt ist: '+names(unsplit):'',older.length&&older.length<known.length?'Mit älterem Kurs: '+names(older):''].filter(Boolean);
+ setHTML($('pnote'),'<small>'+pn.join('<br>')+'</small>');$('pnote').hidden=!pn.length;
  showTarget();
  const wrows=[];
  for(const w of sortedWatch()){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
-  wrows.push({p:w,sub:'',right:ok?eurRaw(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',onDel:()=>{
+  wrows.push({p:w,sub:'',right:ok?eurRaw(px*rate)+(isOld(w.sym,lastDay)?oldTxt(w.sym):pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):noPrice(),onDel:()=>{
    watch=watch.filter(x=>x!==w);save('watch',watch);syncSoon();
    if(sym===w.sym){sym=null;loadBars(true)}
    render();subscribe();
@@ -1165,6 +1268,7 @@ $('lform').onsubmit=e=>{
 $('keys').onsubmit=e=>{
  e.preventDefault();
  keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
+ rejected.clear();priceErr='';priceOk=0;notice='';
  e.target.reset();setView('home');start();
 };
 // ---------- Konto (Firebase): Anmeldung und Abgleich der Positionen ----------
@@ -1464,7 +1568,11 @@ applyHide();
 $('sort').value=sortBy;
 $('wsort').value=wsortBy;
 render();loadRate();start();sync();
-setInterval(()=>{if(!document.hidden){loadPrices();if(view==='chart')loadBars(false)}},30000);
+setInterval(()=>{
+ // Im Hintergrund seltener abfragen, damit der Verlauf weiterläuft
+ if(!document.hidden||Date.now()-priceOk>12e4)loadPrices();
+ if(!document.hidden&&view==='chart')loadBars(false);
+},30000);
 setInterval(loadRate,36e5);
 setInterval(showMarket,6e4);
 setInterval(()=>{if(!document.hidden)sync()},6e4);
