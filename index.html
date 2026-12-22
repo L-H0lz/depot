@@ -395,7 +395,7 @@ function showMarket(){
 // priceAt: Zeitpunkt des Handels hinter price; seenAt: wann Alpaca diesen Kurs zuletzt bestätigt hat; rejected: von Alpaca abgelehnte Kürzel
 // liveSyms: von Alpaca bestätigte Live-Anmeldungen; wsNote: warum der Live-Stream gerade nicht (richtig) läuft
 let priceAt={},seenAt={},rejected=new Map(),priceErr='',priceOk=0,liveOk=false,liveSyms=new Set(),wsNote='',notice='';
-let rateDate=load('ratedate',null),rateErr=false,rateTry=0,rateTimer=0;
+let rateDate=load('ratedate','')||null,rateErr=false,rateTry=0,rateTimer=0;
 // Einzelne Fehlermeldungen verschwinden wieder, sobald der nächste Kursabruf klappt
 function setStatus(t){notice=t;showStatus()}
 const allSyms=()=>[...new Set([...pos,...watch].map(p=>p.sym))];
