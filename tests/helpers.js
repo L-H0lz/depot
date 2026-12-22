@@ -1,0 +1,163 @@
+// Gemeinsame Grundlage aller Tests: startet die App mit nachgebauten Diensten.
+// Kein Test erreicht das Internet: unbekannte Adressen werden gesperrt und lassen den Test fehlschlagen.
+const base=require('@playwright/test');
+const {randomUUID}=require('crypto');
+const {expect}=base;
+
+const PROJECT='demo-depot';
+const FIRESTORE=process.env.FIRESTORE_EMULATOR_HOST;
+const KEYS={key:'TEST-KEY',secret:'TEST-SECRET'};
+const CORS={'access-control-allow-origin':'*'};
+
+// Wechselkurs 0,5: aus 200 $ werden glatte 100 €
+const market=()=>({
+ rate:.5,
+ stocks:{
+  AAPL:{name:'Apple Inc. Common Stock',price:200,prev:190},
+  MSFT:{name:'Microsoft Corporation Common Stock',price:400,prev:410},
+  TSLA:{name:'Tesla, Inc. Common Stock',price:300,prev:300}
+ }
+});
+
+// Unsignierter Ausweis, den nur der Emulator annimmt
+function tokenFor(uid){
+ const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),now=Math.floor(Date.now()/1e3);
+ return enc({alg:'none',typ:'JWT'})+'.'+enc({sub:uid,user_id:uid,aud:PROJECT,iss:'https://securetoken.google.com/'+PROJECT,iat:now,exp:now+3600})+'.';
+}
+const docPath=(uid,sub)=>'users/'+uid+(sub?'/data/'+sub:'');
+// Direkter Zugriff auf den Emulator. who: Konto-Kennung, null = nicht angemeldet, 'admin' = an den Regeln vorbei
+function firestore(who,method,path,{query='',body}={}){
+ return fetch(`http://${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/${path}${query}`,{
+  method,
+  headers:{...(who&&{Authorization:'Bearer '+(who==='admin'?'owner':tokenFor(who))}),...(body&&{'Content-Type':'application/json'})},
+  body:body&&JSON.stringify(body)
+ });
+}
+// Gespeicherter Inhalt eines Konto-Dokuments oder null
+async function stored(uid,sub){
+ const r=await firestore('admin','GET',docPath(uid,sub));
+ if(r.status===404)return null;
+ const f=(await r.json()).fields;
+ return JSON.parse((sub?f.json:f.pos).stringValue);
+}
+
+function alpaca(url,headers,m){
+ if(headers['apca-api-key-id']!==KEYS.key||headers['apca-api-secret-key']!==KEYS.secret)return[401,{message:'forbidden'}];
+ const p=url.pathname,list=()=>url.searchParams.get('symbols').split(',');
+ if(p==='/v2/clock')return[200,{is_open:true,next_open:'2030-01-02T14:30:00Z',next_close:'2030-01-02T21:00:00Z'}];
+ if(p==='/v2/assets')return[200,Object.entries(m.stocks).map(([symbol,s])=>({symbol,name:s.name,tradable:true,exchange:'NASDAQ'}))];
+ if(p.startsWith('/v2/assets/')){const s=m.stocks[p.slice(11)];return s?[200,{name:s.name}]:[404,{message:'asset not found'}]}
+ if(p==='/v2/stocks/snapshots')return[200,Object.fromEntries(list().filter(s=>m.stocks[s]).map(s=>[s,{latestTrade:{p:m.stocks[s].price,t:new Date().toISOString()},prevDailyBar:{c:m.stocks[s].prev}}]))];
+ if(p==='/v2/stocks/bars')return[200,{bars:{},next_page_token:null}];
+ const bars=p.match(/^\/v2\/stocks\/([A-Z.]+)\/bars$/);
+ if(bars){
+  const s=m.stocks[bars[1]],t0=Math.floor(Date.now()/3e5)*3e5;
+  return[200,{bars:s?Array.from({length:20},(_,i)=>({t:new Date(t0-i*3e5).toISOString(),o:s.price,h:s.price+1,l:s.price-1,c:s.price,v:100})):[]}];
+ }
+}
+
+// Reicht einen Abruf der App unverändert an den Emulator weiter
+async function forward(url,req){
+ const path=url.pathname.replace(/projects\/[^/]+/,'projects/'+PROJECT),at=url.searchParams.get('currentDocument.updateTime');
+ const send=async(p,method,body)=>{
+  const r=await fetch('http://'+FIRESTORE+p,{method,headers:{Authorization:req.headers().authorization||'','Content-Type':'application/json'},body:body||undefined});
+  return[r.status,await r.json()];
+ };
+ if(req.method()!=='PATCH'||!at)return send(path+url.search,req.method(),req.postData());
+ // Der Emulator versteht updateTime in der Adresse nicht (er vergleicht immer mit 0), anders als das echte Firestore.
+ // Darum dieselbe Bedingung über den gleichwertigen Aufruf commit prüfen.
+ const name=decodeURIComponent(path.slice(4)),fields=JSON.parse(req.postData()).fields;
+ const [status,j]=await send(path.replace(/\/documents\/.*/,'/documents:commit'),'POST',JSON.stringify({writes:[{update:{name,fields},currentDocument:{updateTime:at}}]}));
+ return[status,status===200?{name,fields,updateTime:j.writeResults[0].updateTime}:j];
+}
+
+// Konten: gelten für alle Geräte eines Tests
+function identity(url,body,accounts){
+ const session=(email,a)=>({localId:a.uid,email,idToken:tokenFor(a.uid),refreshToken:'refresh-'+a.uid,expiresIn:'3600'});
+ const fail=message=>[400,{error:{code:400,message}}];
+ if(url.hostname==='securetoken.googleapis.com'){
+  const uid=new URLSearchParams(body).get('refresh_token').slice(8);
+  return[...accounts.values()].some(a=>a.uid===uid)?[200,{id_token:tokenFor(uid),refresh_token:'refresh-'+uid,expires_in:'3600'}]:fail('USER_NOT_FOUND');
+ }
+ const j=JSON.parse(body),a=accounts.get(j.email);
+ switch(url.pathname.split(':')[1]){
+  case 'signUp':
+   if(a)return fail('EMAIL_EXISTS');
+   accounts.set(j.email,{uid:'u'+randomUUID(),password:j.password});
+   return[200,session(j.email,accounts.get(j.email))];
+  case 'signInWithPassword':return a&&a.password===j.password?[200,session(j.email,a)]:fail('INVALID_LOGIN_CREDENTIALS');
+  case 'delete':
+   {const {sub}=JSON.parse(Buffer.from(j.idToken.split('.')[1],'base64url'));for(const [mail,x] of accounts)if(x.uid===sub)accounts.delete(mail)}
+   return[200,{}];
+ }
+}
+
+const test=base.test.extend({
+ // Öffnet die App auf einem neuen „Gerät“ (eigener Browserspeicher).
+ // serviceWorkers:'allow' nur für Tests, die den Offline-Start selbst prüfen.
+ // storage: Anfangsbestand im localStorage, z. B. {pos:[…]}; keys:null = noch kein Alpaca-Zugang
+ device:async({browser},use)=>{
+  const accounts=new Map(),contexts=[],problems=[];
+  await use(async({storage={},keys=KEYS,market:m=market(),serviceWorkers='block'}={})=>{
+   const context=await browser.newContext({serviceWorkers});
+   contexts.push(context);
+   const net={offline:false};
+   await context.route(u=>u.hostname!=='127.0.0.1',async route=>{
+    const req=route.request(),url=new URL(req.url()),h=url.hostname;
+    let res;
+    if(net.offline)return route.abort('internetdisconnected');
+    if(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets')res=alpaca(url,req.headers(),m);
+    else if(h==='api.frankfurter.dev')res=[200,{date:new Date().toISOString().slice(0,10),rates:{EUR:m.rate}}];
+    else if(h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com')res=identity(url,req.postData(),accounts);
+    else if(h==='firestore.googleapis.com'){
+     if(!FIRESTORE)throw Error('Firestore-Emulator läuft nicht: bitte mit „npm test“ starten');
+     res=await forward(url,req);
+    }
+    if(!res){problems.push('Nicht nachgebauter Abruf: '+req.method()+' '+url.origin+url.pathname);return route.abort()}
+    return route.fulfill({status:res[0],json:res[1],headers:CORS});
+   });
+   // Live-Kurse: bestätigt Anmeldung und Aktien und bleibt danach still. page.push(kurs) schickt einen Kurs.
+   let socket,trades=new Set();
+   await context.routeWebSocket(/.*/,ws=>{
+    if(new URL(ws.url()).hostname!=='stream.data.alpaca.markets'){problems.push('Nicht nachgebaute Live-Verbindung: '+ws.url());return ws.close()}
+    socket=ws;
+    trades=new Set();
+    ws.onMessage(t=>{
+     const j=JSON.parse(t);
+     if(j.action==='auth')return ws.send(JSON.stringify([{T:'success',msg:'authenticated'}]));
+     for(const s of j.trades||[])j.action==='subscribe'?trades.add(s):trades.delete(s);
+     ws.send(JSON.stringify([{T:'subscription',trades:[...trades]}]));
+    });
+   });
+   const page=await context.newPage();
+   page.on('pageerror',e=>problems.push('Fehler in der App: '+(e.stack||e)));
+   // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
+   page.dialogs=[];page.accept=true;
+   page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
+   page.net=net;
+   page.market=m;
+   page.push=(sym,price)=>socket.send(JSON.stringify([{T:'t',S:sym,p:price,s:100,t:new Date().toISOString()}]));
+   await page.goto('/index.html');
+   if(keys||Object.keys(storage).length){
+    await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{...(keys&&{keys}),...storage});
+    await page.reload();
+   }
+   return page;
+  });
+  for(const c of contexts)await c.close();
+  expect(problems).toEqual([]);
+ }
+});
+
+const local=(page,key)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+async function addPosition(page,sym,qty,buy){
+ await page.locator('#addbtn').click();
+ const f=page.locator('#add');
+ await f.locator('[name=sym]').fill(sym);
+ await f.locator('[name=qty]').fill(qty);
+ await f.locator('[name=buy]').fill(buy);
+ await f.getByRole('button',{name:'Position speichern'}).click();
+}
+const openPosition=(page,sym)=>page.locator('#list .row',{hasText:sym}).locator('.pick').click();
+
+module.exports={test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition};

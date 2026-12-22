@@ -1,0 +1,113 @@
+const {test,expect,FIRESTORE,stored,local,addPosition}=require('./helpers');
+const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:2,buy:150};
+const MAIL='test@example.com',PW='geheim-123';
+
+test.beforeAll(()=>{if(!FIRESTORE)throw Error('Firestore-Emulator läuft nicht: bitte mit „npm test“ starten')});
+
+const synced=page=>expect(page.locator('#acctstate')).toContainText('Abgeglichen um');
+async function login(page,{create=false,pw=PW}={}){
+ if(await page.locator('#settingsview').isHidden())await page.locator('#setbtn').click();
+ await page.locator('#login [name=email]').fill(MAIL);
+ await page.locator('#login [name=pw]').fill(pw);
+ await page.getByRole('button',{name:create?'Neues Konto anlegen':'Anmelden',exact:true}).click();
+}
+async function register(page){
+ await login(page,{create:true});
+ await synced(page);
+ return(await local(page,'acct')).uid;
+}
+const syncNow=async page=>{await page.locator('#syncnow').click();await synced(page)};
+const symbols=a=>a.filter(p=>p.sym).map(p=>p.sym).sort();
+
+test('Neues Konto übernimmt Positionen, Verkäufe und Watchlist; ein zweites Gerät lädt sie',async({device})=>{
+ const sale={id:1,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:1,price:120,buy:100};
+ const a=await device({storage:{pos:[AAPL],sales:[sale],watch:[{sym:'MSFT',name:'Microsoft Corporation'}]}});
+ const uid=await register(a);
+ // So kommt es durch die echten Regeln aus firestore.rules im Emulator an
+ expect(await stored(uid)).toEqual([AAPL,{sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100]]}]);
+ expect(await stored(uid,'watch')).toEqual([{sym:'MSFT',name:'Microsoft Corporation'}]);
+
+ const b=await device();
+ await login(b);
+ await synced(b);
+ expect(await local(b,'pos')).toEqual([AAPL]);
+ expect(await local(b,'sales')).toEqual([sale]);
+ expect(await local(b,'watch')).toEqual([{sym:'MSFT',name:'Microsoft Corporation'}]);
+});
+
+test('Änderung auf einem Gerät erscheint auf dem anderen',async({device})=>{
+ const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
+ const b=await device();
+ await login(b);await synced(b);
+ await b.locator('#homebtn').click();
+ await addPosition(b,'MSFT','2','150');
+ await expect.poll(async()=>symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
+ await syncNow(a);
+ await expect.poll(async()=>symbols(await local(a,'pos'))).toEqual(['AAPL','MSFT']);
+});
+
+test('Ohne Verbindung bleibt die Änderung auf dem Gerät und wird später hochgeladen',async({device})=>{
+ const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
+ a.net.offline=true;
+ await a.locator('#homebtn').click();
+ await addPosition(a,'MSFT','2','150');
+ await expect(a.locator('#acctstate')).toContainText('Nicht abgeglichen');
+ expect(symbols(await local(a,'pos'))).toEqual(['AAPL','MSFT']);
+ expect(symbols(await stored(uid))).toEqual(['AAPL']);
+ a.net.offline=false;
+ await a.locator('#setbtn').click();
+ await syncNow(a);
+ await expect.poll(async()=>symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
+});
+
+test('Beim ersten Anmelden mit abweichendem Bestand wird gefragt, nichts still überschrieben',async({device})=>{
+ const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
+ const b=await device({storage:{pos:[MSFT]}});
+ await login(b);
+ await expect(b.locator('#askt')).toHaveText('Welcher Stand gilt?');
+ expect(symbols(await stored(uid))).toEqual(['AAPL']);
+ expect(symbols(await local(b,'pos'))).toEqual(['MSFT']);
+ await b.getByRole('button',{name:'Stand aus dem Konto'}).click();
+ await synced(b);
+ expect(symbols(await local(b,'pos'))).toEqual(['AAPL']);
+});
+
+test('Gleichzeitige Änderungen auf zwei Geräten überschreiben sich nicht still',async({device})=>{
+ const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
+ const b=await device();
+ await login(b);await synced(b);
+ // a kennt den neuen Stand von b nicht, wenn es seine eigene Änderung hochlädt
+ a.net.offline=true;
+ await a.locator('#homebtn').click();
+ await addPosition(a,'TSLA','1','100');
+ await expect(a.locator('#acctstate')).toContainText('Nicht abgeglichen');
+ await b.locator('#homebtn').click();
+ await addPosition(b,'MSFT','2','150');
+ await expect.poll(async()=>symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
+ a.net.offline=false;
+ await a.locator('#setbtn').click();
+ await a.locator('#syncnow').click();
+ await expect(a.locator('#askt')).toHaveText('Welcher Stand gilt?');
+ expect(symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
+ expect(symbols(await local(a,'pos'))).toEqual(['AAPL','TSLA']);
+});
+
+test('Falsches Passwort wird gemeldet',async({device})=>{
+ const a=await device();
+ await register(a);
+ const b=await device();
+ await login(b,{pw:'falsch-123'});
+ await expect(b.locator('#acctmsg')).toHaveText('E-Mail oder Passwort stimmt nicht.');
+ expect(await local(b,'acct')).toBeNull();
+});
+
+test('Konto löschen entfernt die Daten im Konto, nicht auf dem Gerät',async({device})=>{
+ const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
+ await a.locator('#delopen').click();
+ await a.locator('#delform [name=pw]').fill(PW);
+ await a.getByRole('button',{name:'Konto endgültig löschen'}).click();
+ await expect(a.locator('#acctmsg')).toContainText('Konto gelöscht');
+ expect(await stored(uid)).toBeNull();
+ expect(await stored(uid,'watch')).toBeNull();
+ expect(symbols(await local(a,'pos'))).toEqual(['AAPL']);
+});
