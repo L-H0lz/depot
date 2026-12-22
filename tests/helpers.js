@@ -110,7 +110,7 @@ function identity(url,body,accounts){
 // Nachgebaute Handy-Seite: läuft in der Seite vor den Skripten der App und stellt bereit, was Capacitor dort einsetzt.
 // phone.calls = Aufrufe an das Handy, phone.back() = Zurück-Taste, phone.pick/phone.fail steuern den Speicherdialog
 function fakePhone(opt){
- const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),...opt};
+ const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),pause:()=>on['App.pause'](),resume:()=>on['App.resume'](),...opt};
  let name;
  window.Capacitor={
   isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},

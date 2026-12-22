@@ -33,5 +33,9 @@ const handy=(()=>{
  function onBack(fn){
   if(app)cap.addListener('App','backButton',()=>{if(!fn())native('App','minimizeApp').catch(()=>{})});
  }
- return{app,saveFile,onBack};
+ // App geht in den Hintergrund oder kommt zurück
+ function onAway(leave,back){
+  if(app){cap.addListener('App','pause',leave);cap.addListener('App','resume',back)}
+ }
+ return{app,saveFile,onBack,onAway};
 })();

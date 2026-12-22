@@ -86,8 +86,10 @@ test('Sicherung speichern und wieder einlesen',async()=>{
  await expect(page.locator('#bkmsg')).toHaveText('Sichern abgebrochen.');
 
  await page.locator('#bksave').click();
- await dev.wait({res:'android:id/button1'});
+ await page.waitForTimeout(3000);
  await shot('speicherdialog');
+ console.log('Speicherdialog: '+await page.locator('#bkmsg').textContent()+' | '+await sh('dumpsys activity activities | grep -m1 topResumedActivity'));
+ await dev.wait({res:'android:id/button1'});
  await dev.tap({res:'android:id/button1'});
  await expect(page.locator('#bkmsg')).toHaveText('Sicherung gespeichert.');
  const name=await page.evaluate(()=>'depot-sicherung-'+today()+'.json');
@@ -118,7 +120,14 @@ test('Eingaben bleiben bei offener Tastatur erreichbar, Komma lässt sich tippen
  await page.locator('#homebtn').click();
  await page.locator('#addbtn').click();
  const qty=page.locator('#add [name=qty]');
- await qty.tap();
+ await qty.click();
+ await page.waitForTimeout(3000);
+ if(!await keyboard()){
+  // Echter Fingertipp; screenY = Lage der Ansicht auf dem Bildschirm
+  const p=await qty.evaluate(e=>{const r=e.getBoundingClientRect();return{x:Math.round((r.x+r.width/2)*devicePixelRatio),y:Math.round((r.y+r.height/2+screenY)*devicePixelRatio),screenY}});
+  console.log('Fingertipp '+JSON.stringify(p));
+  await sh(`input tap ${p.x} ${p.y}`);
+ }
  await expect.poll(keyboard,{timeout:2e4}).toBe(true);
  await sh('input text 2,5');
  await expect(qty).toHaveValue('2,5');
@@ -128,7 +137,7 @@ test('Eingaben bleiben bei offener Tastatur erreichbar, Komma lässt sich tippen
  const m=await cancel.evaluate(e=>({bottom:e.getBoundingClientRect().bottom,view:visualViewport.height,offset:visualViewport.offsetTop}));
  console.log('Tastatur '+JSON.stringify(m));
  expect(m.bottom).toBeLessThanOrEqual(m.view+m.offset+1);
- await cancel.tap();
+ await cancel.click();
  await expect(page.locator('#modal')).toBeHidden();
 });
 test('Rückkehr aus dem Hintergrund: Stand bleibt, Live-Verbindung wird nach einer Minute erneuert',async()=>{
@@ -136,10 +145,11 @@ test('Rückkehr aus dem Hintergrund: Stand bleibt, Live-Verbindung wird nach ein
  await page.evaluate(()=>{window.count=0;connect=()=>{count++};stream={alive:()=>true,close(){},update(){}};setView('watch')});
  const away=async minutes=>{
   await sh('input keyevent 3');
-  await expect.poll(()=>page.evaluate(()=>document.hidden),{timeout:2e4}).toBe(true);
-  if(minutes)await page.evaluate(m=>{hiddenAt-=m*6e4},minutes);
+  await expect.poll(()=>page.evaluate(()=>awayAt>0),{timeout:2e4}).toBe(true);
+  if(minutes)await page.evaluate(m=>{awayAt-=m*6e4},minutes);
+  console.log('Im Hintergrund: document.hidden='+await page.evaluate(()=>document.hidden));
   await sh(`am start -W -n ${PKG}/.MainActivity`);
-  await expect.poll(()=>page.evaluate(()=>document.hidden),{timeout:2e4}).toBe(false);
+  await expect.poll(()=>page.evaluate(()=>awayAt>0),{timeout:2e4}).toBe(false);
   return page.evaluate(()=>count);
  };
  expect(await away(0)).toBe(0);

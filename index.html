@@ -841,17 +841,23 @@ function zoom(f){
 }
 $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
-let hiddenAt=0;
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden){hiddenAt=Date.now();saveView();saveHView();savePrices();return}
+let awayAt=0;
+function leave(){awayAt||=Date.now();saveView();saveHView();savePrices()}
+function comeBack(){
+ // Die Handy-App meldet Weggehen und Rückkehr doppelt, über Android und über den Browserteil
+ if(handy.app&&!awayAt)return;
+ const away=awayAt?Date.now()-awayAt:0;
+ awayAt=0;
  refresh();
  // Zurück in der App: sofort frische Kurse und eine lebende Verbindung
  loadPrices();loadClock();sync();
  if(Date.now()-rateTry>36e5)loadRate();
  if(view==='chart')loadBars(false);
  // Android legt die App im Hintergrund schlafen; die Verbindung kann danach tot sein, obwohl sie noch als offen gilt
- if(!stream?.alive()||handy.app&&Date.now()-hiddenAt>6e4)connect();
-});
+ if(!stream?.alive()||handy.app&&away>6e4)connect();
+}
+document.addEventListener('visibilitychange',()=>document.hidden?leave():comeBack());
+handy.onAway(leave,comeBack);
 addEventListener('pagehide',()=>{saveView();saveHView();savePrices()});
 addEventListener('offline',showStatus);
 // Internet wieder da: nicht erst auf den nächsten Takt warten
