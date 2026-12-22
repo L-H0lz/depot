@@ -1,0 +1,130 @@
+# Baut die Android-App. Anleitung und Umgang mit dem Schlüssel: docs/android.md
+# - Pull Request: Probelauf mit einem Wegwerf-Schlüssel (die Test-APK für den Emulator baut app-test.yml)
+# - "Run workflow" auf main: APK mit dem echten Schlüssel signieren und als Release veröffentlichen
+# Die Datei nicht umbenennen: Der Zähler github.run_number begänne wieder bei 1, und Android lehnt niedrigere Versionen ab.
+name: Android
+on:
+  pull_request:
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'index.html', '*.js', '.github/workflows/android.yml', 'tools/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Veröffentlichungen laufen nacheinander und werden nie abgebrochen
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  VERSION_CODE: ${{ github.run_number }}
+  VERSION_NAME: 1.0.${{ github.run_number }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run app:sync
+      - name: APK bauen (noch ohne Signatur)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigniert
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  # Prüft das Schlüssel-Skript unter Windows und liefert den Wegwerf-Schlüssel für den Probelauf
+  probe-key:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      DEPOT_KEY_DIR: ${{ github.workspace }}\probe
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Schlüssel erstellen, zweiter Lauf darf nichts ändern
+        shell: powershell
+        run: |
+          Get-Content -Raw -Encoding UTF8 tools/schluessel-erstellen.ps1 | Invoke-Expression
+          $vorher = (Get-FileHash probe/depot.p12).Hash
+          Get-Content -Raw -Encoding UTF8 tools/schluessel-erstellen.ps1 | Invoke-Expression
+          if ((Get-FileHash probe/depot.p12).Hash -ne $vorher) { throw 'Schlüssel wurde überschrieben' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-schluessel
+          path: probe
+          if-no-files-found: error
+          retention-days: 1
+
+  probe:
+    needs: [build, probe-key]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+      - name: Mit dem Wegwerf-Schlüssel signieren und prüfen
+        env:
+          PROBE: 1
+        run: |
+          KEY_BASE64=$(base64 -w0 probe-schluessel/depot.p12) KEY_PASSWORD=$(cat probe-schluessel/passwort.txt) \
+            tools/apk-signieren.sh unsigniert/app-release-unsigned.apk depot.apk
+
+  # Nur hier gibt es den echten Schlüssel. In diesem Job laufen weder npm noch Gradle, also kein fremder Code.
+  sign:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigniert
+      - name: Signieren und prüfen
+        env:
+          KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: tools/apk-signieren.sh app-release-unsigned.apk depot.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signiert
+          path: depot.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: signiert
+      - name: Veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-$VERSION_CODE" depot.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Depot für Android $VERSION_NAME" \
+            --notes "Installieren und aktualisieren: https://l-h0lz.github.io/depot/app/"
