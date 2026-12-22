@@ -23,6 +23,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `app.spec.js` | Hauptabläufe: Position anlegen, nachkaufen, bearbeiten, verkaufen, Watchlist, Kurse |
 | `zahlen.spec.js` | Zahleneingabe in deutscher Schreibweise |
 | `sync.spec.js` | Konto und Abgleich zwischen Geräten |
+| `splits.spec.js` | Aktiensplits erkennen und umrechnen, auch auf zwei Geräten |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
 
