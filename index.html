@@ -1216,6 +1216,12 @@ function cleanPos(a){
  return(Array.isArray(a)?a:[]).filter(p=>p&&typeof p.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)&&num(p.qty)&&num(p.buy)&&!seen.has(p.sym)&&seen.add(p.sym))
   .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct}),...(isDate(p.sd)&&{sd:p.sd})}));
 }
+// Eine ältere App-Version lässt sd weg. Stimmen Stückzahl und Kaufkurs mit diesem Gerät überein, gilt dessen Split-Stand weiter.
+function keepSplits(list){
+ let n=0;
+ for(const p of list){const m=!p.sd&&pos.find(x=>x.sym===p.sym&&x.sd&&x.qty===p.qty&&x.buy===p.buy);if(m){p.sd=m.sd;n++}}
+ return n>0;
+}
 const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
 // Verkäufe stehen im Feld pos als letzter Eintrag {sales:[…]} hinter den Positionen: So passen sie zu den Firestore-Regeln, Bestand und
 // Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs]
@@ -1243,10 +1249,10 @@ async function upload(cur){
  syncSt={uid:who.uid,t:r.updateTime,dirty:gen!==g};saveSync();
  if(syncSt.dirty)again=true;
 }
-function takeRemote(list,t,sold,old){
+function takeRemote(list,t,sold,old,lost){
  pos=list;save('pos',pos);sales=sold;save('sales',sales);drawHist(false);
  // Eine ältere App-Version hat die Verkäufe im Konto weggelassen: gleich wieder hochladen
- const up=old&&sales.length>0;
+ const up=lost||old&&sales.length>0;
  syncSt={uid:acct.uid,t,dirty:up};saveSync();
  if(up)again=true;
  if(view==='chart')showInput();
@@ -1266,19 +1272,19 @@ async function syncOnce(){
   return upload(null);
  }
  let list,sold;try{const j=JSON.parse(d.fields.pos.stringValue);list=cleanPos(j);sold=readSales(j)}catch{throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.')}
- const t=d.updateTime,old=!sold;
+ const t=d.updateTime,old=!sold,lost=keepSplits(list);
  if(!first&&t===syncSt.t)return syncSt.dirty?upload(t):undefined;
  if(old)sold=first?[]:sales;
  if(fingerprint(list)===fingerprint(pos)&&salesPrint(sold)===salesPrint(sales)){
-  if(old&&sales.length)return upload(t);
+  if(lost||old&&sales.length)return upload(t);
   syncSt={uid:who.uid,t,dirty:false};saveSync();return;
  }
- if(first?!mine:!syncSt.dirty)return takeRemote(list,t,sold,old);
+ if(first?!mine:!syncSt.dirty)return takeRemote(list,t,sold,old,lost);
  if(first&&!foreign&&!list.length&&!sold.length)return upload(t);
  const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list,sold)+'. Auf diesem Gerät: '+countTxt(pos,sales)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
  if(acct!==who)return;
  if(pickd==='b'&&foreign){ex.uid=null;saveEx()}
- return pickd==='a'?takeRemote(list,t,sold,old):upload(t);
+ return pickd==='a'?takeRemote(list,t,sold,old,lost):upload(t);
 }
 // ---------- Watchlist und Depotverlauf im Konto: werden zusammengeführt, ohne nachzufragen ----------
 // ex: uid = Konto, zu dem beide gehören; w = Watchlist beim letzten Abgleich (erkennt, was seither gelöscht wurde); h = letzter Abgleich des Verlaufs
