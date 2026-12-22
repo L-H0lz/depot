@@ -8,6 +8,7 @@
     "app:www": "node scripts/www.js",
     "app:sync": "node scripts/www.js && cap sync android",
     "test:android": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/playwright.config.js\"",
+    "test:android-alt": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/alt.config.js\"",
     "test:android-alle": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/alle.config.js\""
   },
   "devDependencies": {

@@ -12,6 +12,7 @@ npx playwright install chromium   # einmalig
 npm test                          # alles
 npm run test:app                  # nur App, Zahleneingabe und Offline-Start, ohne Java
 npm run test:android              # gebaute App in einem laufenden Android-Emulator (tests-android/)
+npm run test:android-alt          # dasselbe auf Android 9 mit dem Browser-Teil von 2018, den Playwright nicht steuern kann
 ```
 
 Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Regeln muss der Emulator laufen:
