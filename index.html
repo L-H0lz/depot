@@ -87,6 +87,8 @@ textarea{resize:vertical;font-size:.8rem}
 #sform,#eform{margin-bottom:8px;align-items:end}
 #sform label,#eform label{display:grid;gap:2px;min-width:0}
 #sform>small,#eform>small{grid-column:1/-1}
+#warn{margin:4px 0 12px;padding:12px;border:1px solid var(--down);border-radius:12px;font-size:.9rem}
+#warn button{padding:6px 12px;font-size:.8rem;margin:6px 6px 0 0}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
@@ -98,6 +100,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button id="setbtn" type="button" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div id="results"></div>
+<div id="warn" role="alert" hidden></div>
 <div id="homeview">
 <small>Depotwert</small>
 <div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
@@ -215,13 +218,149 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus('Speichern nicht möglich (privater Modus?)')}};
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
+// Passt der gespeicherte Wert nicht zur Art des Standardwerts, gilt der Standardwert: Ein kaputter Eintrag darf den Start nicht verhindern
+const load=(k,d)=>{
+ let v;try{v=JSON.parse(localStorage.getItem(k))??d}catch{return d}
+ return d===null||(Array.isArray(d)?Array.isArray(v):isObj(d)?isObj(v):typeof v===typeof d)?v:d;
+};
+// ---------- Speicher: Alle offenen Tabs teilen sich diese Einträge ----------
+// Vor jeder Änderung wird mit refresh() übernommen, was andere Tabs inzwischen gespeichert haben. seen = zuletzt gelesener oder geschriebener Text
+const SHARED={
+ pos:v=>{pos=v},sales:v=>{sales=v},watch:v=>{watch=v},hist:v=>{hist=compact(v)},
+ // Gleiches Konto: Objekt behalten, damit ein laufender Abgleich weiß, dass sich nichts geändert hat
+ acct:v=>{if(v?.uid!==acct?.uid)idTok=null;acct=v&&acct&&v.uid===acct.uid?Object.assign(acct,v):v},
+ sync:v=>{syncSt=v},syncx:v=>{ex=v}
+};
+const CHECK={pos:cleanPos,sales:cleanSales,watch:cleanWatch,hist:cleanHist};
+const NORM={
+ acct:v=>isObj(v)&&typeof v.uid==='string'&&typeof v.refresh==='string'?v:null,
+ sync:v=>isObj(v)?{...v,uid:typeof v.uid==='string'?v.uid:null}:{uid:null,t:null,dirty:false},
+ syncx:v=>isObj(v)?{uid:typeof v.uid==='string'?v.uid:null,w:Array.isArray(v.w)?v.w:[],h:+v.h||0}:{uid:null,w:[],h:0}
+};
+const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',watch:'Watchlist',hist:'Depotverlauf',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:'Alpaca-Zugang',konto:'Daten im Konto'};
+const FULL='Der Speicher des Browsers ist voll oder gesperrt.';
+const seen={},failed=new Set();
+const rawGet=k=>{try{return localStorage.getItem(k)}catch{return null}};
+// Bei vollem Speicher zuerst die Suchliste opfern, sie wird neu geladen
+function setRaw(k,v){try{localStorage.setItem(k,v)}catch{localStorage.removeItem('assets');localStorage.setItem(k,v)}}
+// Schreibt alle Einträge oder keinen; false = nicht gespeichert
+function put(o){
+ const ks=Object.keys(o).filter(k=>!(k in SHARED)||seen[k]!==o[k]),old={};
+ let ok=true;
+ for(const k of ks)old[k]=rawGet(k);
+ try{
+  if(ks.some(isLocked))throw 0;
+  for(const k of ks)setRaw(k,o[k]);
+  for(const k of ks)if(k in SHARED)seen[k]=o[k];
+ }catch{
+  ok=false;
+  for(const k of ks)try{if(old[k]===null)localStorage.removeItem(k);else if(rawGet(k)!==old[k])localStorage.setItem(k,old[k])}catch{}
+ }
+ for(const k in o)ok?failed.delete(k):failed.add(k);
+ showWarn();
+ return ok;
+}
+function save(k,v){
+ if(k==='assets'){try{localStorage.setItem(k,JSON.stringify(v))}catch{}return true}
+ return put({[k]:JSON.stringify(v)});
+}
+// Beschädigte Einträge: Das Original bleibt unter defekt|Name|Zeit liegen, bis es jemand bewusst löscht.
+// id null = dafür war kein Platz; dann bleibt der Eintrag selbst unangetastet und wird nicht überschrieben
+let damaged=[];
+const isLocked=k=>damaged.some(d=>!d.id&&d.k===k);
+function scanDamaged(){
+ const old=damaged.filter(d=>!d.id);
+ try{damaged=[...old,...Object.keys(localStorage).filter(k=>k.startsWith('defekt|')).sort().map(id=>({id,k:id.split('|')[1],raw:rawGet(id)}))]}catch{}
+}
+function keepCopy(k,raw){
+ const have=damaged.find(d=>d.k===k&&d.raw===raw);
+ if(have)return have;
+ let id='defekt|'+k+'|'+Date.now();
+ try{setRaw(id,raw)}catch{id=null}
+ const d={id,k,raw};
+ damaged.push(d);
+ return d;
+}
+// Dem Gerät fehlen Einträge, ohne dass jemand sie gelöscht hat: Der nächste Abgleich darf das nicht als Löschung ins Konto tragen
+function unlink(k){
+ if(k==='hist')return;
+ const n=k==='watch'?'syncx':'sync',s=load(n,{});
+ try{localStorage.setItem(n,JSON.stringify(k==='watch'?{...s,w:[]}:{uid:s.uid||null,t:null,dirty:true,lost:true}))}
+ catch{try{localStorage.removeItem(n)}catch{}}
+}
+function read(k){
+ const raw=seen[k]=rawGet(k);
+ let v=null;try{v=JSON.parse(raw)}catch{}
+ if(NORM[k])return NORM[k](v);
+ if(raw===null){
+  if((k==='pos'||k==='sales')&&readStand(load('sync',{}).base)?.[k]?.length)unlink(k);
+  return[];
+ }
+ const good=CHECK[k](v);
+ if(Array.isArray(v)&&good.length===v.length)return good;
+ const kept=keepCopy(k,raw).id;
+ unlink(k);
+ if(kept)try{localStorage.setItem(k,seen[k]=JSON.stringify(good))}catch{seen[k]=raw}
+ showWarn();
+ return good;
+}
+// Übernimmt, was andere Tabs geändert haben, und nennt die betroffenen Einträge
+function pull(only){
+ const ch=new Set();
+ for(const k of only||Object.keys(SHARED))if(rawGet(k)!==seen[k]){SHARED[k](read(k));ch.add(k)}
+ return ch;
+}
+function refresh(){
+ const ch=pull(),has=(...a)=>a.some(k=>ch.has(k));
+ if(!ch.size)return;
+ if(has('pos','sales','sync','acct'))dropAsk();
+ if(has('acct'))showAcct('');
+ if(has('hist','sales'))drawHist(false);
+ if(has('pos','sales','watch')){
+  if(view==='chart'&&!$('goal').contains(document.activeElement))showInput();
+  render();subscribe();
+  if([...pos,...watch].some(p=>!price[p.sym]))loadPrices();
+ }
+}
+function showWarn(){
+ const box=$('warn'),names=a=>[...new Set(a.map(k=>LABEL[k]||'Einstellungen'))].join(', ');
+ box.innerHTML='';
+ const p=t=>{const e=document.createElement('p');e.textContent=t;box.append(e)};
+ const btn=(t,f)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.onclick=f;box.append(e)};
+ if(failed.size)p('Nicht gespeichert: '+names([...failed])+'. '+(isLocked([...failed][0])?'Der beschädigte Eintrag ist noch nicht gesichert.':FULL));
+ if(damaged.length){
+  p('Gespeicherte Daten waren beschädigt: '+names(damaged.map(d=>d.k))+'. Lesbare Einträge wurden übernommen, das Original ist aufgehoben.'+(damaged.some(d=>!d.id)?' Für eine Kopie fehlt Speicherplatz. Bitte lade das Original herunter und lösche es danach hier, vorher kann nichts Neues gespeichert werden.':''));
+  btn('Original herunterladen',()=>{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([damaged.map(d=>d.k+'\n'+d.raw).join('\n\n')],{type:'text/plain'}));
+   a.download='depot-beschaedigte-daten.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+  });
+  btn('Original löschen',()=>{
+   if(!confirm('Die beschädigten Originaldaten endgültig löschen? Deine aktuellen Daten bleiben.'))return;
+   const l=damaged;damaged=[];
+   for(const d of l)if(d.id)try{localStorage.removeItem(d.id)}catch{}
+   for(const d of l)if(!d.id)save(d.k,{pos,sales,watch,hist}[d.k]);
+   showWarn();
+  });
+ }
+ box.hidden=!box.childNodes.length;
+}
+scanDamaged();
+addEventListener('storage',e=>{
+ if(e.key===null||e.key.startsWith('defekt|')){scanDamaged();showWarn()}
+ if(e.key===null||e.key in SHARED)refresh();
+});
+// Aus dem Seitenspeicher zurückgeholte Tabs haben Änderungen verpasst
+addEventListener('pageshow',e=>{if(e.persisted)refresh()});
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=load('pos',[]),sales=load('sales',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
+let pos=read('pos'),sales=read('sales'),watch=read('watch'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
-let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',null),ws,seq=0;
+if(typeof keys?.key!=='string'||typeof keys.secret!=='string')keys=null;
+let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,ws,seq=0;
+if(!Array.isArray(assets))assets=[];
 
 let clock=null;
 async function loadClock(){
@@ -307,10 +446,12 @@ async function lookup(s){
  }catch{return ''}
 }
 async function fillNames(){
- let n=0;
- for(const p of [...pos,...watch])if(!p.name){const x=await lookup(p.sym);if(x){p.name=x;n++}}
- if(!n)return;
- save('pos',pos);save('watch',watch);render();setTitle();
+ const got={};
+ for(const s of new Set([...pos,...watch].filter(p=>!p.name).map(p=>p.sym))){const x=await lookup(s);if(x)got[s]=x}
+ if(!Object.keys(got).length)return;
+ refresh();
+ for(const p of [...pos,...watch])if(!p.name&&got[p.sym])p.name=got[p.sym];
+ store();save('watch',watch);render();setTitle();
 }
 let line,buyLine;
 // Zielkurs in €: entweder Prozent über dem Einstand oder fester Betrag
@@ -414,6 +555,7 @@ $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){saveView();saveHView();return}
+ refresh();
  // Zurück in der App: sofort frische Kurse und eine lebende Verbindung
  loadPrices();loadClock();maybeBackfill();sync();
  if(view==='chart')loadBars(false);
@@ -537,11 +679,12 @@ function compact(h){
  for(const p of h){if(p.t>=cut)keep.push(p);else perDay[new Date(p.t).toDateString()]=p}
  return[...Object.values(perDay),...keep].sort((a,b)=>a.t-b.t);
 }
-let hist=compact(load('hist',[])),hchart,hv,hc,hrange=load('hrange','1w'),hmode=load('hmode','wert');
+let hist=compact(read('hist')),hchart,hv,hc,hrange=load('hrange','1w'),hmode=load('hmode','wert');
 // Depotverlauf auf festem 10-Minuten-Raster: ein Punkt je Zeitfenster, der Messwert nahe der Rastermarke gewinnt
 const SLOT=6e5;
 let lastRec=0,lastBackfill=0;
 function record(v,c){
+ pull(['hist']);
  const now=Date.now(),slot=Math.round(now/SLOT)*SLOT,l=hist[hist.length-1];
  if(l&&l.t>slot)return;
  if(l&&l.t===slot&&(now-lastRec<15000||Math.abs(now-slot)>=Math.abs((l.o??1e15)-slot)))return;
@@ -586,6 +729,7 @@ async function backfill(){
   add.push({t:T,v:Math.round(v*100)/100,c:Math.round(g[2]*100)/100});
  }
  if(!add.length)return;
+ pull(['hist']);
  const have=new Set(hist.map(p=>p.t));
  hist=compact([...hist,...add.filter(p=>!have.has(p.t))].sort((x,y)=>x.t-y.t));
  save('hist',hist);drawHist(false);histChanged();
@@ -618,6 +762,7 @@ function restoreHView(last){
  const v=hviews[hshown];
  setHFixed(null);
  if(!v||!hn)return hchart.timeScale().fitContent();
+ if(![v.from,v.to].every(Number.isFinite))return hchart.timeScale().fitContent();
  hchart.timeScale().setVisibleLogicalRange({from:v.from+hn,to:v.to+hn});
  if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
 }
@@ -844,7 +989,9 @@ function render(){
   const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
   const sub=nw(p.qty.toLocaleString('de-DE')+' Stück,')+' '+nw((hide?'':'Kauf ')+eur(p.buy))+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
   rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:'–',onDel:()=>{
-   pos=pos.filter(x=>x!==p);savePos();
+   refresh();
+   pos=pos.filter(x=>x.sym!==p.sym);
+   if(!savePos())return;
    if(sym===p.sym){sym=null;loadBars(true)}
    render();subscribe();
   }});
@@ -858,7 +1005,9 @@ function render(){
  for(const w of sortedWatch()){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
   wrows.push({p:w,sub:'',right:ok?eurRaw(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',onDel:()=>{
-   watch=watch.filter(x=>x!==w);save('watch',watch);syncSoon();
+   refresh();
+   watch=watch.filter(x=>x.sym!==w.sym);
+   if(!saveWatch())return;
    if(sym===w.sym){sym=null;loadBars(true)}
    render();subscribe();
   }});
@@ -917,11 +1066,13 @@ async function addPos(symRaw,qtyRaw,buyRaw){
  const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
  if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
+ refresh();
  const old=pos.find(x=>x.sym===p.sym);
  p.target=old?.target;p.pct=old?.pct;
  // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
  if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
- pos=[...pos.filter(x=>x.sym!==p.sym),p];savePos();
+ pos=[...pos.filter(x=>x.sym!==p.sym),p];
+ if(!savePos())return false;
  render();loadPrices();subscribe();
  return true;
 }
@@ -936,15 +1087,22 @@ async function sellPos(s,qtyRaw,priceRaw,d){
  if(!isDate(d)||d>today()){alert('Bitte ein gültiges Verkaufsdatum eingeben, das nicht in der Zukunft liegt.');return false}
  const q=await askNum('Stückzahl',qtyRaw);
  if(q===null)return false;
- const price=await askNum('Verkaufskurs',priceRaw),p=pos.find(x=>x.sym===s);
+ const price=await askNum('Verkaufskurs',priceRaw);
+ refresh();
+ let p=pos.find(x=>x.sym===s);
  if(price===null||!p)return false;
  const rest=Math.round((p.qty-q)*1e6)/1e6;
  if(rest<0){alert('So viele Stücke hast du nicht. Vorhanden: '+p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+'.');return false}
  if(!rest&&!confirm('Alle Stücke von '+(p.name||p.sym)+' verkaufen? Die Position wird mit ihrem Kursziel gelöscht.'))return false;
+ // Während der Rückfrage kann ein anderer Tab den Bestand geändert haben
+ const had=held(p);
+ refresh();p=pos.find(x=>x.sym===s);
+ if(held(p)!==had){alert(CHANGED);return false}
  sales=[...sales,{id:sales.reduce((m,x)=>Math.max(m,x.id+1),Date.now()),d,sym:p.sym,name:p.name||'',qty:rest?q:p.qty,price,buy:p.buy}];
  if(rest)p.qty=rest;
  else{pos=pos.filter(x=>x!==p);viewed={sym:p.sym,name:p.name}}
- savePos();render();subscribe();
+ if(!savePos())return false;
+ render();subscribe();
  return true;
 }
 // Vertippter Verkauf: Eintrag löschen und auf Wunsch die Stücke zum damaligen Ø Kaufkurs zurückbuchen
@@ -952,6 +1110,7 @@ async function undoSale(id){
  const x=sales.find(v=>v.id===id);
  if(!x)return;
  const c=await ask('Verkauf löschen?',x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück '+(x.name||x.sym)+' vom '+deDate(x.d)+'. Sollen die Stücke wieder in deinen Bestand?','Löschen und Stücke zurückbuchen','Nur den Eintrag löschen','Abbrechen');
+ refresh();
  if(c==='c'||!sales.some(v=>v.id===id))return;
  sales=sales.filter(v=>v.id!==id);
  if(c==='a'){
@@ -962,11 +1121,14 @@ async function undoSale(id){
    p.qty=Math.round(qty*1e6)/1e6;
   }else pos=[...pos,{sym:x.sym,name:x.name,qty:x.qty,buy:x.buy}];
  }
- savePos();render();loadPrices();subscribe();
+ if(savePos()){render();loadPrices();subscribe()}
 }
+const CHANGED='Diese Position wurde inzwischen in einem anderen Tab oder auf einem anderen Gerät geändert. Bitte prüfe die Angaben und speichere noch einmal.';
+let editFrom='';
 function fillEdit(){
  const p=pos.find(x=>x.sym===sym),f=$('eform').elements;
  if(!p)return;
+ editFrom=held(p);
  f.qty.defaultValue=plainNum(p.qty,6);f.buy.defaultValue=plainNum(p.buy,4);$('eform').reset();
 }
 // Unveränderte Felder behalten den gespeicherten Wert: so geht beim gerundet angezeigten Kaufkurs nichts verloren
@@ -975,13 +1137,18 @@ async function editPos(s,f){
  const val=(label,i)=>i.value===i.defaultValue?undefined:askNum(label,i.value);
  const q=await val('Stückzahl',f.qty);
  if(q===null)return false;
- const b=await val('Kaufkurs',f.buy),p=pos.find(x=>x.sym===s);
+ const b=await val('Kaufkurs',f.buy);
+ refresh();
+ const p=pos.find(x=>x.sym===s);
  if(b===null||!p)return false;
+ // Die Angaben ersetzen den Bestand: nie einen Kauf überschreiben, den dieses Formular noch nicht zeigte
+ if(held(p)!==editFrom&&(q!==undefined||b!==undefined)){fillEdit();alert(CHANGED);return false}
  const qty=q??p.qty,buy=b??p.buy;
  if(!(qty>0&&isFinite(qty))||!(buy>0&&isFinite(buy))){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
  if(qty===p.qty&&buy===p.buy)return true;
  p.qty=qty;p.buy=buy;
- savePos();render();
+ if(!savePos())return false;
+ render();
  return true;
 }
 async function addWatch(raw){
@@ -990,7 +1157,8 @@ async function addWatch(raw){
  if(watch.some(w=>w.sym===s)){alert(s+' steht schon auf der Watchlist.');return false}
  const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
  if(name===null){alert('Alpaca kennt den Ticker '+s+' nicht.');return false}
- watch.push({sym:s,name});save('watch',watch);syncSoon();
+ refresh();
+ if(!watch.some(w=>w.sym===s)){watch.push({sym:s,name});if(!saveWatch())return false}
  render();loadPrices();subscribe();
  return true;
 }
@@ -1002,9 +1170,11 @@ $('goal').onsubmit=async e=>{
  if(raw&&!(readNum(raw)[0]>0))return alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);
  const t=raw?await askNum('Kursziel',raw):0;
  // Erst nach der Rückfrage suchen, ein Abgleich mit dem Konto kann die Liste inzwischen ersetzt haben
+ refresh();
  const p=pos.find(x=>x.sym===s);
  if(t===null||!p)return;
- p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;savePos();render();
+ p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;
+ if(savePos())render();
 };
 function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus()}
 function closeAdd(){$('modal').hidden=true}
@@ -1055,14 +1225,30 @@ $('keys').onsubmit=e=>{
 // ---------- Konto (Firebase): Anmeldung und Abgleich der Positionen ----------
 // Beide Werte sind öffentlich; geschützt werden die Daten durch Passwort und Firestore-Regeln.
 const FB_DEFAULT={apiKey:'AIzaSyApr0X1deq5GLHs4P30-nwXjwgkGE5mNdM',projectId:'depot-3e6b7'};
-let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=load('acct',null),idTok=null,idExp=0;
-// sync: uid = Konto, zu dem die lokalen Positionen gehören; t = zuletzt gesehener Stand; dirty = lokal geändert, noch nicht im Konto
-let syncSt=load('sync',{uid:null,t:null,dirty:false}),gen=0,syncing=false,again=false,syncTimer=0;
+let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=read('acct'),idTok=null,idExp=0;
+// sync: uid = Konto, zu dem die lokalen Positionen gehören; t = zuletzt gesehener Stand; dirty = lokal geändert, noch nicht im Konto;
+// base = Inhalt dieses Stands, daran ist zu erkennen, welche Seite was geändert hat; sent = zuletzt hochgeladen, Antwort noch offen;
+// lost = lokale Einträge gingen verloren, Fehlendes ist also keine Löschung
+let syncSt=read('sync'),syncing=false,again=false,syncTimer=0;
 const saveSync=()=>save('sync',syncSt);
+// Positionen und Verkäufe gemeinsam speichern. Klappt das nicht, gilt wieder der gespeicherte Stand.
+function store(){
+ if(put({pos:JSON.stringify(pos),sales:JSON.stringify(sales)}))return true;
+ pos=read('pos');sales=read('sales');
+ return false;
+}
+const notSaved=()=>alert('Nicht gespeichert. '+FULL+' Deine Eingabe wurde nicht übernommen.');
 function savePos(){
- save('pos',pos);save('sales',sales);gen++;drawHist(false);
+ if(!store()){render();notSaved();return false}
+ dropAsk();drawHist(false);
  syncSt.dirty=true;saveSync();
  syncSoon();
+ return true;
+}
+function saveWatch(){
+ if(!save('watch',watch)){watch=read('watch');render();notSaved();return false}
+ syncSoon();
+ return true;
 }
 function syncSoon(){clearTimeout(syncTimer);syncTimer=setTimeout(sync,400)}
 const ERR={EMAIL_EXISTS:'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',INVALID_LOGIN_CREDENTIALS:'E-Mail oder Passwort stimmt nicht.',EMAIL_NOT_FOUND:'E-Mail oder Passwort stimmt nicht.',INVALID_PASSWORD:'E-Mail oder Passwort stimmt nicht.',INVALID_EMAIL:'Diese E-Mail-Adresse ist ungültig.',WEAK_PASSWORD:'Das Passwort ist zu schwach.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'Das Passwort erfüllt die Vorgaben deines Firebase-Projekts nicht.',TOO_MANY_ATTEMPTS_TRY_LATER:'Zu viele Versuche. Bitte später noch einmal.',USER_DISABLED:'Dieses Konto ist gesperrt.',OPERATION_NOT_ALLOWED:'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht aktiviert.',ADMIN_ONLY_OPERATION:'Neue Konten sind in deinem Firebase-Projekt abgeschaltet.',CONFIGURATION_NOT_FOUND:'In Firebase ist „Authentication“ noch nicht eingerichtet.',API_KEY_INVALID:'Der Firebase-Schlüssel stimmt nicht.',PERMISSION_DENIED:'Firebase verweigert den Zugriff. Bitte die Firestore-Regeln prüfen.',NOT_FOUND:'In Firebase ist noch keine Firestore-Datenbank angelegt.',RESOURCE_EXHAUSTED:'Das kostenlose Firebase-Kontingent ist für heute verbraucht.'};
@@ -1102,73 +1288,188 @@ function cleanPos(a){
  return(Array.isArray(a)?a:[]).filter(p=>p&&typeof p.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)&&num(p.qty)&&num(p.buy)&&!seen.has(p.sym)&&seen.add(p.sym))
   .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct})}));
 }
-const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
 // Verkäufe stehen im Feld pos als letzter Eintrag {sales:[…]} hinter den Positionen: So passen sie zu den Firestore-Regeln, Bestand und
-// Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs]
-const packPos=()=>JSON.stringify([...cleanPos(pos),{sales:packSales(sales)}]);
-const packSales=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.qty,x.price,x.buy]);
-// null = kein Eintrag vorhanden, der Stand stammt also von einer älteren App-Version, die keine Verkäufe kennt
-function readSales(a){
- const e=Array.isArray(a)&&a.find(x=>x&&Array.isArray(x.sales)),seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
- if(!e)return null;
- return e.sales.filter(x=>Array.isArray(x)&&num(x[0])&&isDate(x[1])&&typeof x[2]==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x[2])&&num(x[4])&&num(x[5])&&num(x[6])&&!seen.has(x[0])&&seen.add(x[0]))
-  .map(x=>({id:x[0],d:x[1],sym:x[2],name:typeof x[3]==='string'?x[3]:'',qty:x[4],price:x[5],buy:x[6]}));
+// Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs].
+// Was eine neuere App-Version zusätzlich ablegt, bleibt erhalten: weitere Werte je Verkauf in more, weitere Felder und Einträge in rest.
+const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...(rest?.items||[]),{...rest?.fields,sales:packSales(x.sales)}]);
+const packSales=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.qty,x.price,x.buy,...(x.more||[])]);
+function cleanSales(a){
+ const seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
+ return(Array.isArray(a)?a:[]).filter(x=>x&&num(x.id)&&isDate(x.d)&&typeof x.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x.sym)&&num(x.qty)&&num(x.price)&&num(x.buy)&&!seen.has(x.id)&&seen.add(x.id))
+  .map(x=>({id:x.id,d:x.d,sym:x.sym,name:typeof x.name==='string'?x.name:'',qty:x.qty,price:x.price,buy:x.buy,...(Array.isArray(x.more)&&x.more.length&&{more:x.more})}));
+}
+// Stand aus dem Konto lesen. sales null = kein Eintrag vorhanden, der Stand stammt also von einer älteren App-Version, die keine Verkäufe kennt;
+// bad = enthält unlesbare Einträge. Ergebnis null, wenn gar nichts lesbar ist.
+function readStand(raw){
+ let a;try{a=JSON.parse(raw)}catch{}
+ if(!Array.isArray(a))return null;
+ const e=a.find(x=>x&&Array.isArray(x.sales)),items=a.filter(x=>isObj(x)&&x!==e&&!('sym' in x)),list=a.filter(x=>x!==e&&!items.includes(x)),pos=cleanPos(list);
+ const sales=e?cleanSales(e.sales.map(x=>Array.isArray(x)?{id:x[0],d:x[1],sym:x[2],name:x[3],qty:x[4],price:x[5],buy:x[6],more:x.slice(7)}:null)):null;
+ const{sales:_,...fields}=e||{};
+ return{pos,sales,rest:{items,fields},bad:pos.length<list.length||!!e&&sales.length<e.sales.length};
 }
 const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slice(4)]).sort((x,y)=>x[0]-y[0]));
 const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
+const printOf=x=>fingerprint(x.pos)+salesPrint(x.sales||[]);
 const countTxt=(a,v)=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v.length?' und '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'');
-function ask(title,text,a,b,c){
- $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;$('askc').textContent=c||'';$('askc').hidden=!c;
- $('ask').hidden=false;$('aska').focus();
- return new Promise(ok=>{const end=v=>()=>{$('ask').hidden=true;ok(v)};$('aska').onclick=end('a');$('askb').onclick=end('b');$('askc').onclick=end('c')});
+// Rückfragen erscheinen nacheinander. v = Stand, zu dem eine Frage des Abgleichs gehört: Ändern sich die Daten vorher, entfällt sie (Ergebnis null)
+let askTail=Promise.resolve(),askOpen=null,stand=0;
+function ask(title,text,a,b,c,v){
+ const show=()=>v!==undefined&&v!==stand?null:new Promise(ok=>{
+  $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;$('askc').textContent=c||'';$('askc').hidden=!c;
+  const end=r=>{askOpen=null;$('ask').hidden=true;ok(r)};
+  askOpen={end,sync:v!==undefined};
+  $('aska').onclick=()=>end('a');$('askb').onclick=()=>end('b');$('askc').onclick=()=>end('c');
+  $('ask').hidden=false;$('aska').focus();
+ });
+ return askTail=askTail.then(show);
 }
-async function upload(cur){
- const g=gen,who=acct;
- const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packPos()}}});
+function dropAsk(){stand++;if(askOpen?.sync)askOpen.end(null)}
+// ---------- Zwei Stände zusammenführen, je Aktie ----------
+const held=p=>p?p.qty+'|'+p.buy:'';
+const goalOf=p=>p?.pct?'p'+p.pct:p?.target?'t'+p.target:'';
+const saleKey=x=>JSON.stringify(packSales([{...x,name:''}]));
+// Welche Seite gilt: m = dieses Gerät, t = Konto, ? = beide haben Verschiedenes geändert
+const side=(b,m,t)=>m===t||t===b?'m':m===b?'t':'?';
+let answers=new Map();
+// b = letzter gemeinsamer Stand (null = unbekannt), m = dieses Gerät, t = Konto. Ohne b bleibt, was nur auf einer Seite steht;
+// mit strict wird auch danach gefragt. asks = Aktien, bei denen nur der Nutzer entscheiden kann.
+function mergeStand(b,m,t,strict){
+ const out={pos:[],sales:[],asks:[]},of=(x,s)=>x?x.sales.filter(v=>v.sym===s):[];
+ for(const s of new Set([...m.pos,...t.pos,...m.sales,...t.sales].map(x=>x.sym))){
+  const [pb,pm,pt]=[b,m,t].map(x=>x?.pos.find(p=>p.sym===s)),[sb,sm,st]=[b,m,t].map(x=>of(x,s)),[kb,km,kt]=[sb,sm,st].map(a=>new Set(a.map(saleKey)));
+  const newM=sm.some(x=>!kb.has(saleKey(x))&&!kt.has(saleKey(x))),newT=st.some(x=>!kb.has(saleKey(x))&&!km.has(saleKey(x)));
+  let h,g;
+  if(b){
+   h=side(held(pb),held(pm),held(pt));
+   // Beide haben verkauft und kommen auf denselben Bestand: ein Verkauf doppelt erfasst oder zwei echte?
+   if(held(pm)===held(pt)&&held(pm)!==held(pb)&&newM&&newT)h='?';
+   g=side(goalOf(pb),goalOf(pm),goalOf(pt));
+  }else{
+   const same=held(pm)===held(pt);
+   h=same?(newM&&newT?'?':'m'):pm&&pt||strict||newM||newT?'?':pm?'m':'t';
+   g=!goalOf(pt)?'m':!goalOf(pm)?'t':side(null,goalOf(pm),goalOf(pt));
+  }
+  if(!pm||!pt)g=pm?'m':'t';
+  // Beide Änderungen verrechnen: bei Käufen und Verkäufen kommt der richtige Bestand heraus
+  let both=null;
+  if(h==='?'&&b){
+   const n=p=>p?p.qty:0,c=p=>p?p.qty*p.buy:0,qty=Math.round((n(pm)+n(pt)-n(pb))*1e6)/1e6,cost=c(pm)+c(pt)-c(pb);
+   if(qty===0)both={qty};else if(qty>0&&cost>0)both={qty,buy:cost/qty};
+  }
+  let c=null;
+  if(h==='?'||g==='?'){
+   const key=JSON.stringify([held(pb),held(pm),held(pt),goalOf(pm),goalOf(pt),[...km],[...kt]]),a=answers.get(s);
+   if(a?.key!==key){out.asks.push({s,key,name:pm?.name||pt?.name||sm[0]?.name||st[0]?.name||'',pm,pt,sm,st,both,goal:g==='?',only:h!=='?'});continue}
+   c=a.c;
+  }
+  let p=h==='?'?(c==='a'?pt:c==='b'?pm:both.qty?both:null):h==='m'?pm:pt;
+  const gp=(g==='?'?c==='a':g==='t')?pt:pm;
+  if(p)out.pos.push({sym:s,name:pm?.name||pt?.name||'',qty:p.qty,buy:p.buy,...(gp?.target&&{target:gp.target}),...(gp?.pct&&{pct:gp.pct})});
+  // Verkäufe: Neues von beiden Seiten behalten, Gelöschtes weglassen
+  if(h==='?'&&c!=='c')out.sales.push(...(c==='a'?st:sm));
+  else out.sales.push(...sm.filter(x=>kt.has(saleKey(x))||!kb.has(saleKey(x))),...st.filter(x=>!km.has(saleKey(x))&&!kb.has(saleKey(x))));
+ }
+ // Zwei Geräte können zufällig dieselbe Nummer vergeben haben
+ const ids=new Set();
+ out.sales=out.sales.map(x=>{let id=x.id;while(ids.has(id))id++;ids.add(id);return id===x.id?x:{...x,id}});
+ return out;
+}
+function askStocks(who,asks,v){
+ const n=x=>x.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück',at=p=>n(p.qty)+(hide?'':' zu Ø '+eurRaw(p.buy));
+ const goal=p=>p.pct?'+'+p.pct.toLocaleString('de-DE')+' %':hide?'fester Betrag':eurRaw(p.target);
+ const txt=(q,p,l)=>q.only?'Kursziel '+goal(p):(p?at(p):'keine Stücke')+(l.length?', '+l.length+(l.length===1?' Verkauf':' Verkäufe'):'')+(q.goal&&p?', Kursziel '+goal(p):'');
+ return async()=>{
+  for(const q of asks){
+   const c=await ask((q.name||q.s)+': Welcher Stand gilt?','Diese Aktie wurde auf zwei Geräten verschieden geändert. Im Konto: '+txt(q,q.pt,q.st)+'. Auf diesem Gerät: '+txt(q,q.pm,q.sm)+'.','Stand aus dem Konto','Stand von diesem Gerät',q.both&&'Beide Änderungen: '+(q.both.qty?at(q.both):'keine Stücke übrig'),v);
+   if(!c||acct!==who)return;
+   answers.set(q.s,{key:q.key,c});
+  }
+ };
+}
+async function upload(cur,rest){
+ const who=acct,sent=packStand({pos,sales});
+ syncSt={...syncSt,sent};saveSync();
+ const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packStand({pos,sales},rest)}}});
+ refresh();
  if(acct!==who)return;
- syncSt={uid:who.uid,t:r.updateTime,dirty:gen!==g};saveSync();
- if(syncSt.dirty)again=true;
+ if(syncSt.sent!==sent){again=true;return}
+ const dirty=printOf({pos,sales})!==printOf(readStand(sent));
+ syncSt={uid:who.uid,t:r.updateTime,dirty,base:sent};saveSync();
+ if(dirty)again=true;
 }
-function takeRemote(list,t,sold,old){
- pos=list;save('pos',pos);sales=sold;save('sales',sales);drawHist(false);
- // Eine ältere App-Version hat die Verkäufe im Konto weggelassen: gleich wieder hochladen
- const up=old&&sales.length>0;
- syncSt={uid:acct.uid,t,dirty:up};saveSync();
- if(up)again=true;
+// Zusammengeführten Stand auf diesem Gerät übernehmen
+function takeStand(x){
+ if(printOf(x)===printOf({pos,sales}))return;
+ pos=x.pos;sales=x.sales;
+ if(!store()){render();throw Error(FULL)}
+ drawHist(false);
  if(view==='chart')showInput();
  render();loadPrices();subscribe();fillNames();
 }
+// Gleicht einmal ab. Braucht es dafür eine Antwort, kommt die Frage als Funktion zurück und wird außerhalb der Sperre gestellt.
 async function syncOnce(){
- const g=gen,who=acct;
+ const who=acct,t0=syncSt.t;
  let d=null;
  try{d=await doc('GET')}catch(e){if(e.http!==404||!/\/documents\/|Document/i.test(e.raw))throw e}
+ refresh();
  if(acct!==who)return;
- if(gen!==g){again=true;return}
- const foreign=syncSt.uid&&syncSt.uid!==who.uid,first=syncSt.uid!==who.uid;
- const mine=pos.length+sales.length;
+ // Ein anderer Tab hat inzwischen abgeglichen: Die gelesene Antwort ist veraltet
+ if(syncSt.t!==t0){again=true;return}
+ const foreign=syncSt.uid&&syncSt.uid!==who.uid,mine={pos,sales},v=stand;
+ const keepEx=()=>{ex.uid=null;saveEx()};
+ const clear=()=>{pos=[];sales=[];if(!store())throw Error(FULL);syncSt={uid:null,t:null,dirty:false};saveSync();render();subscribe()};
  if(!d){
-  if(foreign&&mine&&await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos,sales)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten')==='b'){pos=[];sales=[];gen++;save('pos',pos);save('sales',sales);render();subscribe()}
-  else if(foreign&&mine){ex.uid=null;saveEx()}
+  if(foreign&&pos.length+sales.length)return async()=>{
+   const c=await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos,sales)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten','',v);
+   if(!c||acct!==who)return;
+   if(c==='b')return clear();
+   keepEx();syncSt={uid:null,t:null,dirty:true};saveSync();
+  };
+  syncSt={uid:who.uid,t:null,dirty:true,lost:true};
   return upload(null);
  }
- let list,sold;try{const j=JSON.parse(d.fields.pos.stringValue);list=cleanPos(j);sold=readSales(j)}catch{throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.')}
- const t=d.updateTime,old=!sold;
- if(!first&&t===syncSt.t)return syncSt.dirty?upload(t):undefined;
- if(old)sold=first?[]:sales;
- if(fingerprint(list)===fingerprint(pos)&&salesPrint(sold)===salesPrint(sales)){
-  if(old&&sales.length)return upload(t);
-  syncSt={uid:who.uid,t,dirty:false};saveSync();return;
- }
- if(first?!mine:!syncSt.dirty)return takeRemote(list,t,sold,old);
- if(first&&!foreign&&!list.length&&!sold.length)return upload(t);
- const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list,sold)+'. Auf diesem Gerät: '+countTxt(pos,sales)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
- if(acct!==who)return;
- if(pickd==='b'&&foreign){ex.uid=null;saveEx()}
- return pickd==='a'?takeRemote(list,t,sold,old):upload(t);
+ const raw=d.fields?.pos?.stringValue,theirs=readStand(raw),t=d.updateTime;
+ if(!theirs)throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.');
+ const old=!theirs.sales;
+ if(theirs.bad){keepCopy('konto',raw);showWarn()}
+ if(foreign&&pos.length+sales.length&&printOf(mine)!==printOf(theirs))return async()=>{
+  const c=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(theirs.pos,theirs.sales||[])+'. Auf diesem Gerät, aus einem anderen Konto: '+countTxt(pos,sales)+'. Bei den ersten beiden Antworten wird der andere Stand überschrieben.','Stand aus dem Konto','Stand von diesem Gerät','Beide zusammenführen',v);
+  if(!c||acct!==who)return;
+  if(c==='a')return clear();
+  keepEx();
+  syncSt=c==='b'?{uid:who.uid,t:null,dirty:true,base:packStand({pos:theirs.pos,sales:theirs.sales||[]})}:{uid:null,t:null,dirty:true};
+  saveSync();
+ };
+ const known=syncSt.uid===who.uid&&!syncSt.lost&&!theirs.bad;
+ let base=known?readStand(syncSt.base):null;
+ if(base&&!base.sales)base.sales=[];
+ if(old)theirs.sales=base?base.sales:known?sales:[];
+ // Eigener Upload, dessen Antwort nicht ankam
+ const sent=theirs.bad||syncSt.uid!==who.uid?null:readStand(syncSt.sent);
+ if(sent&&printOf(sent)===printOf(theirs))base=theirs;
+ // Vor dieser App-Version wurde der gemeinsame Stand nicht gemerkt
+ if(known&&!base)base=t===syncSt.t?theirs:syncSt.dirty?null:mine;
+ const m=mergeStand(base,mine,theirs,known&&!base);
+ if(m.asks.length)return askStocks(who,m.asks,v);
+ // Reihenfolge wichtig: erst der Bestand, dann der gemeinsame Stand. Andersherum sähe ein Abbruch dazwischen wie eine Löschung aus.
+ takeStand(m);
+ answers.clear();
+ const up=theirs.bad||old&&sales.length>0||printOf(m)!==printOf(theirs);
+ if(up||syncSt.t!==t||syncSt.dirty||!syncSt.base||syncSt.sent||syncSt.uid!==who.uid){syncSt={uid:who.uid,t,dirty:up,base:packStand(theirs)};saveSync()}
+ if(up)return upload(t,theirs.rest);
+}
+// Nur ein Tab gleicht gleichzeitig ab. Hängt der andere (etwa im Hintergrund angehalten), geht es nach 15 s ohne Sperre weiter.
+async function locked(fn){
+ if(!navigator.locks)return fn();
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),15e3);
+ let started=false;
+ try{return await navigator.locks.request('depot-sync',{signal:c.signal},()=>{started=true;clearTimeout(timer);return fn()})}
+ catch(e){if(started)throw e;return fn()}
 }
 // ---------- Watchlist und Depotverlauf im Konto: werden zusammengeführt, ohne nachzufragen ----------
 // ex: uid = Konto, zu dem beide gehören; w = Watchlist beim letzten Abgleich (erkennt, was seither gelöscht wurde); h = letzter Abgleich des Verlaufs
-let ex=load('syncx',{uid:null,w:[],h:0}),exNote='',histTimer=0;
+let ex=read('syncx'),histPick=null,exNote='',histTimer=0;
 const saveEx=()=>save('syncx',ex);
 const HIST_EVERY=6e5;
 function histChanged(){
@@ -1184,30 +1485,33 @@ function cleanWatch(a){
  const seen=new Set();
  return(Array.isArray(a)?a:[]).filter(w=>w&&typeof w.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(w.sym)&&!seen.has(w.sym)&&seen.add(w.sym)).map(w=>({sym:w.sym,name:typeof w.name==='string'?w.name:''}));
 }
+function cleanHist(a){return(Array.isArray(a)?a:[]).filter(p=>p&&[p.t,p.v,p.c].every(n=>typeof n==='number'&&isFinite(n)&&n>=0))}
 // Verlauf wird platzsparend als [Zeit in s, Wert, Einstand] gespeichert
 const packHist=h=>h.map(p=>[Math.round(p.t/1e3),p.v,p.c]);
 const unpackHist=a=>(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&x.length>2&&x.every(n=>typeof n==='number'&&isFinite(n)&&n>=0)).map(x=>({t:x[0]*1e3,v:x[1],c:x[2]}));
 async function syncWatch(who){
  const d=await getSub('watch');
+ refresh();
  if(acct!==who)return;
  if(ex.uid&&ex.uid!==who.uid){watch=[];hist=[];save('watch',watch);save('hist',hist);render();subscribe();ex={uid:who.uid,w:[],h:0};drawHist(true)}
  const remote=cleanWatch(d?.v),base=new Set(d&&ex.uid===who.uid?ex.w:[]),here=new Map(watch.map(w=>[w.sym,w])),there=new Set(remote.map(w=>w.sym));
  const merged=[...remote.filter(w=>here.has(w.sym)||!base.has(w.sym)).map(w=>({sym:w.sym,name:w.name||here.get(w.sym)?.name||''})),...cleanWatch(watch).filter(w=>!there.has(w.sym)&&!base.has(w.sym))];
  const was=JSON.stringify(cleanWatch(watch)),now=JSON.stringify(merged);
  if(ex.uid!==who.uid)ex={uid:who.uid,w:[],h:0};
- if(was!==now){watch=merged;save('watch',watch);render();loadPrices();subscribe()}
- if(!d||JSON.stringify(remote)!==now){await putSub('watch',d,merged);if(acct!==who)return}
+ if(was!==now){watch=merged;if(!save('watch',watch)){watch=read('watch');throw Error(FULL)}render();loadPrices();subscribe()}
+ if(!d||JSON.stringify(remote)!==now){await putSub('watch',d,merged);refresh();if(acct!==who)return}
  ex.w=merged.map(w=>w.sym);saveEx();
 }
 async function syncHist(who){
  const d=await getSub('hist');
+ refresh();
  if(acct!==who)return;
  let remote=unpackHist(d?.v),by=new Map(remote.map(p=>[p.t,p]));
  // Erster Abgleich dieses Geräts mit eigenem, abweichendem Verlauf: nicht ungefragt vermischen
  if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3))){
   const since=h=>h.length+(h.length===1?' Punkt':' Punkte')+' seit '+new Date(h[0].t).toLocaleDateString('de-DE');
-  const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen');
-  if(acct!==who)return;
+  if(histPick?.uid!==who.uid){const v=stand;return async()=>{const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen',v);if(c)histPick={uid:who.uid,c}}}
+  const c=histPick.c;histPick=null;
   if(c==='a'){hist=remote;save('hist',hist);drawHist(true)}
   if(c==='b')by=new Map();
  }
@@ -1217,6 +1521,7 @@ async function syncHist(who){
  const merged=compact([...by.values()]),empty=!hist.length;
  if(JSON.stringify(packHist(merged))!==JSON.stringify(packHist(hist))){hist=merged;save('hist',hist);drawHist(empty)}
  if(JSON.stringify(packHist(merged))!==JSON.stringify(packHist(remote)))await putSub('hist',d,packHist(merged));
+ refresh();
  if(acct!==who)return;
  ex.h=Date.now();saveEx();
 }
@@ -1225,8 +1530,8 @@ async function syncExtras(force){
  if(!who)return;
  try{
   await syncWatch(who);
-  if(acct===who&&(force||Date.now()-ex.h>=HIST_EVERY))await syncHist(who);
   exNote='';
+  if(acct===who&&(force||Date.now()-ex.h>=HIST_EVERY))return await syncHist(who);
  }catch(e){
   if(e.code!=='PERMISSION_DENIED')throw e;
   exNote=' Watchlist und Depotverlauf noch nicht: Dafür fehlen die neuen Regeln in Firebase.';
@@ -1241,10 +1546,14 @@ async function sync(force){
  try{
   do{
    again=false;
-   try{await syncOnce();await syncExtras(force)}
+   try{
+    const q=await locked(async()=>{refresh();if(acct)return await syncOnce()||(again?null:await syncExtras(force))});
+    if(q){await q();again=true;tries=0}
+   }
    // Ein anderes Gerät war schneller: neu lesen und neu entscheiden
    catch(e){if(/^(FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED)$/.test(e.code)&&tries<3)again=true;else throw e}
   }while(again&&acct&&++tries<5);
+  if(again&&acct)syncSoon();
   msg='Abgeglichen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.'+exNote;
  }catch(e){
   if(e.code==='LOGIN')note(e.message);
@@ -1302,9 +1611,9 @@ $('delform').onsubmit=e=>{
   const f=$('delform');
   setTok(await idp('signInWithPassword',{email:acct.email,password:f.elements.pw.value,returnSecureToken:true}));
   deleting=true;
-  try{
+  try{await locked(async()=>{
    for(const n of ['watch','hist'])await doc('DELETE','',null,n).catch(e=>{if(e.code!=='PERMISSION_DENIED')throw e});
-   await doc('DELETE');await idp('delete',{idToken:idTok})}finally{deleting=false}
+   await doc('DELETE');await idp('delete',{idToken:idTok})})}finally{deleting=false}
   f.reset();f.hidden=true;
   syncSt={uid:null,t:null,dirty:false};saveSync();ex={uid:null,w:[],h:0};saveEx();signOut();
   return'Konto gelöscht. Deine Daten sind noch auf diesem Gerät.';
@@ -1342,6 +1651,7 @@ for(const b of [$('eyebtn'),$('eyebtn2')])b.onclick=()=>{hide=!hide;save('hide',
 applyHide();
 $('sort').value=sortBy;
 $('wsort').value=wsortBy;
+showWarn();
 render();loadRate();start();sync();
 setInterval(()=>{if(!document.hidden){loadPrices();if(view==='chart')loadBars(false)}},30000);
 setInterval(loadRate,36e5);
