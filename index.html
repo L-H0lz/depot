@@ -867,15 +867,12 @@ async function addPos(symRaw,qtyRaw,buyRaw){
  render();loadPrices();subscribe();
  return true;
 }
-// Zahleneingabe der Formulare für Verkauf und Bearbeiten: NaN = ungültig, null = abgebrochen.
-// Mehrdeutiges wie 1.250 gilt als ungültig, damit nicht unbemerkt 1,25 verkauft wird.
-const formNum=async(label,v)=>/^\s*\d+\.\d{3}\s*$/.test(v)?NaN:Number(v.trim().replace(',','.'));
 const plainNum=(v,d)=>v.toLocaleString('de-DE',{useGrouping:false,maximumFractionDigits:d});
 // Teilverkauf: nur die Stückzahl sinkt; Ø Kaufkurs und Kursziel bleiben (Durchschnittsmethode, passend zum Nachkauf)
 async function sellPos(s,qtyRaw){
- const q=await formNum('Stückzahl',qtyRaw),p=pos.find(x=>x.sym===s);
+ const q=await askNum('Stückzahl',qtyRaw),p=pos.find(x=>x.sym===s);
  if(q===null||!p)return false;
- if(!(q>0)){alert('Bitte eine positive Zahl ohne Tausenderpunkt eingeben, z. B. 12,5');return false}
+ if(!(q>0)){alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);return false}
  const rest=Math.round((p.qty-q)*1e6)/1e6;
  if(rest<0){alert('So viele Stücke hast du nicht. Vorhanden: '+p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+'.');return false}
  if(rest)p.qty=rest;
@@ -894,13 +891,13 @@ function fillEdit(){
 // Unveränderte Felder behalten den gespeicherten Wert: so geht beim gerundet angezeigten Kaufkurs nichts verloren
 // und ein inzwischen abgeglichener Stand wird nicht mit alten Angaben überschrieben
 async function editPos(s,f){
- const val=(label,i)=>i.value===i.defaultValue?undefined:formNum(label,i.value);
+ const val=(label,i)=>i.value===i.defaultValue?undefined:askNum(label,i.value);
  const q=await val('Stückzahl',f.qty);
  if(q===null)return false;
  const b=await val('Kaufkurs',f.buy),p=pos.find(x=>x.sym===s);
  if(b===null||!p)return false;
  const qty=q??p.qty,buy=b??p.buy;
- if(!(qty>0&&isFinite(qty))||!(buy>0&&isFinite(buy))){alert('Bitte positive Zahlen ohne Tausenderpunkt eingeben, z. B. 1250,50');return false}
+ if(!(qty>0&&isFinite(qty))||!(buy>0&&isFinite(buy))){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
  if(qty===p.qty&&buy===p.buy)return true;
  p.qty=qty;p.buy=buy;
  savePos();render();
