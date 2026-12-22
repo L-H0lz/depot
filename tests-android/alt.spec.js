@@ -119,8 +119,8 @@ async function connect(){
    }).toPass({timeout:2e4});
    await run(()=>{window.hit=null;addEventListener('touchstart',e=>{window.hit=e.target},{capture:true,once:true})});
    await sh(`input tap ${at.x} ${at.y}`);
-   // Trifft der Finger etwas anderes, hat sich die Seite dazwischen verschoben
-   const got=await run(s=>{const e=document.querySelector(s),h=window.hit;return!h||!e||e.contains(h)||h.contains(e)?'':`${h.tagName}#${h.id} statt ${s}, scrollY ${scrollY}, screenY ${screenY}, innerHeight ${innerHeight}`},sel);
+   // Trifft der Finger etwas anderes, hat sich die Seite dazwischen verschoben. Manche Knöpfe tauschen ihr Symbol beim Tippen aus
+   const got=await run(s=>{const e=document.querySelector(s),h=window.hit;return!h||!e||!h.isConnected||e.contains(h)||h.contains(e)?'':`${h.tagName}#${h.id} statt ${s}, scrollY ${scrollY}, screenY ${screenY}, innerHeight ${innerHeight}`},sel);
    if(got)throw Error('Fingertipp traf '+got+' '+JSON.stringify(at));
   },
   close(){stop=true;ws.close()}
