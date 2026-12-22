@@ -4,3 +4,7 @@ playwright-report/
 *-debug.log
 www/
 emulator.log
+*.p12
+*.jks
+*.keystore
+passwort.txt
