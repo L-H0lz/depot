@@ -1,0 +1,25 @@
+rules_version = '2';
+// Zugriffsregeln für das Konto in index.html. Diese Datei ändert in Firebase nichts von selbst:
+// Text in der Firebase-Konsole unter Firestore > Regeln einfügen und veröffentlichen.
+// Was hier nicht ausdrücklich erlaubt ist, ist verboten.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Positionen: Feld pos (JSON-Text)
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pos'])
+        && request.resource.data.pos is string
+        && request.resource.data.pos.size() < 200000;
+    }
+    // Watchlist (watch) und Depotverlauf (hist): Feld json (JSON-Text)
+    match /users/{uid}/data/{name} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && name in ['watch', 'hist']
+        && request.resource.data.keys().hasOnly(['json'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 900000;
+    }
+  }
+}
