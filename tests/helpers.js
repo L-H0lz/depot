@@ -1,7 +1,7 @@
 // Gemeinsame Grundlage aller Tests: startet die App mit nachgebauten Diensten.
 // Kein Test erreicht das Internet: unbekannte Adressen werden gesperrt und lassen den Test fehlschlagen.
 const base=require('@playwright/test');
-const {randomUUID}=require('crypto');
+const {randomUUID}=require('crypto'),fs=require('fs'),path=require('path');
 const {expect}=base;
 
 const PROJECT='demo-depot';
@@ -62,6 +62,15 @@ function alpaca(url,headers,m){
  }
 }
 
+// Startseite mit einer anderen Kursquelle: Nur der Skriptblock „quelle“ wird ersetzt, alles andere bleibt die echte App.
+const SOURCE=/<script id="quelle">[\s\S]*?<\/script>/;
+const appHtml=()=>fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+function withSource(createSource){
+ const html=appHtml();
+ if(!SOURCE.test(html))throw Error('Skriptblock „quelle“ fehlt in index.html');
+ return html.replace(SOURCE,()=>'<script>const createSource='+createSource+';</script>');
+}
+
 // Reicht einen Abruf der App unverändert an den Emulator weiter
 async function forward(url,req){
  const path=url.pathname.replace(/projects\/[^/]+/,'projects/'+PROJECT),at=url.searchParams.get('currentDocument.updateTime');
@@ -101,10 +110,11 @@ function identity(url,body,accounts){
 const test=base.test.extend({
  // Öffnet die App auf einem neuen „Gerät“ (eigener Browserspeicher).
  // serviceWorkers:'allow' nur für Tests, die den Offline-Start selbst prüfen.
+ // source: Funktion createSource einer anderen Kursquelle. Alpaca ist dann gesperrt: Jeder Abruf dorthin lässt den Test fehlschlagen.
  // storage: Anfangsbestand im localStorage, z. B. {pos:[…]}; keys:null = noch kein Alpaca-Zugang
  device:async({browser},use)=>{
   const accounts=new Map(),contexts=[],problems=[];
-  await use(async({storage={},keys=KEYS,market:m=market(),serviceWorkers='block'}={})=>{
+  await use(async({storage={},source,keys=source?null:KEYS,market:m=market(),serviceWorkers='block'}={})=>{
    const context=await browser.newContext({serviceWorkers});
    contexts.push(context);
    const net={offline:false};
@@ -112,7 +122,7 @@ const test=base.test.extend({
     const req=route.request(),url=new URL(req.url()),h=url.hostname;
     let res;
     if(net.offline)return route.abort('internetdisconnected');
-    if(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets')res=alpaca(url,req.headers(),m);
+    if(!source&&(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets'))res=alpaca(url,req.headers(),m);
     else if(h==='api.frankfurter.dev')res=[200,{date:new Date().toISOString().slice(0,10),rates:{EUR:m.rate}}];
     else if(h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com')res=identity(url,req.postData(),accounts);
     else if(h==='firestore.googleapis.com'){
@@ -122,10 +132,11 @@ const test=base.test.extend({
     if(!res){problems.push('Nicht nachgebauter Abruf: '+req.method()+' '+url.origin+url.pathname);return route.abort()}
     return route.fulfill({status:res[0],json:res[1],headers:CORS});
    });
+   if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname==='/index.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
    // Live-Kurse: bestätigt Anmeldung und Aktien und bleibt danach still. page.push(kurs) schickt einen Kurs.
    let socket,trades=new Set();
    await context.routeWebSocket(/.*/,ws=>{
-    if(new URL(ws.url()).hostname!=='stream.data.alpaca.markets'){problems.push('Nicht nachgebaute Live-Verbindung: '+ws.url());return ws.close()}
+    if(source||new URL(ws.url()).hostname!=='stream.data.alpaca.markets'){problems.push('Nicht nachgebaute Live-Verbindung: '+ws.url());return ws.close()}
     socket=ws;
     trades=new Set();
     ws.onMessage(t=>{
@@ -166,4 +177,4 @@ async function addPosition(page,sym,qty,buy){
 }
 const openPosition=(page,sym)=>page.locator('#list .row',{hasText:sym}).locator('.pick').click();
 
-module.exports={test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition};
+module.exports={test,expect,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};

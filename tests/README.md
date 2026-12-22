@@ -25,6 +25,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `dividenden.spec.js` | Dividenden und Gebühren, auch im Abgleich |
 | `sync.spec.js` | Konto und Abgleich zwischen Geräten |
 | `splits.spec.js` | Aktiensplits erkennen und umrechnen, auch auf zwei Geräten |
+| `quelle.spec.js` | Austauschbare Kursquelle: die ganze App mit simulierten Quellen statt Alpaca |
 | `offline.spec.js` | Start ohne Internet, Ankunft neuer Versionen (`sw.js`) und gespeicherte Kurse |
 | `datenverlust.spec.js` | Mehrere Tabs und Geräte, voller Speicher, beschädigte Einträge |
 | `sicherung.spec.js` | Datensicherung: Datei speichern, prüfen und wiederherstellen |
@@ -46,6 +47,7 @@ test('Beschreibung auf Deutsch',async({device})=>{
 
 - `device()` öffnet die App auf einem neuen Gerät; ein zweiter Aufruf ist ein zweites Gerät mit denselben Konten. `storage` füllt den Speicher vorab.
 - `page.net.offline=true` trennt die nachgebauten Dienste, `page.push('AAPL',220)` schickt einen Live-Kurs, `page.market` enthält die Kurse, `page.dialogs` die Meldungen der App.
+- `device({source})` startet die App mit einer anderen Kursquelle, siehe `docs/kursquelle.md`.
 - Ruft die App einen neuen Dienst auf, muss er in `helpers.js` nachgebaut werden.
 - Service Worker sind gesperrt, damit sie keine Abrufe abfangen. Tests für den Offline-Start nutzen `device({serviceWorkers:'allow'})`.
 - Ändert ein Pull Request ein Verhalten absichtlich, wird der betroffene Test im selben Pull Request angepasst.
