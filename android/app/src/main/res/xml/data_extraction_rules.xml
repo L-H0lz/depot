@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alpaca-Schlüssel und Anmeldung sollen das Gerät nicht verlassen. Daten kommen über das Konto oder die Sicherungsdatei auf ein neues Handy. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="root" /></cloud-backup>
+    <device-transfer><exclude domain="root" /></device-transfer>
+</data-extraction-rules>

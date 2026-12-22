@@ -2194,7 +2194,8 @@ setInterval(showMarket,6e4);
 setInterval(()=>{if(!document.hidden)sync()},6e4);
 setInterval(loadClock,3e5);
 // Offline-Start: sw.js selbst nie aus dem Browser-Cache prüfen, damit auch dessen Änderungen sofort ankommen
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
+// In der Android-App liegen alle Dateien auf dem Gerät, dort wäre der Service Worker überflüssig.
+if(!window.Capacitor&&'serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 </script>
 </body>
 </html>
