@@ -50,8 +50,8 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row .rt{font-size:.92rem}
 .row .rt small{font-size:.77rem}
 form{display:grid;gap:8px}
-#hr{display:flex;gap:3px;margin-bottom:8px}
-#hr button{padding:4px 8px;font-size:.72rem}
+#hr,#hm{display:flex;gap:3px;margin-bottom:8px}
+#hr button,#hm button{padding:4px 8px;font-size:.72rem}
 #hwrap{position:relative}
 #htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -107,6 +107,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <p><small id="market"></small></p>
 
 <div id="histbox">
+<div id="hm"></div>
 <div id="hr"></div>
 <div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
 <p><small id="hnote"></small></p>
@@ -536,7 +537,7 @@ function compact(h){
  for(const p of h){if(p.t>=cut)keep.push(p);else perDay[new Date(p.t).toDateString()]=p}
  return[...Object.values(perDay),...keep].sort((a,b)=>a.t-b.t);
 }
-let hist=compact(load('hist',[])),hchart,hv,hc,hrange=load('hrange','1w');
+let hist=compact(load('hist',[])),hchart,hv,hc,hrange=load('hrange','1w'),hmode=load('hmode','wert');
 // Depotverlauf auf festem 10-Minuten-Raster: ein Punkt je Zeitfenster, der Messwert nahe der Rastermarke gewinnt
 const SLOT=6e5;
 let lastRec=0,lastBackfill=0;
@@ -596,7 +597,7 @@ function maybeBackfill(){
 }
 // Zoom des Depotverlaufs je Zeitraum (und je Euro-/Prozentmodus) getrennt merken
 let hviews=load('hviews',{}),hshown=null,hfixed=null,hn=0;
-const hkey=()=>hrange+(hide?'%':'€');
+const hkey=()=>hrange+(hide?'%':'€')+(hmode==='gewinn'?'g':'');
 function setHFixed(v){
  hfixed=v;
  const p=auto=>hfixed?{priceRange:{minValue:hfixed[0],maxValue:hfixed[1]}}:auto();
@@ -620,10 +621,40 @@ function restoreHView(last){
  hchart.timeScale().setVisibleLogicalRange({from:v.from+hn,to:v.to+hn});
  if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
 }
+// Gewinnkurve: Wert minus Einstand plus alles bis dahin Realisierte. Ein Kauf hebt Wert und Einstand gleich stark, ein Verkauf macht aus
+// Buchgewinn realisierten Gewinn: Beides verschiebt die Kurve nicht, nur Kursänderungen tun das.
+function profitPoints(){
+ // Wegen des 10-Minuten-Rasters kann der erste Punkt nach einem Verkauf eine frühere Uhrzeit tragen: Es zählt der Punkt, an dem der Einstand fiel
+ const cuts=sales.map(x=>{
+  let at=x.id,most=.02;
+  for(let i=1;i<hist.length;i++){
+   const drop=hist[i-1].c-hist[i].c;
+   if(Math.abs(hist[i].t-x.id)<=SLOT&&drop>most){most=drop;at=hist[i].t}
+  }
+  return[at,x.qty*(x.price-x.buy)];
+ });
+ return hist.map(p=>({t:p.t,v:p.v,c:p.c,g:p.v-p.c+cuts.reduce((n,[at,g])=>at<=p.t?n+g:n,0)}));
+}
+// Rendite in % seit dem ersten gezeigten Punkt: Abschnitte werden verkettet, damit die Depotgröße keine Rolle spielt
+function returnPoints(d){
+ let f=1;
+ return d.map((p,i)=>{
+  const a=d[i-1];
+  if(a){const base=a.v+Math.max(0,p.c-a.c);if(base>0)f*=Math.max(0,1+(p.g-a.g)/base)}
+  return(f-1)*100;
+ });
+}
+function histLegend(){
+ $('hlegend').textContent=hmode==='gewinn'
+  ?(hide?'Grün: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Grün: Gewinn in €, realisierter eingerechnet. Käufe und Verkäufe verändern ihn nicht.')
+  :(hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).');
+}
 function drawHist(fit){
  if(!hchart)return;
  const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
- const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k]}));
+ const profit=hmode==='gewinn',d=(profit?profitPoints():hist).filter(p=>p.t>=from),ret=profit&&hide?returnPoints(d):null;
+ const val=(p,i,k)=>profit?(k==='c'?0:ret?ret[i]:Math.round(p.g*100)/100):hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k];
+ const pt=k=>d.map((p,i)=>({time:local(Math.floor(p.t/1000)),value:val(p,i,k)}));
  const pv=asc(pt('v'));
  hv.setData(pv);hc.setData(asc(pt('c')));
  hn=pv.length;
@@ -654,6 +685,12 @@ hchart.subscribeCrosshairMove(p=>{
  b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
  b.onclick=()=>{saveHView();hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
  $('hr').append(b);
+});
+[['Wert','wert'],['Gewinn','gewinn']].forEach(([t,m])=>{
+ const b=document.createElement('button');
+ b.type='button';b.textContent=t;b.setAttribute('aria-pressed',m===hmode);
+ b.onclick=()=>{saveHView();hmode=m;save('hmode',m);[...$('hm').children].forEach(x=>x.setAttribute('aria-pressed',x===b));histLegend();drawHist(true)};
+ $('hm').append(b);
 });
 const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
 const cleanName=n=>(n||'').replace(/\s+(Common Stock|Common Shares|Ordinary Shares?|Capital Stock|American Depositary (Shares?|Receipts?))\b.*$/i,'');
@@ -1023,7 +1060,7 @@ let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=load('acct',null),idTok
 let syncSt=load('sync',{uid:null,t:null,dirty:false}),gen=0,syncing=false,again=false,syncTimer=0;
 const saveSync=()=>save('sync',syncSt);
 function savePos(){
- save('pos',pos);save('sales',sales);gen++;
+ save('pos',pos);save('sales',sales);gen++;drawHist(false);
  syncSt.dirty=true;saveSync();
  syncSoon();
 }
@@ -1093,7 +1130,7 @@ async function upload(cur){
  if(syncSt.dirty)again=true;
 }
 function takeRemote(list,t,sold,old){
- pos=list;save('pos',pos);sales=sold;save('sales',sales);
+ pos=list;save('pos',pos);sales=sold;save('sales',sales);drawHist(false);
  // Eine ältere App-Version hat die Verkäufe im Konto weggelassen: gleich wieder hochladen
  const up=old&&sales.length>0;
  syncSt={uid:acct.uid,t,dirty:up};saveSync();
@@ -1297,7 +1334,7 @@ function applyHide(){
  // Inkognito: Skala in Prozent zum eingesetzten Geld statt in Euro
  const f={type:'custom',formatter:hide?pctAxis:eurRaw};
  hv.applyOptions({priceFormat:f});hc.applyOptions({priceFormat:f});
- $('hlegend').textContent=hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).';
+ histLegend();
  drawHist(true);
  render();
 }
