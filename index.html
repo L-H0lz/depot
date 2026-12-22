@@ -152,7 +152,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
-<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist und der Depotverlauf. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
+<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist und der Depotverlauf. Zugangsschlüssel bleiben auf diesem Gerät.</small>
 </form>
 <div id="acct" hidden>
 <p id="acctmail"></p>
@@ -171,12 +171,10 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <input id="bkfile" type="file" accept="application/json,.json" aria-label="Sicherungsdatei" hidden>
 <p id="bkmsg" role="status"></p>
 <small>Die Datei enthält Positionen, Verkäufe, Dividenden, Watchlist und Depotverlauf, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
-<h3 class="sh">Alpaca-Zugang</h3>
+<h3 class="sh" id="srctitle"></h3>
 <form id="keys">
-<input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
-<input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
 <button>Zugang speichern</button>
-<small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
+<small id="srcnote"></small>
 <small id="splitstate"></small>
 </form>
 <h3 class="sh">Firmenlogos</h3>
@@ -234,9 +232,142 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button id="askc" type="button" hidden></button>
 </div>
 </div>
+<script id="quelle">
+// ---------- Kursquelle ----------
+// Einzige Stelle, die den Anbieter der Kursdaten kennt: Adressen, Formate, Zugangsdaten und Fehlertexte.
+// Der Rest der App spricht nur mit den Funktionen, die createSource zurückgibt. Beschreibung und Anleitung zum Austauschen: docs/kursquelle.md
+// ctx.access() = eingetragener Zugang oder null, ctx.signedIn() = im Konto angemeldet, ctx.idToken() = Promise mit dem Firebase-Ausweis
+const createSource=ctx=>{
+ const DATA='https://data.alpaca.markets/',TRADE='https://paper-api.alpaca.markets/v2/',LIVE='wss://stream.data.alpaca.markets/v2/iex';
+ const auth=()=>{const a=ctx.access();return{headers:{'APCA-API-KEY-ID':a.key,'APCA-API-SECRET-KEY':a.secret}}};
+ async function api(path){
+  let r;
+  try{r=await fetch(DATA+'v2/stocks/'+path,auth())}catch{throw Error('Alpaca nicht erreichbar')}
+  if(!r.ok)throw Object.assign(Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status),{http:r.status});
+  return r.json();
+ }
+ // Zeitstempel mit Nanosekunden kann nicht jeder Browser lesen
+ const time=t=>Date.parse(String(t).replace(/(\.\d{3})\d+/,'$1'))||0;
+ const cleanName=n=>(n||'').replace(/\s+(Common Stock|Common Shares|Ordinary Shares?|Capital Stock|American Depositary (Shares?|Receipts?))\b.*$/i,'');
+ // Lehnt Alpaca die Abfrage wegen eines Kürzels ab, wird sie halbiert, bis nur noch das betroffene Kürzel fehlt
+ async function snapshots(syms,out,rejected){
+  try{
+   const j=await api('snapshots?feed=iex&symbols='+syms.join(','));
+   Object.assign(out,j.snapshots||j);
+  }catch(e){
+   if(![400,404,422].includes(e.http))throw e;
+   if(syms.length===1){rejected.push(syms[0]);return}
+   const h=syms.length>>1,r=await Promise.allSettled([snapshots(syms.slice(0,h),out,rejected),snapshots(syms.slice(h),out,rejected)]);
+   const bad=r.find(x=>x.status==='rejected');
+   if(bad)throw bad.reason;
+  }
+ }
+ return{
+  name:'Alpaca',
+  feed:'IEX',
+  liveMax:30,
+  settings:{
+   title:'Alpaca-Zugang',
+   fields:[{name:'key',placeholder:'API Key ID (Paper)'},{name:'secret',placeholder:'Secret Key (Paper)',type:'password'}],
+   note:'Die Schlüssel bleiben auf diesem Gerät.',
+   missing:'Bitte zuerst den Alpaca-Zugang eintragen.'
+  },
+  ready:()=>!!ctx.access(),
+  async clock(){
+   const r=await fetch(TRADE+'clock',auth());
+   if(!r.ok)return null;
+   const j=await r.json();
+   return{open:j.is_open,nextOpen:time(j.next_open),nextClose:time(j.next_close)};
+  },
+  async quotes(syms){
+   const m={},quotes={},rejected=[];
+   let error='';
+   try{await snapshots(syms,m,rejected)}catch(e){error=e.message}
+   for(const s in m){
+    const x=m[s];
+    if(x)quotes[s]={...(x.latestTrade?.p>0&&{price:x.latestTrade.p,at:time(x.latestTrade.t)}),...(x.prevDailyBar&&{prev:x.prevDailyBar.c,prevAt:time(x.prevDailyBar.t)})};
+   }
+   return{quotes,rejected,error};
+  },
+  // Die Intervallnamen der App sind zugleich die von Alpaca. Die Aufzeichnung beginnt dort 2016.
+  async candles(sym,{interval,from,limit}){
+   const j=await api(`${sym}/bars?timeframe=${interval}&start=${from?new Date(from).toISOString():'2016-01-01'}&limit=${limit}&sort=desc&feed=iex&adjustment=split`);
+   return(j.bars||[]).reverse().map(b=>({time:time(b.t)/1000,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}));
+  },
+  async history(syms,{interval,from}){
+   const out={};
+   let tok='';
+   for(let n=0;n<6;n++){
+    const j=await api('bars?symbols='+syms.join(',')+'&timeframe='+interval+'&start='+new Date(from).toISOString()+'&limit=10000&feed=iex&adjustment=split&sort=asc'+(tok?'&page_token='+tok:''));
+    for(const s in j.bars||{})(out[s]=out[s]||[]).push(...j.bars[s].map(b=>({time:time(b.t)/1000,c:b.c})));
+    tok=j.next_page_token;
+    if(!tok)break;
+   }
+   return out;
+  },
+  // Alle aktiven US-Aktien und ETFs, ohne OTC
+  async symbols(){
+   const r=await fetch(TRADE+'assets?status=active&asset_class=us_equity',auth());
+   if(!r.ok)throw Error('Status '+r.status);
+   return(await r.json()).filter(a=>a.tradable&&a.exchange!=='OTC').map(a=>[a.symbol,cleanName(a.name)]);
+  },
+  async companyName(sym){
+   const r=await fetch(TRADE+'assets/'+sym,auth());
+   if(r.status===404)return null;
+   return r.ok?cleanName((await r.json()).name):'';
+  },
+  async splits(syms,{from,to}){
+   const out=[];
+   let tok='';
+   for(let n=0;n<10;n++){
+    const r=await fetch(DATA+'v1/corporate-actions?symbols='+syms.join(',')+'&types=forward_split,reverse_split&start='+from+'&end='+to+'&limit=1000'+(tok?'&page_token='+encodeURIComponent(tok):''),{...auth(),signal:AbortSignal.timeout(8000)});
+    // Abgelehnt: der Alpaca-Zugang enthält diese Daten nicht
+    if(r.status===401||r.status===403)throw Object.assign(Error('Alpaca gibt für diesen Zugang keine Splits heraus. Bitte Stückzahl und Kaufkurs nach einem Split selbst anpassen.'),{code:'DENIED'});
+    if(!r.ok)throw Error('Alpaca-Fehler '+r.status);
+    const j=await r.json(),c=j.corporate_actions||{};
+    for(const x of [...c.forward_splits||[],...c.reverse_splits||[]])out.push({sym:x.symbol,ex:x.ex_date,f:x.new_rate/x.old_rate});
+    tok=j.next_page_token;
+    if(!tok)break;
+   }
+   return out;
+  },
+  live(on){
+   const s=new WebSocket(LIVE),send=o=>s.send(JSON.stringify(o));
+   let subs=new Set(),denied=false;
+   s.onopen=()=>send({action:'auth',...ctx.access()});
+   s.onmessage=e=>{
+    let a;try{a=JSON.parse(e.data)}catch{return}
+    for(const m of Array.isArray(a)?a:[a]){
+     if(m.T==='t')on.trade({sym:m.S,price:m.p,at:time(m.t),size:m.s});
+     else if(m.msg==='authenticated'){subs=new Set();on.open()}
+     // Erst diese Antwort bestätigt, welche Aktien wirklich live kommen
+     else if(m.T==='subscription')on.confirmed(m.trades||[]);
+     else if(m.T==='error'){denied=m.code===402;on.error(m.msg)}
+    }
+   };
+   s.onclose=()=>on.close(!denied);
+   return{
+    alive:()=>s.readyState<2,
+    close:()=>s.close(),
+    // Geänderte Aktien werden nur an- oder abgemeldet
+    watch(syms){
+     if(s.readyState!==1)return;
+     const want=new Set(syms),off=[...subs].filter(x=>!want.has(x)),add=syms.filter(x=>!subs.has(x));
+     if(off.length)send({action:'unsubscribe',trades:off});
+     if(add.length)send({action:'subscribe',trades:add});
+     subs=want;
+    }
+   };
+  }
+ };
+};
+</script>
 <script>
 const $=id=>document.getElementById(id);
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+// Die Kursquelle steht im Skript darüber. Eingetragene Zugangsdaten und die Kontoanmeldung holt sie sich erst beim Abruf.
+const source=createSource({access:()=>keys,signedIn:()=>!!acct,idToken:()=>acct?token():Promise.reject(Error('Bitte im Konto anmelden.'))});
+const ready=()=>source.ready();
 const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
 // Passt der gespeicherte Wert nicht zur Art des Standardwerts, gilt der Standardwert: Ein kaputter Eintrag darf den Start nicht verhindern
 const load=(k,d)=>{
@@ -257,7 +388,7 @@ const NORM={
  sync:v=>isObj(v)?{...v,uid:typeof v.uid==='string'?v.uid:null}:{uid:null,t:null,dirty:false},
  syncx:v=>isObj(v)?{uid:typeof v.uid==='string'?v.uid:null,w:Array.isArray(v.w)?v.w:[],h:+v.h||0,...(v.rw>0&&{rw:v.rw}),...(v.rh>0&&{rh:v.rh})}:{uid:null,w:[],h:0}
 };
-const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',divs:'Dividenden',watch:'Watchlist',hist:'Depotverlauf',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:'Alpaca-Zugang',konto:'Daten im Konto'};
+const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',divs:'Dividenden',watch:'Watchlist',hist:'Depotverlauf',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:source.settings.title,konto:'Daten im Konto'};
 const FULL='Der Speicher des Browsers ist voll oder gesperrt.';
 const seen={},failed=new Set();
 const rawGet=k=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -368,45 +499,42 @@ addEventListener('storage',e=>{
 });
 // Aus dem Seitenspeicher zurückgeholte Tabs haben Änderungen verpasst
 addEventListener('pageshow',e=>{if(e.persisted)refresh()});
-// [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
+// [Anzeige, Intervallname für die Kursquelle, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
 let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
-if(typeof keys?.key!=='string'||typeof keys.secret!=='string')keys=null;
-let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,ws,seq=0;
+if(!isObj(keys)||!source.settings.fields.every(f=>typeof keys[f.name]==='string'))keys=null;
+let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,stream=null,seq=0;
 if(!Array.isArray(assets))assets=[];
 
 let clock=null;
 async function loadClock(){
- if(keys){
-  try{
-   const r=await fetch('https://paper-api.alpaca.markets/v2/clock',auth());
-   if(r.ok)clock=await r.json();
-  }catch{}
- }
+ if(ready())try{clock=await source.clock()||clock}catch{}
  showMarket();
 }
 function showMarket(){
  const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
  const g=t=>f.find(x=>x.type===t).value;
  const mins=(+g('hour')%24)*60+ +g('minute'),weekday=!['Sat','Sun'].includes(g('weekday'));
- const hm=iso=>new Date(iso).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
- const day=iso=>new Date(iso).toLocaleDateString('de-DE',{weekday:'short'});
- const open=clock?clock.is_open:weekday&&mins>=570&&mins<960;
+ const hm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ const day=t=>new Date(t).toLocaleDateString('de-DE',{weekday:'short'});
+ const open=clock?clock.open:weekday&&mins>=570&&mins<960;
  const dot=c=>`<span style="color:${c}">●</span> `;
  let h;
- if(open)h=dot('var(--up)')+'US-Börse geöffnet'+(clock?', bis '+hm(clock.next_close)+' Uhr':'');
+ if(open)h=dot('var(--up)')+'US-Börse geöffnet'+(clock?', bis '+hm(clock.nextClose)+' Uhr':'');
  else{
   const ext=weekday?(mins>=240&&mins<570?'Vorbörse':mins>=960&&mins<1200?'Nachbörse':''):'';
   h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'US-Börse geschlossen';
-  if(clock)h+=', öffnet '+day(clock.next_open)+' '+hm(clock.next_open)+' Uhr';
+  if(clock)h+=', öffnet '+day(clock.nextOpen)+' '+hm(clock.nextOpen)+' Uhr';
  }
  $('market').innerHTML=h;
 }
 // ---------- Verbindungsstatus und Alter der Kurse ----------
-// priceAt: Zeitpunkt des Handels hinter price; seenAt: wann Alpaca diesen Kurs zuletzt bestätigt hat; rejected: von Alpaca abgelehnte Kürzel
-// liveSyms: von Alpaca bestätigte Live-Anmeldungen; wsNote: warum der Live-Stream gerade nicht (richtig) läuft
+// priceAt: Zeitpunkt des Handels hinter price; seenAt: wann die Kursquelle diesen Kurs zuletzt bestätigt hat; rejected: von ihr abgelehnte Kürzel
+// liveSyms: von der Kursquelle bestätigte Live-Anmeldungen; wsNote: warum der Live-Stream gerade nicht (richtig) läuft
 let priceAt={},seenAt={},rejected=new Map(),priceErr='',priceOk=0,liveOk=false,liveSyms=new Set(),wsNote='',notice='';
+// started: konnte die Kursquelle beim letzten start() liefern (null = noch kein Start)? runs zählt die Starts
+let started=null,runs=0;
 let rateDate=load('ratedate','')||null,rateErr=false,rateTry=0,rateTimer=0;
 // Einzelne Fehlermeldungen verschwinden wieder, sobald der nächste Kursabruf klappt
 function setStatus(t){notice=t;showStatus()}
@@ -417,15 +545,16 @@ const when=t=>new Date(t).toDateString()===new Date().toDateString()?hhmm(t):day
 function showStatus(){
  const all=allSyms(),n=all.filter(x=>liveSyms.has(x)).length,at=Math.max(0,...all.map(x=>priceAt[x]||0));
  let t;
- if(!keys)t='Noch nicht verbunden';
+ if(!ready())t='Noch nicht verbunden';
  else if(navigator.onLine===false)t='Keine Internetverbindung.';
  else if(priceErr)t='Kursabruf gestört: '+priceErr;
+ else if(!source.live)t=priceOk?'Kurse kommen alle 30 Sekunden.':'Kurse werden geladen …';
  else if(!liveOk||wsNote)t=(wsNote||'Live-Stream wird verbunden …')+(priceOk?' Kurse kommen alle 30 Sekunden.':'');
  else if(!all.length)t='Live-Stream verbunden';
  else if(!at)t='Live-Stream verbunden, aber noch keine Kurse erhalten';
  else if(!n)t='Live-Stream verbunden, Aktien werden angemeldet …';
- else t=n<all.length?'Live verbunden (IEX) für '+n+' von '+all.length+' Aktien, die übrigen alle 30 Sekunden':'Live verbunden (IEX)';
- if(keys&&at)t+=(/[.…]$/.test(t)?' ':'. ')+'Letzter Kurs: '+when(at);
+ else t='Live verbunden'+(source.feed?' ('+source.feed+')':'')+(n<all.length?' für '+n+' von '+all.length+' Aktien, die übrigen alle 30 Sekunden':'');
+ if(ready()&&at)t+=(/[.…]$/.test(t)?' ':'. ')+'Letzter Kurs: '+when(at);
  $('status').textContent=notice||t;
 }
 const NY=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -441,7 +570,7 @@ function sessionDay(){
  return d.toISOString().slice(0,10);
 }
 const isOld=(s,day=sessionDay())=>!!priceAt[s]&&nyTime(priceAt[s]).d<day;
-// Kurs in den letzten Minuten von Alpaca bestätigt (auch wenn der letzte Handel länger her ist)
+// Kurs in den letzten Minuten von der Kursquelle bestätigt (auch wenn der letzte Handel länger her ist)
 const isSeen=s=>Date.now()-(seenAt[s]||0)<3e5;
 // Letzte Kurse als {Kürzel: [Kurs, Vortagesschluss, Zeitpunkt, New Yorker Tag der Speicherung]} auf dem Gerät, damit die App ohne Internet nicht leer startet.
 // seenAt bleibt beim Laden leer: Gespeicherte Kurse gelten nicht als bestätigt und kommen so nie in den Depotverlauf.
@@ -468,8 +597,6 @@ function showRate(){
  $('fx').className=rate&&d&&!rateFresh()?'down':'';
 }
 function chartMsg(t){$('cmsg').textContent=t;$('cmsg').hidden=!t}
-// Gemeinsame Anmeldedaten für alle Alpaca-Abrufe
-const auth=()=>({headers:{'APCA-API-KEY-ID':keys.key,'APCA-API-SECRET-KEY':keys.secret}});
 const eurRaw=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 // Ausgeblendet: der Betrag bleibt im Text, wird aber per Weichzeichner unleserlich gemacht
 const eur=v=>hide?`<span class="bl">${eurRaw(v)}</span>`:eurRaw(v);
@@ -504,14 +631,8 @@ for(const ev of ['gesturestart','gesturechange'])document.addEventListener(ev,e=
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 theme();
 
-async function api(path){
- let r;
- try{r=await fetch('https://data.alpaca.markets/v2/stocks/'+path,auth())}catch{throw Error('Alpaca nicht erreichbar')}
- if(!r.ok)throw Object.assign(Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status),{http:r.status});
- return r.json();
-}
 // ---------- Aktiensplits ----------
-// Alpaca meldet Splits mit dem Ex-Tag (New Yorker Datum), ab dem zum neuen Kurs gehandelt wird. Umgerechnet wird erst nach Bestätigung.
+// Die Kursquelle meldet Splits mit dem Ex-Tag (New Yorker Datum), ab dem zum neuen Kurs gehandelt wird. Umgerechnet wird erst nach Bestätigung.
 // p.sd = erster Ex-Tag, der in Stückzahl und Kaufkurs noch nicht berücksichtigt ist. Das Feld liegt in der Position selbst und ändert sich
 // immer zusammen mit der Stückzahl: So wird jeder Split genau einmal umgerechnet, auch auf mehreren Geräten.
 // Positionen von vor dieser Funktion haben kein sd; für sie zählen Splits ab SPLIT_BASE.
@@ -535,7 +656,7 @@ for(const [s,x] of Object.entries(load('prices',{})))if(price[s]&&typeof x[3]===
 }
 function checkSplits(){
  const syms=[...new Set([...pos,...watch,...sales].map(p=>p.sym))].sort();
- if(!keys||!syms.length)return null;
+ if(!ready()||!syms.length)return null;
  if(splitJob)return splitJob;
  if(Date.now()-splits.t<splits.wait&&splits.day===nyToday()&&syms.every(s=>splits.syms.includes(s)))return null;
  return splitJob=fetchSplits(syms).finally(()=>{splitJob=null;save('splits',splits);showSplitState()});
@@ -544,22 +665,13 @@ async function fetchSplits(syms){
  const day=nyToday(),done=(wait,err,list=splits.list)=>{splits={t:Date.now(),day,syms,wait,err,list}};
  try{
   const by=new Map();
-  let tok='';
-  for(let n=0;n<10;n++){
-   const r=await fetch('https://data.alpaca.markets/v1/corporate-actions?symbols='+syms.join(',')+'&types=forward_split,reverse_split&start='+SPLIT_BASE+'&end='+day+'&limit=1000'+(tok?'&page_token='+encodeURIComponent(tok):''),{...auth(),signal:AbortSignal.timeout(8000)});
-   // Abgelehnt: der Alpaca-Zugang enthält diese Daten nicht. Die App läuft ohne Split-Erkennung weiter.
-   if(r.status===401||r.status===403)return done(216e5,'Alpaca gibt für diesen Zugang keine Splits heraus. Bitte Stückzahl und Kaufkurs nach einem Split selbst anpassen.');
-   if(!r.ok)throw 0;
-   const j=await r.json(),c=j.corporate_actions||{};
-   for(const x of [...c.forward_splits||[],...c.reverse_splits||[]]){
-    const f=x.new_rate/x.old_rate;
-    if(f>0&&isFinite(f)&&f!==1&&isDate(x.ex_date)&&syms.includes(x.symbol))by.set(x.symbol+x.ex_date,{sym:x.symbol,ex:x.ex_date,f});
-   }
-   tok=j.next_page_token;
-   if(!tok)break;
-  }
+  for(const x of await source.splits(syms,{from:SPLIT_BASE,to:day}))if(x.f>0&&isFinite(x.f)&&x.f!==1&&isDate(x.ex)&&syms.includes(x.sym))by.set(x.sym+x.ex,{sym:x.sym,ex:x.ex,f:x.f});
   done(36e5,'',[...by.values()]);
- }catch{done(6e5,'Splits konnten zuletzt nicht geprüft werden. Die App versucht es weiter.')}
+ }catch(e){
+  // DENIED: Die Quelle gibt keine Splits heraus. Die App läuft ohne Split-Erkennung weiter.
+  if(e.code==='DENIED')done(216e5,e.message);
+  else done(6e5,'Splits konnten zuletzt nicht geprüft werden. Die App versucht es weiter.');
+ }
 }
 function showSplitState(){$('splitstate').textContent=splits.err}
 // Der Einstand bleibt gleich, nur die Stückelung ändert sich
@@ -616,13 +728,8 @@ function showSplits(){
 }
 // Firmenname zum Ticker: null = Ticker unbekannt, '' = Name gerade nicht abrufbar
 async function lookup(s){
- if(!keys)return '';
- try{
-  const r=await fetch('https://paper-api.alpaca.markets/v2/assets/'+s,auth());
-  if(r.status===404)return null;
-  if(!r.ok)return '';
-  return cleanName((await r.json()).name);
- }catch{return ''}
+ if(!ready())return '';
+ try{return await source.companyName(s)}catch{return ''}
 }
 async function fillNames(){
  const got={};
@@ -743,7 +850,7 @@ document.addEventListener('visibilitychange',()=>{
  if(Date.now()-rateTry>36e5)loadRate();
  if(view==='chart')loadBars(false);
  // Android legt die App im Hintergrund schlafen; die Verbindung kann danach tot sein, obwohl sie noch als offen gilt
- if(!ws||ws.readyState>1||handy.app&&Date.now()-hiddenAt>6e4)connect();
+ if(!stream?.alive()||handy.app&&Date.now()-hiddenAt>6e4)connect();
 });
 addEventListener('pagehide',()=>{saveView();saveHView();savePrices()});
 addEventListener('offline',showStatus);
@@ -758,15 +865,13 @@ let barsKey='';
 async function loadBars(fit,full){
  const n=++seq,[,name,sec,days]=TFS[tf],key=sym+'|'+name;
  if(fit){setTitle();showInput();showTarget();saveView();shown=null;bars=[];series.setData([]);lineSeries.setData([]);vol.setData([]);setFixed(null);chartMsg('')}
- if(!keys||!sym)return;
+ if(!ready()||!sym)return;
  // Regelmäßige Aktualisierung: nur die letzten Kerzen holen und anfügen, statt jedes Mal alle 1000
  const quick=!full&&!fit&&bars.length&&barsKey===key;
  if(!bars.length)chartMsg('Kurse werden geladen …');
- const start=days?new Date(Date.now()-days*864e5).toISOString():'2016-01-01';
  try{
-  const j=await api(`${sym}/bars?timeframe=${name}&start=${start}&limit=${quick?20:1000}&sort=desc&feed=iex&adjustment=split`);
+  const got=await source.candles(sym,{interval:name,from:days?Date.now()-days*864e5:0,limit:quick?20:1000});
   if(n!==seq)return;
-  const got=(j.bars||[]).reverse().map(b=>({time:Date.parse(b.t)/1000,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}));
   if(quick){
    if(!got.length)return;
    if(got[0].time>bars[bars.length-1].time)return loadBars(false,true); // Lücke: einmal alles laden
@@ -779,27 +884,12 @@ async function loadBars(fit,full){
  }catch(e){if(n===seq&&!bars.length)chartMsg(e.message)}
 }
 
-// Zeitstempel mit Nanosekunden kann nicht jeder Browser lesen
-const tradeTime=t=>Date.parse(String(t).replace(/(\.\d{3})\d+/,'$1'));
 // Ein älterer Kurs überschreibt nie einen neueren, egal in welcher Reihenfolge die Antworten eintreffen
 function setPrice(s,p,t){
- const at=tradeTime(t)||Date.now();
+ const at=t||Date.now();
  seenAt[s]=Date.now();
  if(at<(priceAt[s]||0))return;
  price[s]=p;priceAt[s]=at;
-}
-// Lehnt Alpaca die Abfrage wegen eines Kürzels ab, wird sie halbiert, bis nur noch das betroffene Kürzel fehlt
-async function snapshots(syms,out){
- try{
-  const j=await api('snapshots?feed=iex&symbols='+syms.join(','));
-  Object.assign(out,j.snapshots||j);
- }catch(e){
-  if(![400,404,422].includes(e.http))throw e;
-  if(syms.length===1){rejected.set(syms[0],Date.now());return}
-  const h=syms.length>>1,r=await Promise.allSettled([snapshots(syms.slice(0,h),out),snapshots(syms.slice(h),out)]);
-  const bad=r.find(x=>x.status==='rejected');
-  if(bad)throw bad.reason;
- }
 }
 // Abgelehnte Kürzel erst nach zehn Minuten erneut versuchen
 const RETRY=6e5;
@@ -807,20 +897,20 @@ async function loadPrices(){
  // Erst die Splits: sonst würde ein Kurs nach dem Split mit der alten Stückzahl verrechnet
  await checkSplits();
  const syms=allSyms().filter(s=>Date.now()-(rejected.get(s)||0)>RETRY);
- if(!keys||!syms.length)return render();
- const m={},who=keys;
- let err='';
- try{await snapshots(syms,m)}catch(e){err=e.message}
- if(keys!==who)return;
- for(const k in m){
-  const x=m[k];
-  if(!x)continue;
-  rejected.delete(k);
-  if(x.latestTrade?.p>0)setPrice(k,adjusted(k,x.latestTrade.p,tradeTime(x.latestTrade.t)),x.latestTrade.t);
-  if(x.prevDailyBar)prev[k]=adjusted(k,x.prevDailyBar.c,x.prevDailyBar.t);
+ if(!ready()||!syms.length)return render();
+ const run=runs;
+ let {quotes,rejected:no,error:err}=await source.quotes(syms).catch(e=>({quotes:{},rejected:[],error:e.message}));
+ // Inzwischen gilt ein anderer Zugang
+ if(run!==runs)return;
+ for(const s of no)rejected.set(s,Date.now());
+ for(const s in quotes){
+  const x=quotes[s];
+  rejected.delete(s);
+  if(x.price>0)setPrice(s,adjusted(s,x.price,x.at),x.at);
+  if(x.prev)prev[s]=adjusted(s,x.prev,x.prevAt);
  }
- if(!err&&syms.every(s=>rejected.has(s)))err='Alpaca lehnt die Abfrage ab';
- if(Object.keys(m).length)savePrices();
+ if(!err&&syms.every(s=>rejected.has(s)))err=source.name+' lehnt die Abfrage ab';
+ if(Object.keys(quotes).length)savePrices();
  priceErr=err;
  if(!err){priceOk=Date.now();notice=''}
  render();
@@ -844,55 +934,45 @@ async function loadRate(){
 let renderTimer=0;
 function renderSoon(){if(!renderTimer)renderTimer=setTimeout(()=>{renderTimer=0;render()},500)}
 function live(t){
- setPrice(t.S,t.p,t.t);renderSoon();
+ setPrice(t.sym,t.price,t.at);renderSoon();
  const sec=TFS[tf][2];
- if(t.S!==sym||!sec||!rate||!bars.length||t.s<100)return;
- const time=Math.floor(tradeTime(t.t)/1000/sec)*sec;
+ if(t.sym!==sym||!sec||!rate||!bars.length||t.size<100)return;
+ const time=Math.floor(t.at/1000/sec)*sec;
  if(!(time>0))return;
  let b=bars[bars.length-1];
  if(time<b.time)return;
- if(time>b.time)bars.push(b={time,o:t.p,h:t.p,l:t.p,c:t.p,v:t.s});
- else{b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p;b.v+=t.s}
+ if(time>b.time)bars.push(b={time,o:t.price,h:t.price,l:t.price,c:t.price,v:t.size});
+ else{b.h=Math.max(b.h,t.price);b.l=Math.min(b.l,t.price);b.c=t.price;b.v+=t.size}
  try{series.update(candle(b));vol.update(volPoint(b));lineSeries.update({time:local(b.time),value:b.c*rate})}catch{}
 }
 
-// Eine dauerhafte Live-Verbindung; geänderte Aktien werden nur an- oder abgemeldet
-let subs=new Set(),wsTimer=0,wsWait=5000;
+// Eine dauerhafte Live-Verbindung. Meldungen einer abgelösten Verbindung zählen nicht mehr.
+let liveNo=0,liveTimer=0,liveWait=5000;
 function connect(){
- clearTimeout(wsTimer);
- const old=ws;ws=null;liveOk=false;liveSyms=new Set();wsNote='';
+ clearTimeout(liveTimer);
+ const old=stream,no=++liveNo,on={};
+ stream=null;liveOk=false;liveSyms=new Set();wsNote='';
  if(old)old.close();
  showStatus();
- if(!keys)return;
- const s=ws=new WebSocket('wss://stream.data.alpaca.markets/v2/iex');
- let denied=false;
- s.onopen=()=>s.send(JSON.stringify({action:'auth',...keys}));
- s.onmessage=e=>{
-  if(s!==ws)return;
-  let a;try{a=JSON.parse(e.data)}catch{return}
-  for(const m of Array.isArray(a)?a:[a]){
-   if(m.T==='t')live(m);
-   else if(m.msg==='authenticated'){liveOk=true;wsWait=5000;wsNote='';subs=new Set();subscribe();showStatus()}
-   // Erst diese Antwort bestätigt, welche Aktien wirklich live kommen
-   else if(m.T==='subscription'){liveSyms=new Set(m.trades||[]);wsNote='';showStatus()}
-   else if(m.T==='error'){denied=m.code===402;wsNote='Live-Stream meldet: '+m.msg+'.';showStatus()}
+ if(!ready()||!source.live)return;
+ const events={
+  open(){liveOk=true;liveWait=5000;wsNote='';subscribe();showStatus()},
+  confirmed(syms){liveSyms=new Set(syms);wsNote='';showStatus()},
+  trade:live,
+  error(t){wsNote='Live-Stream meldet: '+t+'.';showStatus()},
+  close(retry){
+   liveOk=false;liveSyms=new Set();
+   if(!retry)return showStatus();
+   wsNote='Live-Stream unterbrochen, neuer Versuch …';showStatus();
+   liveTimer=setTimeout(connect,liveWait);liveWait=Math.min(liveWait*2,6e4);
   }
  };
- s.onclose=()=>{
-  if(s!==ws)return;
-  liveOk=false;liveSyms=new Set();
-  if(denied)return showStatus();
-  wsNote='Live-Stream unterbrochen, neuer Versuch …';showStatus();
-  wsTimer=setTimeout(connect,wsWait);wsWait=Math.min(wsWait*2,6e4);
- };
+ for(const k in events)on[k]=x=>{if(no===liveNo)events[k](x)};
+ stream=source.live(on);
 }
 function subscribe(){
- if(!liveOk||ws?.readyState!==1)return;
- const want=new Set([...(viewed?[viewed]:[]),...pos,...watch].map(p=>p.sym).filter((x,i,a)=>a.indexOf(x)===i).slice(0,30));
- const off=[...subs].filter(x=>!want.has(x)),on=[...want].filter(x=>!subs.has(x));
- if(off.length)ws.send(JSON.stringify({action:'unsubscribe',trades:off}));
- if(on.length)ws.send(JSON.stringify({action:'subscribe',trades:on}));
- subs=want;
+ if(!liveOk||!stream)return;
+ stream.watch([...new Set([...(viewed?[viewed]:[]),...pos,...watch].map(p=>p.sym))].slice(0,source.liveMax));
 }
 
 function gain(value,cost){
@@ -935,7 +1015,7 @@ function record(v,c){
 // Nur dort, wo der Einstand an beiden Rändern der Lücke dem heutigen entspricht (Bestand seither unverändert): Lücken von vor einem Kauf,
 // Verkauf oder einer Korrektur bleiben offen. Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
 async function backfill(){
- if(!keys||!rate||!pos.length||splitJob||pos.some(openSplit))return;
+ if(!ready()||!rate||!pos.length||splitJob||pos.some(openSplit))return;
  // Bestand festhalten: er kann sich ändern, während die Kurse geladen werden
  const held=pos.map(p=>({...p})),now=Date.now(),cutoff=now-14*864e5,cost=held.reduce((a,p)=>a+p.qty*p.buy,0),checked=load('gapsok',0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
  for(let i=0;i<hist.length;i++){
@@ -947,13 +1027,8 @@ async function backfill(){
  if(!gaps.length)return;
  const syms=held.map(p=>p.sym),from=Math.min(...gaps.map(g=>g[0]))-2*864e5,bars={};
  try{
-  let tok='';
-  for(let n=0;n<6;n++){
-   const j=await api('bars?symbols='+syms.join(',')+'&timeframe=10Min&start='+new Date(from).toISOString()+'&limit=10000&feed=iex&adjustment=split&sort=asc'+(tok?'&page_token='+tok:''));
-   for(const k in j.bars||{})(bars[k]=bars[k]||[]).push(...j.bars[k].map(b=>[Date.parse(b.t)+SLOT,b.c]));
-   tok=j.next_page_token;
-   if(!tok)break;
-  }
+  // Eine Kerze steht für den Kurs an ihrem Ende
+  for(const [s,a] of Object.entries(await source.history(syms,{interval:'10Min',from})))bars[s]=a.map(b=>[b.time*1000+SLOT,b.c]);
  }catch{return}
  if(pos.some(openSplit))return;
  // Nächte und Wochenenden bleiben ohne Kurse leer: geprüfte Lücken nicht immer wieder abfragen
@@ -1080,17 +1155,13 @@ hchart.subscribeCrosshairMove(p=>{
  $('hm').append(b);
 });
 const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
-const cleanName=n=>(n||'').replace(/\s+(Common Stock|Common Shares|Ordinary Shares?|Capital Stock|American Depositary (Shares?|Receipts?))\b.*$/i,'');
-// Suchliste: alle aktiven US-Aktien und ETFs von Alpaca (ohne OTC), einmal pro Woche neu geladen
+// Suchliste: alle Aktien, die die Kursquelle kennt, einmal pro Woche neu geladen
 async function loadAssets(){
- if(!keys)return;
+ if(!ready())return;
  const c=load('assets',null);
  if(c?.list?.length&&Date.now()-c.t<6048e5){assets=c.list;return}
  try{
-  const r=await fetch('https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity',auth());
-  if(!r.ok)throw Error('Status '+r.status);
-  const j=await r.json();
-  assets=j.filter(a=>a.tradable&&a.exchange!=='OTC'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(a.symbol)).map(a=>[a.symbol,cleanName(a.name)]);
+  assets=(await source.symbols()).filter(a=>/^[A-Z]{1,5}(\.[A-Z])?$/.test(a[0]));
   assetsErr='';save('assets',{t:Date.now(),list:assets});
  }catch(e){assetsErr=e.message}
  showResults();
@@ -1111,7 +1182,7 @@ function showResults(){
  box.innerHTML='';
  if(!q)return;
  const note=t=>{const p=document.createElement('p');p.innerHTML='<small></small>';p.firstChild.textContent=t;box.append(p)};
- if(!keys)return note('Bitte zuerst den Alpaca-Zugang eintragen.');
+ if(!ready())return note(source.settings.missing);
  if(!assets.length)return note(assetsErr?'Die Suchliste konnte nicht geladen werden ('+assetsErr+'). Tickereingabe über das Plus bei den Positionen funktioniert weiter.':'Suchliste wird geladen …');
  const res=search(q);
  if(!res.length)return note('Nichts gefunden.');
@@ -1229,7 +1300,7 @@ function render(){
  // In den Verlauf kommt nur der volle Depotwert, mit frisch bestätigten Kursen und aktuellem Wechselkurs
  const seen=full&&items.every(i=>isSeen(i.p.sym));
  if(seen&&!splitJob&&rateFresh()){record(value,cost);maybeBackfill()}
- hpause=!keys||!pos.length||!priceOk&&!priceErr?'':!rateFresh()?(rateErr?'Der Verlauf pausiert, bis ein aktueller Wechselkurs vorliegt.':''):seen?'':pos.some(openSplit)?'Der Verlauf pausiert, bis der Aktiensplit bestätigt ist.':'Der Verlauf pausiert, bis für alle Positionen aktuelle Kurse vorliegen.';
+ hpause=!ready()||!pos.length||!priceOk&&!priceErr?'':!rateFresh()?(rateErr?'Der Verlauf pausiert, bis ein aktueller Wechselkurs vorliegt.':''):seen?'':pos.some(openSplit)?'Der Verlauf pausiert, bis der Aktiensplit bestätigt ist.':'Der Verlauf pausiert, bis für alle Positionen aktuelle Kurse vorliegen.';
  showHNote();showStatus();showRate();
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
@@ -1336,7 +1407,7 @@ async function addPos(symRaw,qtyRaw,buyRaw,feeRaw){
  if(fee===null)return false;
  p.buy+=fee/p.qty;
  const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
- if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
+ if(name===null){alert(source.name+' kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
  if(!await splitsSettled(p.sym))return false;
  refresh();
@@ -1471,7 +1542,7 @@ async function addWatch(raw){
  if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)){alert('Bitte einen US-Ticker eingeben, z. B. TSLA');return false}
  if(watch.some(w=>w.sym===s)){alert(s+' steht schon auf der Watchlist.');return false}
  const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
- if(name===null){alert('Alpaca kennt den Ticker '+s+' nicht.');return false}
+ if(name===null){alert(source.name+' kennt den Ticker '+s+' nicht.');return false}
  refresh();
  if(!watch.some(w=>w.sym===s)){watch.push({sym:s,name});if(!saveWatch())return false}
  render();loadPrices();subscribe();
@@ -1548,9 +1619,16 @@ $('lform').onsubmit=e=>{
  logoKey=v;save('logokey',v);logoFail.clear();
  e.target.reset();render();setTitle();
 };
+// Die Eingabefelder für den Zugang gibt die Kursquelle vor; ohne Felder braucht sie keinen eigenen Zugang
+{
+ const {title,fields,note}=source.settings,btn=$('keys').querySelector('button');
+ $('srctitle').textContent=title;$('srcnote').textContent=note;
+ for(const f of fields)btn.before(Object.assign(document.createElement('input'),{name:f.name,type:f.type||'text',placeholder:f.placeholder,autocomplete:'off',required:true}));
+ btn.hidden=!fields.length;
+}
 $('keys').onsubmit=e=>{
  e.preventDefault();
- keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
+ keys=Object.fromEntries(source.settings.fields.map(f=>[f.name,e.target.elements[f.name].value.trim()]));save('keys',keys);
  rejected.clear();priceErr='';priceOk=0;notice='';
  e.target.reset();setView('home');start();
 };
@@ -1951,6 +2029,8 @@ function showAcct(state){
  $('acct').hidden=!fb||!acct;
  $('acctmail').textContent=acct?'Angemeldet als '+acct.email:'';
  $('acctstate').textContent=acctState;
+ // Eine Kursquelle, die die Anmeldung im Konto braucht, startet oder endet mit ihr
+ if(started!==null&&started!==ready())start();
 }
 function signOut(){acct=null;idTok=null;idExp=0;save('acct',null);showAcct('')}
 let acctBusy=false,deleting=false;
@@ -2092,9 +2172,9 @@ if(handy.app)$('bkfile').accept='*/*';
 $('bkload').onclick=()=>$('bkfile').click();
 $('bkfile').onchange=e=>{const f=e.target.files[0];if(f)restoreBackup(f).finally(()=>{e.target.value=''})};
 showAcct();
-function start(){splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
+function start(){started=ready();runs++;splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
-if(!keys)setView('settings');
+if(!ready())setView('settings');
 const EYE={
  on:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9.1 9.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'};
