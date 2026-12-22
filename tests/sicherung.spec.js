@@ -91,15 +91,15 @@ test('Ungültige Dateien ändern nichts',async({device})=>{
 
 test('Voller Speicher beim Wiederherstellen: alles bleibt wie vorher',async({device})=>{
  const page=await device({keys:null,storage:STORE}),{text}=await saveFile(page),j=JSON.parse(text);
- j.data.pos=[];
+ j.data.pos=[];j.data.watch=[];
  const before=await state(page);
  await page.evaluate(()=>{
-  const set=Storage.prototype.setItem;let once=true;
-  Storage.prototype.setItem=function(k,v){if(k==='hist'&&once){once=false;throw new DOMException('voll','QuotaExceededError')}return set.call(this,k,v)};
+  const set=Storage.prototype.setItem;let once=2; // auch der zweite Versuch nach dem Löschen der Suchliste scheitert
+  Storage.prototype.setItem=function(k,v){if(k==='watch'&&once-->0){throw new DOMException('voll','QuotaExceededError')}return set.call(this,k,v)};
  });
  await pickFile(page,j);
  await answer(page,'Ersetzen');
- await expect(msg(page)).toContainText('nicht genug Speicher');
+ await expect(msg(page)).toContainText('Speicher des Browsers ist voll');
  expect(await state(page)).toBe(before);
 });
 
@@ -116,12 +116,12 @@ test('Vor dem Ersetzen lässt sich der jetzige Stand sichern',async({device})=>{
 
 test('Zwei Rückfragen erscheinen nacheinander',async({device})=>{
  const page=await device({keys:null});
- await page.evaluate(()=>{window.answers=[];ask('Erste','','A','B').then(x=>answers.push('1'+x));ask('Zweite','','A','B').then(x=>answers.push('2'+x))});
+ await page.evaluate(()=>{window.picked=[];ask('Erste','','A','B').then(x=>picked.push('1'+x));ask('Zweite','','A','B').then(x=>picked.push('2'+x))});
  await expect(page.locator('#askt')).toHaveText('Erste');
  await answer(page,'A');
  await expect(page.locator('#askt')).toHaveText('Zweite');
  await answer(page,'B');
- await expect.poll(()=>page.evaluate(()=>answers)).toEqual(['1a','2b']);
+ await expect.poll(()=>page.evaluate(()=>picked)).toEqual(['1a','2b']);
 });
 
 test('Mit Konto ersetzt die Sicherung auch den Stand im Konto',async({device})=>{
@@ -144,4 +144,39 @@ test('Mit Konto ersetzt die Sicherung auch den Stand im Konto',async({device})=>
  await page.evaluate(()=>sync(true));
  expect(await local(page,'watch')).toEqual(STORE.watch);
  expect(await stored(uid,'hist')).toEqual(data.hist);
+});
+
+test('Wiederherstellen in einem Tab erscheint im anderen und wird dort nicht überschrieben',async({device})=>{
+ const a=await device({keys:null,storage:STORE}),{text}=await saveFile(a),j=JSON.parse(text);
+ j.data.pos=[AAPL];j.data.watch=[];
+ const b=await a.context().newPage();
+ await b.goto('/index.html');
+ await restore(a,j);
+ await expect(b.locator('#list')).not.toContainText('Berkshire');
+ await b.evaluate(()=>{refresh();savePos();saveWatch()});
+ expect(await local(a,'pos')).toEqual([AAPL]);
+ expect(await local(a,'watch')).toEqual([]);
+});
+
+test('Änderung eines anderen Geräts geht beim Wiederherstellen nicht still verloren',async({device})=>{
+ test.skip(!FIRESTORE,'Firestore-Emulator läuft nicht: bitte mit „npm test“ starten');
+ const login=async(p,create)=>{
+  await settings(p);
+  await p.locator('#login [name=email]').fill('zwei@example.com');
+  await p.locator('#login [name=pw]').fill('geheim-123');
+  await p.getByRole('button',{name:create?'Neues Konto anlegen':'Anmelden',exact:true}).click();
+  await expect(p.locator('#acctstate')).toContainText('Abgeglichen um');
+ };
+ const MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:3,buy:100};
+ const a=await device({keys:null,storage:{pos:[AAPL,BRK]}});
+ await login(a,true);
+ const {uid}=await local(a,'acct'),{text}=await saveFile(a);
+ const b=await device({keys:null});
+ await login(b);
+ // a löscht BRK.B, danach legt b eine neue Aktie an, die a noch nicht kennt
+ await a.evaluate(async()=>{pos=pos.filter(p=>p.sym!=='BRK.B');savePos();await sync()});
+ await b.evaluate(async()=>{await sync()});
+ await b.evaluate(async m=>{pos=[...pos,m];savePos();await sync()},MSFT);
+ await restore(a,text);
+ await expect.poll(async()=>(await stored(uid)).filter(p=>p.sym).map(p=>p.sym).sort()).toEqual(['AAPL','BRK.B','MSFT']);
 });
