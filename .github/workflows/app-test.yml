@@ -29,6 +29,8 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
+      # Hilfs-App, mit der Playwright Android-Dialoge außerhalb der App bedient
+      - run: npx playwright install android
       - run: npm run app:sync
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: android
@@ -64,6 +66,7 @@ jobs:
       - name: Bilder verkleinert ins Protokoll schreiben
         if: always()
         run: |
+          command -v convert >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null
           for f in test-results/bilder/*.png; do
             [ -f "$f" ] || continue
             echo "BILD $(basename "$f" .png) $(convert "$f" -resize 360x -quality 60 jpg:- | base64 -w0)"

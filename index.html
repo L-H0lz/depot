@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Depot</title>
 <script src="lightweight-charts-4.2.3.js"></script>
+<script src="handy-1.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
@@ -91,6 +92,10 @@ textarea{resize:vertical;font-size:.8rem}
 #warn button{padding:6px 12px;font-size:.8rem;margin:6px 6px 0 0}
 #splitbox{margin:8px 0 12px;padding:12px;border:1px solid #c98a12;border-radius:12px}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
+/* Nur in der Handy-App: Inhalt nie unter Statusleiste, Navigationsleiste oder Kameraloch, auch quer; Dialoge bleiben bei offener Tastatur scrollbar */
+.app body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.app body::before{content:"";position:fixed;inset:0 0 auto;z-index:15;height:env(safe-area-inset-top);background:var(--bg)}
+.app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 </style>
 </head>
 <body>
@@ -476,11 +481,7 @@ function showWarn(){
  if(failed.size)p('Nicht gespeichert: '+names([...failed])+'. '+(isLocked([...failed][0])?'Der beschädigte Eintrag ist noch nicht gesichert.':FULL));
  if(damaged.length){
   p('Gespeicherte Daten waren beschädigt: '+names(damaged.map(d=>d.k))+'. Lesbare Einträge wurden übernommen, das Original ist aufgehoben.'+(damaged.some(d=>!d.id)?' Für eine Kopie fehlt Speicherplatz. Bitte lade das Original herunter und lösche es danach hier, vorher kann nichts Neues gespeichert werden.':''));
-  btn('Original herunterladen',()=>{
-   const a=document.createElement('a');
-   a.href=URL.createObjectURL(new Blob([damaged.map(d=>d.k+'\n'+d.raw).join('\n\n')],{type:'text/plain'}));
-   a.download='depot-beschaedigte-daten.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
-  });
+  btn('Original herunterladen',()=>handy.saveFile('depot-beschaedigte-daten.txt',damaged.map(d=>d.k+'\n'+d.raw).join('\n\n'),'text/plain').catch(()=>alert('Die Datei konnte nicht gespeichert werden.')));
   btn('Original löschen',()=>{
    if(!confirm('Die beschädigten Originaldaten endgültig löschen? Deine aktuellen Daten bleiben.'))return;
    const l=damaged;damaged=[];
@@ -840,15 +841,23 @@ function zoom(f){
 }
 $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden){saveView();saveHView();savePrices();return}
+let awayAt=0;
+function leave(){awayAt||=Date.now();saveView();saveHView();savePrices()}
+function comeBack(){
+ // Die Handy-App meldet Weggehen und Rückkehr doppelt, über Android und über den Browserteil
+ if(handy.app&&!awayAt)return;
+ const away=awayAt?Date.now()-awayAt:0;
+ awayAt=0;
  refresh();
  // Zurück in der App: sofort frische Kurse und eine lebende Verbindung
  loadPrices();loadClock();sync();
  if(Date.now()-rateTry>36e5)loadRate();
  if(view==='chart')loadBars(false);
- if(!stream?.alive())connect();
-});
+ // Android legt die App im Hintergrund schlafen; die Verbindung kann danach tot sein, obwohl sie noch als offen gilt
+ if(!stream?.alive()||handy.app&&away>6e4)connect();
+}
+document.addEventListener('visibilitychange',()=>document.hidden?leave():comeBack());
+handy.onAway(leave,comeBack);
 addEventListener('pagehide',()=>{saveView();saveHView();savePrices()});
 addEventListener('offline',showStatus);
 // Internet wieder da: nicht erst auf den nächsten Takt warten
@@ -1581,6 +1590,20 @@ $('watchbtn').onclick=()=>{
  backTo='home';setView('watch');
 };
 addEventListener('popstate',goBack);
+// Zurück-Taste der Handy-App: schließt immer nur das Oberste. false = nichts mehr offen, die App geht in den Hintergrund
+handy.onBack(()=>{
+ if(askOpen){
+  // Rückfragen ohne „Abbrechen“ (Abgleich zweier Geräte) brauchen eine Antwort und bleiben offen
+  if($('askc').hidden||$('askc').textContent!=='Abbrechen')return false;
+  $('askc').click();return true;
+ }
+ if(!$('modal').hidden){closeAdd();return true}
+ if($('q').value){$('q').value='';$('results').innerHTML='';return true}
+ if(view==='chart'&&FORMS.some(f=>!$(f).hidden)){showForm(null);return true}
+ if(view==='home')return false;
+ if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
+ return true;
+});
 $('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
 $('q').oninput=showResults;
@@ -2127,15 +2150,10 @@ async function saveBackup(){
  refresh();
  const {text,lost}=makeBackup(),name='depot-sicherung-'+today()+'.json';
  const extra=lost?' Achtung: '+lost+(lost===1?' beschädigter Eintrag fehlt':' beschädigte Einträge fehlen')+' darin.':'';
- // Als App auf dem iPhone-Startbildschirm klappt der normale Download nicht zuverlässig, dort das Teilen-Menü nutzen („In Dateien sichern“)
- if(navigator.standalone){
-  const files=[new File([text],name,{type:'application/json'})];
-  if(navigator.canShare?.({files}))try{await navigator.share({files});bkNote('Sicherung übergeben.'+extra);return}
-  catch(e){if(e.name==='AbortError'){bkNote('Sichern abgebrochen.');return}}
- }
- const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
- a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),6e4);
+ let how;try{how=await handy.saveFile(name,text,'application/json')}catch{bkNote('Die Sicherung konnte nicht gespeichert werden. Bitte einen anderen Ort wählen.');return}
+ if(how==='abgebrochen'){bkNote('Sichern abgebrochen.');return}
+ if(how==='geteilt'){bkNote('Sicherung übergeben.'+extra);return}
+ if(how==='gespeichert'){bkNote('Sicherung gespeichert.'+extra);return}
  bkNote('Sicherung „'+name+'“ erstellt.'+extra);
 }
 async function restoreBackup(file){
@@ -2155,6 +2173,8 @@ async function restoreBackup(file){
  }catch(e){bkNote(e.message)}
 }
 $('bksave').onclick=saveBackup;
+// Android graut Sicherungen sonst aus, wenn die Dateiverwaltung sie nicht als JSON erkennt; geprüft wird der Inhalt ohnehin
+if(handy.app)$('bkfile').accept='*/*';
 $('bkload').onclick=()=>$('bkfile').click();
 $('bkfile').onchange=e=>{const f=e.target.files[0];if(f)restoreBackup(f).finally(()=>{e.target.value=''})};
 showAcct();
