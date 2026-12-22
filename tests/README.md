@@ -11,6 +11,7 @@ npm ci
 npx playwright install chromium   # einmalig
 npm test                          # alles
 npm run test:app                  # nur App, Zahleneingabe und Offline-Start, ohne Java
+npm run test:android              # gebaute App in einem laufenden Android-Emulator (tests-android/)
 ```
 
 Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Regeln muss der Emulator laufen:
