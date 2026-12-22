@@ -130,7 +130,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
-<small>Im Konto gespeichert werden deine Positionen mit Stückzahl, Kaufkurs und Kursziel. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
+<small>Im Konto gespeichert werden deine Positionen, die Watchlist und der Depotverlauf. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
 </form>
 <div id="acct" hidden>
 <p id="acctmail"></p>
@@ -140,7 +140,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <form id="delform" hidden>
 <input name="pw" type="password" placeholder="Passwort zur Bestätigung" aria-label="Passwort zur Bestätigung" autocomplete="current-password" required>
 <button>Konto endgültig löschen</button>
-<small>Löscht das Konto und die dort gespeicherten Positionen. Auf diesem Gerät bleiben sie erhalten.</small>
+<small>Löscht das Konto mit allen dort gespeicherten Daten. Auf diesem Gerät bleiben sie erhalten.</small>
 </form>
 </div>
 <p id="acctmsg" role="status"></p>
@@ -197,6 +197,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <p id="askx"></p>
 <button id="aska" type="button"></button>
 <button id="askb" type="button"></button>
+<button id="askc" type="button" hidden></button>
 </div>
 </div>
 <script>
@@ -527,7 +528,7 @@ function record(v,c){
  lastRec=now;
  const pt={t:slot,v:Math.round(v*100)/100,c:Math.round(c*100)/100,o:now};
  hist=compact(l&&l.t===slot?[...hist.slice(0,-1),pt]:[...hist,pt]);
- save('hist',hist);drawHist(false);
+ save('hist',hist);drawHist(false);histChanged();
 }
 // Lücken (App war zu) schließen: 10-Minuten-Kurse der Positionen holen und den Depotwert nachrechnen.
 // Nur dort, wo der Einstand an beiden Rändern der Lücke gleich ist (Bestand unverändert). Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
@@ -565,7 +566,7 @@ async function backfill(){
  if(!add.length)return;
  const have=new Set(hist.map(p=>p.t));
  hist=compact([...hist,...add.filter(p=>!have.has(p.t))].sort((x,y)=>x.t-y.t));
- save('hist',hist);drawHist(false);
+ save('hist',hist);drawHist(false);histChanged();
 }
 function maybeBackfill(){
  if(Date.now()-lastBackfill<3e5)return;
@@ -790,7 +791,7 @@ function render(){
  for(const w of sortedWatch()){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
   wrows.push({p:w,sub:'',right:ok?eurRaw(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',onDel:()=>{
-   watch=watch.filter(x=>x!==w);save('watch',watch);
+   watch=watch.filter(x=>x!==w);save('watch',watch);syncSoon();
    if(sym===w.sym){sym=null;loadBars(true)}
    render();subscribe();
   }});
@@ -835,7 +836,7 @@ async function addWatch(raw){
  if(watch.some(w=>w.sym===s)){alert(s+' steht schon auf der Watchlist.');return false}
  const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
  if(name===null){alert('Alpaca kennt den Ticker '+s+' nicht.');return false}
- watch.push({sym:s,name});save('watch',watch);
+ watch.push({sym:s,name});save('watch',watch);syncSoon();
  render();loadPrices();subscribe();
  return true;
 }
@@ -898,8 +899,9 @@ const saveSync=()=>save('sync',syncSt);
 function savePos(){
  save('pos',pos);gen++;
  syncSt.dirty=true;saveSync();
- clearTimeout(syncTimer);syncTimer=setTimeout(sync,400);
+ syncSoon();
 }
+function syncSoon(){clearTimeout(syncTimer);syncTimer=setTimeout(sync,400)}
 const ERR={EMAIL_EXISTS:'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',INVALID_LOGIN_CREDENTIALS:'E-Mail oder Passwort stimmt nicht.',EMAIL_NOT_FOUND:'E-Mail oder Passwort stimmt nicht.',INVALID_PASSWORD:'E-Mail oder Passwort stimmt nicht.',INVALID_EMAIL:'Diese E-Mail-Adresse ist ungültig.',WEAK_PASSWORD:'Das Passwort ist zu schwach.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'Das Passwort erfüllt die Vorgaben deines Firebase-Projekts nicht.',TOO_MANY_ATTEMPTS_TRY_LATER:'Zu viele Versuche. Bitte später noch einmal.',USER_DISABLED:'Dieses Konto ist gesperrt.',OPERATION_NOT_ALLOWED:'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht aktiviert.',ADMIN_ONLY_OPERATION:'Neue Konten sind in deinem Firebase-Projekt abgeschaltet.',CONFIGURATION_NOT_FOUND:'In Firebase ist „Authentication“ noch nicht eingerichtet.',API_KEY_INVALID:'Der Firebase-Schlüssel stimmt nicht.',PERMISSION_DENIED:'Firebase verweigert den Zugriff. Bitte die Firestore-Regeln prüfen.',NOT_FOUND:'In Firebase ist noch keine Firestore-Datenbank angelegt.',RESOURCE_EXHAUSTED:'Das kostenlose Firebase-Kontingent ist für heute verbraucht.'};
 async function call(url,opt){
  let r,j;
@@ -925,11 +927,11 @@ async function token(){
   throw e;
  }
 }
-const docUrl=()=>'https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(fb.projectId)+'/databases/(default)/documents/users/'+encodeURIComponent(acct.uid);
-async function doc(method,query,body){
+const docUrl=sub=>'https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(fb.projectId)+'/databases/(default)/documents/users/'+encodeURIComponent(acct.uid)+(sub?'/data/'+sub:'');
+async function doc(method,query,body,sub){
  const h={Authorization:'Bearer '+await token()};
  if(body)h['Content-Type']='application/json';
- return call(docUrl()+(query||''),{method,headers:h,body:body&&JSON.stringify(body)});
+ return call(docUrl(sub)+(query||''),{method,headers:h,body:body&&JSON.stringify(body)});
 }
 // Nur gültige Einträge übernehmen, egal was gespeichert ist
 function cleanPos(a){
@@ -939,10 +941,10 @@ function cleanPos(a){
 }
 const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
 const countTxt=a=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'');
-function ask(title,text,a,b){
- $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;
+function ask(title,text,a,b,c){
+ $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;$('askc').textContent=c||'';$('askc').hidden=!c;
  $('ask').hidden=false;$('aska').focus();
- return new Promise(ok=>{const end=v=>()=>{$('ask').hidden=true;ok(v)};$('aska').onclick=end('a');$('askb').onclick=end('b')});
+ return new Promise(ok=>{const end=v=>()=>{$('ask').hidden=true;ok(v)};$('aska').onclick=end('a');$('askb').onclick=end('b');$('askc').onclick=end('c')});
 }
 async function upload(cur){
  const g=gen,who=acct;
@@ -966,6 +968,7 @@ async function syncOnce(){
  const foreign=syncSt.uid&&syncSt.uid!==who.uid,first=syncSt.uid!==who.uid;
  if(!d){
   if(foreign&&pos.length&&await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten')==='b'){pos=[];gen++;save('pos',pos);render();subscribe()}
+  else if(foreign&&pos.length){ex.uid=null;saveEx()}
   return upload(null);
  }
  let list;try{list=cleanPos(JSON.parse(d.fields.pos.stringValue))}catch{throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.')}
@@ -976,9 +979,77 @@ async function syncOnce(){
  if(first&&!foreign&&!list.length)return upload(t);
  const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list)+'. Auf diesem Gerät: '+countTxt(pos)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
  if(acct!==who)return;
+ if(pickd==='b'&&foreign){ex.uid=null;saveEx()}
  return pickd==='a'?takeRemote(list,t):upload(t);
 }
-async function sync(){
+// ---------- Watchlist und Depotverlauf im Konto: werden zusammengeführt, ohne nachzufragen ----------
+// ex: uid = Konto, zu dem beide gehören; w = Watchlist beim letzten Abgleich (erkennt, was seither gelöscht wurde); h = letzter Abgleich des Verlaufs
+let ex=load('syncx',{uid:null,w:[],h:0}),exNote='',histTimer=0;
+const saveEx=()=>save('syncx',ex);
+const HIST_EVERY=6e5;
+function histChanged(){
+ if(!acct||histTimer)return;
+ histTimer=setTimeout(()=>{histTimer=0;sync()},Math.max(8e3,ex.h+HIST_EVERY-Date.now()));
+}
+async function getSub(sub){
+ try{const d=await doc('GET','',null,sub);return{t:d.updateTime,v:JSON.parse(d.fields.json.stringValue)}}
+ catch(e){if(e.http===404&&/\/documents\//.test(e.raw))return null;throw e}
+}
+const putSub=(sub,cur,v)=>doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur.t):'exists=false'),{fields:{json:{stringValue:JSON.stringify(v)}}},sub);
+function cleanWatch(a){
+ const seen=new Set();
+ return(Array.isArray(a)?a:[]).filter(w=>w&&typeof w.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(w.sym)&&!seen.has(w.sym)&&seen.add(w.sym)).map(w=>({sym:w.sym,name:typeof w.name==='string'?w.name:''}));
+}
+// Verlauf wird platzsparend als [Zeit in s, Wert, Einstand] gespeichert
+const packHist=h=>h.map(p=>[Math.round(p.t/1e3),p.v,p.c]);
+const unpackHist=a=>(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&x.length>2&&x.every(n=>typeof n==='number'&&isFinite(n)&&n>=0)).map(x=>({t:x[0]*1e3,v:x[1],c:x[2]}));
+async function syncWatch(who){
+ const d=await getSub('watch');
+ if(acct!==who)return;
+ if(ex.uid&&ex.uid!==who.uid){watch=[];hist=[];save('watch',watch);save('hist',hist);render();subscribe();ex={uid:who.uid,w:[],h:0};drawHist(true)}
+ const remote=cleanWatch(d?.v),base=new Set(d&&ex.uid===who.uid?ex.w:[]),here=new Map(watch.map(w=>[w.sym,w])),there=new Set(remote.map(w=>w.sym));
+ const merged=[...remote.filter(w=>here.has(w.sym)||!base.has(w.sym)).map(w=>({sym:w.sym,name:w.name||here.get(w.sym)?.name||''})),...cleanWatch(watch).filter(w=>!there.has(w.sym)&&!base.has(w.sym))];
+ const was=JSON.stringify(cleanWatch(watch)),now=JSON.stringify(merged);
+ if(ex.uid!==who.uid)ex={uid:who.uid,w:[],h:0};
+ if(was!==now){watch=merged;save('watch',watch);render();loadPrices();subscribe()}
+ if(!d||JSON.stringify(remote)!==now){await putSub('watch',d,merged);if(acct!==who)return}
+ ex.w=merged.map(w=>w.sym);saveEx();
+}
+async function syncHist(who){
+ const d=await getSub('hist');
+ if(acct!==who)return;
+ let remote=unpackHist(d?.v),by=new Map(remote.map(p=>[p.t,p]));
+ // Erster Abgleich dieses Geräts mit eigenem, abweichendem Verlauf: nicht ungefragt vermischen
+ if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3))){
+  const since=h=>h.length+(h.length===1?' Punkt':' Punkte')+' seit '+new Date(h[0].t).toLocaleDateString('de-DE');
+  const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen');
+  if(acct!==who)return;
+  if(c==='a'){hist=remote;save('hist',hist);drawHist(true)}
+  if(c==='b')by=new Map();
+ }
+ // Gleicher Zeitpunkt auf zwei Geräten: der Wert im Konto gilt, außer der Punkt wird hier gerade erst gemessen
+ const last=hist[hist.length-1];
+ for(const p of hist){const t=Math.round(p.t/1e3)*1e3;if(!by.has(t)||p===last&&p.o)by.set(t,{...p,t})}
+ const merged=compact([...by.values()]),empty=!hist.length;
+ if(JSON.stringify(packHist(merged))!==JSON.stringify(packHist(hist))){hist=merged;save('hist',hist);drawHist(empty)}
+ if(JSON.stringify(packHist(merged))!==JSON.stringify(packHist(remote)))await putSub('hist',d,packHist(merged));
+ if(acct!==who)return;
+ ex.h=Date.now();saveEx();
+}
+async function syncExtras(force){
+ const who=acct;
+ if(!who)return;
+ try{
+  await syncWatch(who);
+  if(acct===who&&(force||Date.now()-ex.h>=HIST_EVERY))await syncHist(who);
+  exNote='';
+ }catch(e){
+  if(e.code!=='PERMISSION_DENIED')throw e;
+  exNote=' Watchlist und Depotverlauf noch nicht: Dafür fehlen die neuen Regeln in Firebase.';
+ }
+}
+async function sync(force){
+ force=force===true;
  if(!fb||!acct||deleting)return;
  if(syncing){again=true;return}
  syncing=true;showAcct('Wird abgeglichen …');
@@ -986,11 +1057,11 @@ async function sync(){
  try{
   do{
    again=false;
-   try{await syncOnce()}
+   try{await syncOnce();await syncExtras(force)}
    // Ein anderes Gerät war schneller: neu lesen und neu entscheiden
    catch(e){if(/^(FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED)$/.test(e.code)&&tries<3)again=true;else throw e}
   }while(again&&acct&&++tries<5);
-  msg='Abgeglichen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+  msg='Abgeglichen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.'+exNote;
  }catch(e){
   if(e.code==='LOGIN')note(e.message);
   msg=e.code==='STALE'?'':'Nicht abgeglichen: '+e.message+(syncSt.dirty?' Änderungen sind auf diesem Gerät gespeichert.':'');
@@ -1033,12 +1104,12 @@ $('pwreset').onclick=()=>{
 };
 $('fbreset').hidden=!!FB_DEFAULT.apiKey;
 $('fbreset').onclick=()=>{fb=null;save('fb',null);note('');showAcct()};
-$('syncnow').onclick=()=>sync();
+$('syncnow').onclick=()=>sync(true);
 $('logout').onclick=async()=>{
- if(syncSt.dirty)await sync();
+ await sync(true);
  if(!acct)return;
  if(syncSt.dirty&&!confirm('Deine letzten Änderungen sind noch nicht im Konto. Trotzdem abmelden?'))return;
- signOut();note('Abgemeldet. Deine Positionen bleiben auf diesem Gerät.');
+ signOut();note('Abgemeldet. Deine Daten bleiben auf diesem Gerät.');
 };
 $('delopen').onclick=()=>{$('delform').hidden=!$('delform').hidden};
 $('delform').onsubmit=e=>{
@@ -1047,10 +1118,12 @@ $('delform').onsubmit=e=>{
   const f=$('delform');
   setTok(await idp('signInWithPassword',{email:acct.email,password:f.elements.pw.value,returnSecureToken:true}));
   deleting=true;
-  try{await doc('DELETE');await idp('delete',{idToken:idTok})}finally{deleting=false}
+  try{
+   for(const n of ['watch','hist'])await doc('DELETE','',null,n).catch(e=>{if(e.code!=='PERMISSION_DENIED')throw e});
+   await doc('DELETE');await idp('delete',{idToken:idTok})}finally{deleting=false}
   f.reset();f.hidden=true;
-  syncSt={uid:null,t:null,dirty:false};saveSync();signOut();
-  return'Konto gelöscht. Deine Positionen sind noch auf diesem Gerät.';
+  syncSt={uid:null,t:null,dirty:false};saveSync();ex={uid:null,w:[],h:0};saveEx();signOut();
+  return'Konto gelöscht. Deine Daten sind noch auf diesem Gerät.';
  });
 };
 $('fbform').onsubmit=e=>{

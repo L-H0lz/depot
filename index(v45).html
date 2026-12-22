@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Depot">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Depot</title>
+<script src="lightweight-charts-4.2.3.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:2.3rem;margin:0;letter-spacing:-.02em}
+h2{font-size:1rem;margin:24px 0 8px}
+p{margin:4px 0}small{color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}
+#chart{height:52vh;min-height:300px;background:var(--card);border-radius:8px;overflow:hidden;touch-action:none;margin-right:28px}
+#wrap{position:relative}
+#cmsg{position:absolute;inset:40% 100px auto 16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
+/* Rahmen 43 × 36 px; die Tippflächen reichen unsichtbar darüber hinaus */
+#zoom{position:absolute;left:10px;bottom:38px;z-index:5;width:65px;height:36px;display:grid;grid-template:1fr 1fr/22px 19px 22px;grid-auto-flow:column;border:1px solid var(--line);border-radius:4px;background:var(--card);opacity:.7;touch-action:manipulation}
+#zoom button{position:relative;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;font-size:16px;line-height:17px}
+#zoom button::after{content:"";position:absolute}
+#zoom #reset{grid-row:span 2;font-size:18px;line-height:34px}
+#reset::after{inset:-4px 0 -4px -8px}
+#mode{grid-row:span 2}
+#zoom button svg{display:block;margin:auto}
+#mode::after{inset:-4px -8px -4px 0}
+#zin::after{inset:-4px -8px 0 0}
+#zout::after{inset:0 -8px -4px 0}
+#tv-attr-logo{top:8px!important;bottom:auto!important}
+#tfs{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;margin:8px 0}
+#tfs button{padding:4px 8px;font-size:.72rem;white-space:nowrap}
+#chart{border:1px solid var(--line)}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;min-width:0}
+button{border-radius:999px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.row .pick{flex:1;display:flex;justify-content:space-between;gap:8px;background:none;border:0;text-align:left;padding:12px 4px}
+.row .pick span{min-width:0}
+.row .pick span:last-child{text-align:right;flex-shrink:0}
+.row .del{background:none;border:0;color:var(--mute);padding:10px 6px}
+.row .sb{font-size:.77rem}
+.row .rt{font-size:.92rem}
+.row .rt small{font-size:.77rem}
+form{display:grid;gap:8px}
+#hr{display:flex;gap:3px;margin-bottom:8px}
+#hr button{padding:4px 8px;font-size:.72rem}
+#hwrap{position:relative}
+#htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
+#hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#sort,#wsort{width:100%;margin-bottom:8px}
+[hidden]{display:none!important}
+/* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
+.bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
+#posinfo{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#posinfo b{font-weight:600;text-align:right;white-space:nowrap}
+#posinfo>span{color:var(--mute)}
+.logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
+#acctmsg{color:var(--mute);min-height:1.4em}
+textarea{resize:vertical;font-size:.8rem}
+.sh{font-size:.95rem;margin:20px 0 8px}
+#addbtn{display:grid;place-items:center;margin:8px 0 0;width:44px;height:44px;padding:0}
+#modal,#ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
+#modal .card,#ask .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
+#modal h2,#ask h2{margin:0 0 4px}
+#top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+#q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
+#totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#homebtn,#watchbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:grid;place-items:center}
+#results{margin-bottom:4px}
+#histbox{margin-top:8px}
+#results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
+#results p{margin:4px 0}
+#acts{display:flex;gap:6px;margin:6px 0 8px}
+#acts button{flex:1}
+summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<div id="top"><button id="homebtn" type="button" aria-label="Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
+<input id="q" type="search" placeholder="Aktie suchen" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+<button id="watchbtn" type="button" aria-label="Watchlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
+<button id="setbtn" type="button" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+<div id="results"></div>
+<div id="homeview">
+<small>Depotwert</small>
+<div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
+<p id="pl"></p>
+<p><small id="status">Noch nicht verbunden</small></p>
+<p><small id="market"></small></p>
+
+<div id="histbox">
+<div id="hr"></div>
+<div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
+<p><small id="hnote"></small></p>
+<p><small id="hlegend"></small></p>
+</div>
+
+<details id="posbox" open>
+<summary>Positionen</summary>
+<select id="sort" aria-label="Sortierung"><option value="wert">Sortiert nach Wert</option><option value="gewinn">Sortiert nach Gewinn %</option><option value="heute">Sortiert nach Heute %</option><option value="name">Sortiert nach Name</option></select>
+<div id="list"></div>
+<button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</details>
+</div>
+<div id="settingsview" hidden>
+<h2>Einstellungen</h2>
+<h3 class="sh">Konto</h3>
+<form id="fbform" hidden>
+<textarea name="cfg" rows="4" placeholder="firebaseConfig hier einfügen" aria-label="Firebase-Konfiguration" autocomplete="off" spellcheck="false" required></textarea>
+<button>Konto-Dienst verbinden</button>
+<small>Einmalig nötig: den Block „firebaseConfig“ aus deinem Firebase-Projekt einfügen.</small>
+</form>
+<form id="login" hidden>
+<input name="email" type="email" placeholder="E-Mail" aria-label="E-Mail" autocomplete="username" required>
+<input name="pw" type="password" placeholder="Passwort (mindestens 8 Zeichen)" aria-label="Passwort" autocomplete="current-password" minlength="8" required>
+<button name="in">Anmelden</button>
+<button name="up" id="signup" type="button">Neues Konto anlegen</button>
+<div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
+<small>Im Konto gespeichert werden deine Positionen mit Stückzahl, Kaufkurs und Kursziel. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
+</form>
+<div id="acct" hidden>
+<p id="acctmail"></p>
+<p><small id="acctstate"></small></p>
+<div class="two"><button id="syncnow" type="button">Jetzt abgleichen</button><button id="logout" type="button">Abmelden</button></div>
+<button id="delopen" type="button" class="link">Konto löschen</button>
+<form id="delform" hidden>
+<input name="pw" type="password" placeholder="Passwort zur Bestätigung" aria-label="Passwort zur Bestätigung" autocomplete="current-password" required>
+<button>Konto endgültig löschen</button>
+<small>Löscht das Konto und die dort gespeicherten Positionen. Auf diesem Gerät bleiben sie erhalten.</small>
+</form>
+</div>
+<p id="acctmsg" role="status"></p>
+<h3 class="sh">Alpaca-Zugang</h3>
+<form id="keys">
+<input name="key" placeholder="API Key ID (Paper)" autocomplete="off" required>
+<input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
+<button>Zugang speichern</button>
+<small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
+</form>
+<h3 class="sh">Firmenlogos</h3>
+<form id="lform">
+<input name="lkey" placeholder="Logo.dev Schlüssel (pk_…), optional" autocomplete="off">
+<button>Logo-Schlüssel speichern</button>
+<small>Für Firmenlogos. Den öffentlichen Schlüssel (pk_) verwenden, nie den geheimen (sk_). Leer speichern schaltet die Logos ab.</small>
+</form>
+</div>
+<div id="watchview" hidden>
+<h2>Watchlist</h2>
+<select id="wsort" aria-label="Sortierung der Watchlist"><option value="neu">Zuletzt hinzugefügt</option><option value="abc">Alphabet</option><option value="wert_ab">Wert (absteigend)</option><option value="wert_auf">Wert (aufsteigend)</option><option value="aenderung">Größte Veränderung (24 h)</option></select>
+<div id="wlist"></div>
+</div>
+<div id="chartview" hidden>
+<div id="titlerow"><h2 id="title">Chart</h2><button id="eyebtn2" type="button"></button></div>
+<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
+<form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
+<div id="tfs"></div>
+<div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
+<div id="posinfo" hidden></div>
+<form id="goal" hidden style="grid-template-columns:1fr auto auto;margin-top:8px">
+<input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
+<select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
+<button>Ziel speichern</button>
+</form>
+
+</div>
+</main>
+<div id="modal" hidden>
+<div class="card" role="dialog" aria-label="Position hinzufügen">
+<h2>Position hinzufügen</h2>
+<form id="add">
+<input name="sym" placeholder="US-Kürzel, z. B. AAPL" autocapitalize="characters" autocomplete="off" required>
+<input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
+<input name="buy" placeholder="Kaufkurs je Aktie in €" inputmode="decimal" required>
+<button>Position speichern</button>
+<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Zum Korrigieren die Position erst mit ✕ löschen.</small>
+</form>
+<button id="cancel" type="button">Abbrechen</button>
+</div>
+</div>
+<div id="ask" hidden>
+<div class="card" role="dialog" aria-modal="true" aria-labelledby="askt">
+<h2 id="askt"></h2>
+<p id="askx"></p>
+<button id="aska" type="button"></button>
+<button id="askb" type="button"></button>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus('Speichern nicht möglich (privater Modus?)')}};
+// [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
+const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
+let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
+if(!TFS[tf])tf=1;
+let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',null),ws,seq=0;
+
+let clock=null;
+async function loadClock(){
+ if(keys){
+  try{
+   const r=await fetch('https://paper-api.alpaca.markets/v2/clock',auth());
+   if(r.ok)clock=await r.json();
+  }catch{}
+ }
+ showMarket();
+}
+function showMarket(){
+ const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
+ const g=t=>f.find(x=>x.type===t).value;
+ const mins=(+g('hour')%24)*60+ +g('minute'),weekday=!['Sat','Sun'].includes(g('weekday'));
+ const hm=iso=>new Date(iso).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ const day=iso=>new Date(iso).toLocaleDateString('de-DE',{weekday:'short'});
+ const open=clock?clock.is_open:weekday&&mins>=570&&mins<960;
+ const dot=c=>`<span style="color:${c}">●</span> `;
+ let h;
+ if(open)h=dot('var(--up)')+'US-Börse geöffnet'+(clock?', bis '+hm(clock.next_close)+' Uhr':'');
+ else{
+  const ext=weekday?(mins>=240&&mins<570?'Vorbörse':mins>=960&&mins<1200?'Nachbörse':''):'';
+  h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'US-Börse geschlossen';
+  if(clock)h+=', öffnet '+day(clock.next_open)+' '+hm(clock.next_open)+' Uhr';
+ }
+ $('market').innerHTML=h;
+}
+// Fehlermeldungen verschwinden wieder, sobald der nächste Abruf klappt
+let statusErr=false,liveOk=false;
+function setStatus(t,err=true){$('status').textContent=t;statusErr=err}
+function clearStatus(){if(statusErr)setStatus(liveOk?'Live verbunden (IEX)':'Live-Stream wird verbunden …',!liveOk)}
+function chartMsg(t){$('cmsg').textContent=t;$('cmsg').hidden=!t}
+// Gemeinsame Anmeldedaten für alle Alpaca-Abrufe
+const auth=()=>({headers:{'APCA-API-KEY-ID':keys.key,'APCA-API-SECRET-KEY':keys.secret}});
+const eurRaw=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+// Ausgeblendet: der Betrag bleibt im Text, wird aber per Weichzeichner unleserlich gemacht
+const eur=v=>hide?`<span class="bl">${eurRaw(v)}</span>`:eurRaw(v);
+const local=t=>t-new Date(t*1000).getTimezoneOffset()*60;
+
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const UP=css('--up'),DOWN=css('--down'),MUTE=css('--mute');
+const chart=LightweightCharts.createChart($('chart'),{autoSize:true,localization:{locale:'de-DE'}});
+const series=chart.addCandlestickSeries();
+const vol=chart.addHistogramSeries({priceScaleId:'',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+vol.priceScale().applyOptions({scaleMargins:{top:.8,bottom:0}});
+series.priceScale().applyOptions({scaleMargins:{top:.2,bottom:.25}});
+let lineMode=load('line',false);
+const lineSeries=chart.addLineSeries({lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,visible:lineMode});
+// Preisachse und Fadenkreuz-Beschriftung in Euro statt nur als Zahl
+const eurFmt={type:'custom',formatter:eurRaw,minMove:.01};
+series.applyOptions({priceFormat:eurFmt});
+lineSeries.applyOptions({priceFormat:eurFmt});
+function applyMode(){
+ const u=UP,d=DOWN,t='rgba(0,0,0,0)';
+ // Im Linienmodus bleiben die Kerzen unsichtbar im Hintergrund, damit Skala und Linien (Ziel, Kauf) unverändert funktionieren
+ series.applyOptions(lineMode?{upColor:t,downColor:t,wickUpColor:t,wickDownColor:t,borderVisible:false}:{upColor:u,downColor:d,wickUpColor:u,wickDownColor:d,borderVisible:false});
+ lineSeries.applyOptions({visible:lineMode,color:u});
+}
+function theme(){
+ chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+ applyMode();
+}
+chart.applyOptions({rightPriceScale:{minimumWidth:76}});
+// iOS: verhindert, dass eine Zwei-Finger-Geste die Seite bzw. den Tab verkleinert
+for(const ev of ['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+theme();
+
+async function api(path){
+ const r=await fetch('https://data.alpaca.markets/v2/stocks/'+path,auth());
+ if(!r.ok)throw Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status);
+ return r.json();
+}
+// Firmenname zum Ticker: null = Ticker unbekannt, '' = Name gerade nicht abrufbar
+async function lookup(s){
+ if(!keys)return '';
+ try{
+  const r=await fetch('https://paper-api.alpaca.markets/v2/assets/'+s,auth());
+  if(r.status===404)return null;
+  if(!r.ok)return '';
+  return cleanName((await r.json()).name);
+ }catch{return ''}
+}
+async function fillNames(){
+ let n=0;
+ for(const p of [...pos,...watch])if(!p.name){const x=await lookup(p.sym);if(x){p.name=x;n++}}
+ if(!n)return;
+ save('pos',pos);save('watch',watch);render();setTitle();
+}
+let line,buyLine;
+// Zielkurs in €: entweder Prozent über dem Einstand oder fester Betrag
+const targetOf=p=>p?.pct?p.buy*(1+p.pct/100):p?.target;
+function setLine(l,price,o){
+ if(l&&!price){series.removePriceLine(l);return null}
+ if(l){l.applyOptions({price});return l}
+ return price?series.createPriceLine({price,...o}):null;
+}
+function showTarget(){
+ const p=pos.find(x=>x.sym===sym);
+ line=setLine(line,hide?null:targetOf(p),{color:'#c98a12',title:'Ziel'});
+ buyLine=setLine(buyLine,hide?null:p?.buy,{color:MUTE,lineStyle:2,title:'Kauf'});
+}
+function showInput(){
+ const p=pos.find(x=>x.sym===sym),v=p?.pct||p?.target;
+ $('goal').elements.target.value=v?String(v).replace('.',','):'';
+ $('goal').elements.unit.value=p?.pct?'pct':'eur';
+}
+// Liste: nur Kursziel, die Klammer „(+30 % ab Kauf)“ bleibt immer in einer Zeile. Der Abstand zum Ziel steht in der Positionsansicht.
+function goalText(p){
+ const goal=targetOf(p);
+ if(!goal||hide)return '';
+ return `<br><small><span style="white-space:nowrap">Ziel ${eur(goal)}</span>${p.pct?` <span style="white-space:nowrap">(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</span>`:''}</small>`;
+}
+// Positionsansicht: übersichtliche Kennzahlen zur Position inkl. Abstand zum Kursziel
+function updatePosInfo(){
+ const p=pos.find(x=>x.sym===sym),box=$('posinfo');
+ box.hidden=!p;
+ if(!p)return;
+ const px=price[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
+ const row=(l,r)=>`<span>${l}</span><b>${r}</b>`;
+ let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
+ if(goal&&!hide){
+  h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
+  if(ok){const c=px*rate,d=goal-c;h+=row('Noch bis zum Ziel',d>0?`+${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'erreicht ✓')}
+  else h+=row('Noch bis zum Ziel','–');
+ }
+ setHTML(box,h);
+}
+// Firmenlogo über Logo.dev (Ticker-Endpunkt); fehlt ein Logo, wird nichts angezeigt
+const logoFail=new Set();
+function logoImg(sym){
+ if(!logoKey||logoFail.has(sym))return null;
+ const im=new Image();
+ im.className='logo';im.alt='';
+ im.onerror=()=>{logoFail.add(sym);im.remove()};
+ im.src='https://img.logo.dev/ticker/'+encodeURIComponent(sym)+'?token='+encodeURIComponent(logoKey)+'&size=64&format=png&fallback=404';
+ return im;
+}
+function setTitle(){
+ const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
+ $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
+ const im=sym?logoImg(sym):null;
+ if(im)$('title').append(im);
+}
+const asc=a=>a.filter((x,i)=>!i||x.time>a[i-1].time);
+const volPoint=b=>({time:local(b.time),value:b.v,color:(b.c>=b.o?UP:DOWN)+'55'});
+const candle=b=>({time:local(b.time),open:b.o*rate,high:b.h*rate,low:b.l*rate,close:b.c*rate});
+// Ansicht je Position und Intervall: Zeitachse relativ zur neuesten Kerze, Preisbereich nur bei eigenem Zoom
+let views=load('views',{}),shown=null,fixed=null;
+function setFixed(v){
+ fixed=v;
+ series.applyOptions({autoscaleInfoProvider:auto=>fixed?{priceRange:{minValue:fixed[0],maxValue:fixed[1]}}:auto()});
+ series.priceScale().applyOptions({autoScale:true,scaleMargins:{top:.2,bottom:.25}});
+}
+function saveView(){
+ const r=chart.timeScale().getVisibleLogicalRange();
+ if(!shown||!bars.length||!r||$('chart').clientHeight<50)return;
+ const h=$('chart').clientHeight-chart.timeScale().height();
+ const manual=fixed||!series.priceScale().options().autoScale;
+ const hi=series.coordinateToPrice(h*.2),lo=series.coordinateToPrice(h*.75);
+ views[shown]={from:r.from-bars.length,to:r.to-bars.length,price:manual&&hi!==null&&lo!==null?[lo,hi]:null};
+ save('views',views);
+}
+function restoreView(){
+ const v=views[shown];
+ if(!v)return chart.timeScale().fitContent();
+ chart.timeScale().setVisibleLogicalRange({from:v.from+bars.length,to:v.to+bars.length});
+ // Gespeicherten Preisbereich nur nutzen, wenn der aktuelle Kurs darin liegt
+ const c=bars[bars.length-1].c*rate;
+ if(v.price&&c>v.price[0]&&c<v.price[1])setFixed(v.price);
+}
+function draw(){
+ if(!rate||!bars.length)return;
+ series.setData(asc(bars.map(candle)));
+ vol.setData(asc(bars.map(volPoint)));
+ lineSeries.setData(asc(bars.map(b=>({time:local(b.time),value:b.c*rate}))));
+ $('zoom').style.bottom=chart.timeScale().height()+10+'px';
+ const k=sym+'|'+TFS[tf][1];
+ if(shown!==k){shown=k;restoreView()}
+}
+$('reset').onclick=()=>{delete views[shown];save('views',views);setFixed(null);chart.timeScale().fitContent()};
+// Faktor < 1 zoomt hinein; der rechte Rand bleibt stehen
+function zoom(f){
+ const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
+ if(r)ts.setVisibleLogicalRange({from:r.to-Math.max(5,(r.to-r.from)*f),to:r.to});
+}
+$('zin').onclick=()=>zoom(.7);
+$('zout').onclick=()=>zoom(1/.7);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){saveView();saveHView();return}
+ // Zurück in der App: sofort frische Kurse und eine lebende Verbindung
+ loadPrices();loadClock();maybeBackfill();sync();
+ if(view==='chart')loadBars(false);
+ if(!ws||ws.readyState>1)connect();
+});
+addEventListener('pagehide',()=>{saveView();saveHView()});
+
+let barsKey='';
+async function loadBars(fit,full){
+ const n=++seq,[,name,sec,days]=TFS[tf],key=sym+'|'+name;
+ if(fit){setTitle();showInput();showTarget();saveView();shown=null;bars=[];series.setData([]);lineSeries.setData([]);vol.setData([]);setFixed(null);chartMsg('')}
+ if(!keys||!sym)return;
+ // Regelmäßige Aktualisierung: nur die letzten Kerzen holen und anfügen, statt jedes Mal alle 1000
+ const quick=!full&&!fit&&bars.length&&barsKey===key;
+ if(!bars.length)chartMsg('Kurse werden geladen …');
+ const start=days?new Date(Date.now()-days*864e5).toISOString():'2016-01-01';
+ try{
+  const j=await api(`${sym}/bars?timeframe=${name}&start=${start}&limit=${quick?20:1000}&sort=desc&feed=iex&adjustment=split`);
+  if(n!==seq)return;
+  const got=(j.bars||[]).reverse().map(b=>({time:Date.parse(b.t)/1000,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}));
+  if(quick){
+   if(!got.length)return;
+   if(got[0].time>bars[bars.length-1].time)return loadBars(false,true); // Lücke: einmal alles laden
+   bars=[...bars.filter(b=>b.time<got[0].time),...got];
+  }else bars=got;
+  barsKey=key;
+  chart.applyOptions({timeScale:{timeVisible:sec>0}});
+  draw();
+  chartMsg(bars.length?(rate?'':'Wechselkurs fehlt noch'):'Keine Kursdaten für '+sym);
+ }catch(e){if(n===seq&&!bars.length)chartMsg(e.message)}
+}
+
+async function loadPrices(){
+ const syms=[...new Set([...pos,...watch].map(p=>p.sym))];
+ if(!keys||!syms.length)return;
+ try{
+  const j=await api('snapshots?feed=iex&symbols='+syms.join(','));
+  const m=j.snapshots||j;
+  for(const k in m){const x=m[k];if(!x)continue;if(x.latestTrade)price[k]=x.latestTrade.p;if(x.prevDailyBar)prev[k]=x.prevDailyBar.c}
+  clearStatus();render();
+ }catch(e){setStatus(e.message)}
+}
+
+// Der letzte Wechselkurs bleibt gespeichert, damit die App auch bei einem Ausfall des Dienstes Euro-Werte zeigt
+async function loadRate(){
+ try{
+  const r=(await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')).json()).rates.EUR;
+  if(!(r>0))throw 0;
+  const old=rate;
+  rate=r;save('rate',r);
+  if(old!==r){render();draw();if(bars.length)chartMsg('')}
+ }catch{if(!rate)setStatus('Wechselkurs nicht erreichbar');setTimeout(loadRate,6e4)}
+}
+
+// Viele Live-Kurse pro Sekunde zu höchstens zwei Anzeige-Aktualisierungen bündeln
+let renderTimer=0;
+function renderSoon(){if(!renderTimer)renderTimer=setTimeout(()=>{renderTimer=0;render()},500)}
+function live(t){
+ price[t.S]=t.p;renderSoon();
+ const sec=TFS[tf][2];
+ if(t.S!==sym||!sec||!rate||!bars.length||t.s<100)return;
+ const time=Math.floor(Date.parse(t.t.replace(/(\.\d{3})\d+/,'$1'))/1000/sec)*sec;
+ if(!(time>0))return;
+ let b=bars[bars.length-1];
+ if(time<b.time)return;
+ if(time>b.time)bars.push(b={time,o:t.p,h:t.p,l:t.p,c:t.p,v:t.s});
+ else{b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p;b.v+=t.s}
+ try{series.update(candle(b));vol.update(volPoint(b));lineSeries.update({time:local(b.time),value:b.c*rate})}catch{}
+}
+
+// Eine dauerhafte Live-Verbindung; geänderte Aktien werden nur an- oder abgemeldet
+let subs=new Set(),wsTimer=0,wsWait=5000;
+function connect(){
+ clearTimeout(wsTimer);
+ const old=ws;ws=null;liveOk=false;
+ if(old)old.close();
+ if(!keys)return;
+ const s=ws=new WebSocket('wss://stream.data.alpaca.markets/v2/iex');
+ let denied=false;
+ s.onopen=()=>s.send(JSON.stringify({action:'auth',...keys}));
+ s.onmessage=e=>{
+  if(s!==ws)return;
+  let a;try{a=JSON.parse(e.data)}catch{return}
+  for(const m of Array.isArray(a)?a:[a]){
+   if(m.T==='t')live(m);
+   else if(m.msg==='authenticated'){liveOk=true;wsWait=5000;subs=new Set();setStatus('Live verbunden (IEX)',false);subscribe()}
+   else if(m.T==='error'){denied=m.code===402;setStatus('Live-Stream: '+m.msg)}
+  }
+ };
+ s.onclose=()=>{
+  if(s!==ws)return;
+  liveOk=false;
+  if(denied)return;
+  setStatus('Verbindung unterbrochen, neuer Versuch …');
+  wsTimer=setTimeout(connect,wsWait);wsWait=Math.min(wsWait*2,6e4);
+ };
+}
+function subscribe(){
+ if(!liveOk||ws?.readyState!==1)return;
+ const want=new Set([...(viewed?[viewed]:[]),...pos,...watch].map(p=>p.sym).filter((x,i,a)=>a.indexOf(x)===i).slice(0,30));
+ const off=[...subs].filter(x=>!want.has(x)),on=[...want].filter(x=>!subs.has(x));
+ if(off.length)ws.send(JSON.stringify({action:'unsubscribe',trades:off}));
+ if(on.length)ws.send(JSON.stringify({action:'subscribe',trades:on}));
+ subs=want;
+}
+
+function gain(value,cost){
+ const d=value-cost;
+ return `<span class="${d<0?'down':'up'}">${d>=0?'+':''}${eur(d)} (${(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</span>`;
+}
+// Depotverlauf: Wert und Einstand werden festgehalten, solange die App offen ist
+const pctAxis=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
+function compact(h){
+ const cut=Date.now()-14*864e5,keep=[],perDay={};
+ for(const p of h){if(p.t>=cut)keep.push(p);else perDay[new Date(p.t).toDateString()]=p}
+ return[...Object.values(perDay),...keep].sort((a,b)=>a.t-b.t);
+}
+let hist=compact(load('hist',[])),hchart,hv,hc,hrange=load('hrange','1w');
+// Depotverlauf auf festem 10-Minuten-Raster: ein Punkt je Zeitfenster, der Messwert nahe der Rastermarke gewinnt
+const SLOT=6e5;
+let lastRec=0,lastBackfill=0;
+function record(v,c){
+ const now=Date.now(),slot=Math.round(now/SLOT)*SLOT,l=hist[hist.length-1];
+ if(l&&l.t>slot)return;
+ if(l&&l.t===slot&&(now-lastRec<15000||Math.abs(now-slot)>=Math.abs((l.o??1e15)-slot)))return;
+ lastRec=now;
+ const pt={t:slot,v:Math.round(v*100)/100,c:Math.round(c*100)/100,o:now};
+ hist=compact(l&&l.t===slot?[...hist.slice(0,-1),pt]:[...hist,pt]);
+ save('hist',hist);drawHist(false);
+}
+// Lücken (App war zu) schließen: 10-Minuten-Kurse der Positionen holen und den Depotwert nachrechnen.
+// Nur dort, wo der Einstand an beiden Rändern der Lücke gleich ist (Bestand unverändert). Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
+async function backfill(){
+ if(!keys||!rate||!pos.length)return;
+ const now=Date.now(),cutoff=now-14*864e5,cost=pos.reduce((a,p)=>a+p.qty*p.buy,0),checked=load('gapsok',0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
+ for(let i=0;i<hist.length;i++){
+  const a=hist[i],b=hist[i+1];
+  if(a.t<cutoff||b&&b.t<=checked)continue;
+  if(b){if(b.t-a.t>SLOT*1.5&&eq(a.c,b.c))gaps.push([a.t,b.t,a.c])}
+  else if(now-a.t>SLOT*1.5&&eq(a.c,cost))gaps.push([a.t,now,a.c]);
+ }
+ if(!gaps.length)return;
+ const syms=pos.map(p=>p.sym),from=Math.min(...gaps.map(g=>g[0]))-2*864e5,bars={};
+ try{
+  let tok='';
+  for(let n=0;n<6;n++){
+   const j=await api('bars?symbols='+syms.join(',')+'&timeframe=10Min&start='+new Date(from).toISOString()+'&limit=10000&feed=iex&adjustment=split&sort=asc'+(tok?'&page_token='+tok:''));
+   for(const k in j.bars||{})(bars[k]=bars[k]||[]).push(...j.bars[k].map(b=>[Date.parse(b.t)+SLOT,b.c]));
+   tok=j.next_page_token;
+   if(!tok)break;
+  }
+ }catch{return}
+ // Nächte und Wochenenden bleiben ohne Kurse leer: geprüfte Lücken nicht immer wieder abfragen
+ save('gapsok',now-SLOT);
+ const slots=[...new Set(Object.values(bars).flat().map(x=>x[0]))].sort((x,y)=>x-y),at={},last={},add=[];
+ for(const k of syms)at[k]=0;
+ for(const T of slots){
+  for(const k of syms){const arr=bars[k]||[];while(at[k]<arr.length&&arr[at[k]][0]<=T){last[k]=arr[at[k]][1];at[k]++}}
+  const g=gaps.find(x=>T>x[0]+SLOT/2&&T<x[1]-SLOT/2);
+  if(!g||!syms.every(k=>last[k]!==undefined))continue;
+  const v=pos.reduce((a,p)=>a+p.qty*last[p.sym]*rate,0);
+  add.push({t:T,v:Math.round(v*100)/100,c:Math.round(g[2]*100)/100});
+ }
+ if(!add.length)return;
+ const have=new Set(hist.map(p=>p.t));
+ hist=compact([...hist,...add.filter(p=>!have.has(p.t))].sort((x,y)=>x.t-y.t));
+ save('hist',hist);drawHist(false);
+}
+function maybeBackfill(){
+ if(Date.now()-lastBackfill<3e5)return;
+ lastBackfill=Date.now();
+ backfill().catch(()=>{});
+}
+// Zoom des Depotverlaufs je Zeitraum (und je Euro-/Prozentmodus) getrennt merken
+let hviews=load('hviews',{}),hshown=null,hfixed=null,hn=0;
+const hkey=()=>hrange+(hide?'%':'€');
+function setHFixed(v){
+ hfixed=v;
+ const p=auto=>hfixed?{priceRange:{minValue:hfixed[0],maxValue:hfixed[1]}}:auto();
+ hv.applyOptions({autoscaleInfoProvider:p});hc.applyOptions({autoscaleInfoProvider:p});
+ hv.priceScale().applyOptions({autoScale:true});
+}
+function saveHView(){
+ if(!hchart||!hshown||!hn||$('hchart').clientHeight<50)return;
+ const r=hchart.timeScale().getVisibleLogicalRange();
+ if(!r)return;
+ const h=$('hchart').clientHeight-hchart.timeScale().height();
+ const manual=hfixed||!hv.priceScale().options().autoScale;
+ const hi=hv.coordinateToPrice(h*.2),lo=hv.coordinateToPrice(h*.9);
+ hviews[hshown]={from:r.from-hn,to:r.to-hn,price:manual&&hi!==null&&lo!==null?[lo,hi]:null};
+ save('hviews',hviews);
+}
+function restoreHView(last){
+ const v=hviews[hshown];
+ setHFixed(null);
+ if(!v||!hn)return hchart.timeScale().fitContent();
+ hchart.timeScale().setVisibleLogicalRange({from:v.from+hn,to:v.to+hn});
+ if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
+}
+function drawHist(fit){
+ if(!hchart)return;
+ const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
+ const d=hist.filter(p=>p.t>=from),pt=k=>d.map(p=>({time:local(Math.floor(p.t/1000)),value:hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k]}));
+ const pv=asc(pt('v'));
+ hv.setData(pv);hc.setData(asc(pt('c')));
+ hn=pv.length;
+ if(fit){hshown=hkey();restoreHView(pv.length?pv[pv.length-1].value:null)}
+ $('hnote').textContent=d.length<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'';
+}
+{
+ const fmt={type:'custom',formatter:hide?pctAxis:eurRaw};
+ hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true},
+  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+ hv=hchart.addLineSeries({color:css('--up'),lineWidth:2,priceFormat:fmt});
+ hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
+ drawHist(true);
+}
+// Beim Wischen durch den Verlauf steht der Depotwert des jeweiligen Zeitpunkts über dem Punkt (im Inkognitomodus als Prozent)
+hchart.subscribeCrosshairMove(p=>{
+ const tip=$('htip'),d=p.seriesData&&p.seriesData.get(hv);
+ if(!p.time||!p.point||!d){tip.hidden=true;return}
+ tip.textContent=hide?pctAxis(d.value):eurRaw(d.value);
+ tip.hidden=false;
+ let pw=0;try{pw=hchart.priceScale('right').width()}catch{}
+ const y=hv.priceToCoordinate(d.value),w=tip.offsetWidth,cw=$('hchart').clientWidth;
+ tip.style.left=Math.max(w/2+4,Math.min(p.point.x+1,cw-pw-w/2-4))+'px';
+ tip.style.top=Math.max(tip.offsetHeight+4,(y===null?p.point.y:y)-10)+'px';
+});
+[['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']].forEach(([t,r])=>{
+ const b=document.createElement('button');
+ b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
+ b.onclick=()=>{saveHView();hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
+ $('hr').append(b);
+});
+const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
+const cleanName=n=>(n||'').replace(/\s+(Common Stock|Common Shares|Ordinary Shares?|Capital Stock|American Depositary (Shares?|Receipts?))\b.*$/i,'');
+// Suchliste: alle aktiven US-Aktien und ETFs von Alpaca (ohne OTC), einmal pro Woche neu geladen
+async function loadAssets(){
+ if(!keys)return;
+ const c=load('assets',null);
+ if(c?.list?.length&&Date.now()-c.t<6048e5){assets=c.list;return}
+ try{
+  const r=await fetch('https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity',auth());
+  if(!r.ok)throw Error('Status '+r.status);
+  const j=await r.json();
+  assets=j.filter(a=>a.tradable&&a.exchange!=='OTC'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(a.symbol)).map(a=>[a.symbol,cleanName(a.name)]);
+  assetsErr='';save('assets',{t:Date.now(),list:assets});
+ }catch(e){assetsErr=e.message}
+ showResults();
+}
+function search(q){
+ q=q.trim().toLowerCase();
+ if(!q)return[];
+ const out=[];
+ for(const a of assets){
+  const t=a[0].toLowerCase(),n=a[1].toLowerCase();
+  const sc=t===q?0:t.startsWith(q)?1:n.startsWith(q)?2:n.includes(' '+q)?3:t.includes(q)||n.includes(q)?4:9;
+  if(sc<9)out.push([sc,a]);
+ }
+ return out.sort((x,y)=>x[0]-y[0]||x[1][0].length-y[1][0].length).slice(0,8).map(x=>x[1]);
+}
+function showResults(){
+ const box=$('results'),q=$('q').value.trim();
+ box.innerHTML='';
+ if(!q)return;
+ const note=t=>{const p=document.createElement('p');p.innerHTML='<small></small>';p.firstChild.textContent=t;box.append(p)};
+ if(!keys)return note('Bitte zuerst den Alpaca-Zugang eintragen.');
+ if(!assets.length)return note(assetsErr?'Die Suchliste konnte nicht geladen werden ('+assetsErr+'). Tickereingabe über das Plus bei den Positionen funktioniert weiter.':'Suchliste wird geladen …');
+ const res=search(q);
+ if(!res.length)return note('Nichts gefunden.');
+ for(const a of res){
+  const b=document.createElement('button');
+  b.type='button';
+  b.innerHTML='<b></b> <small></small>';
+  b.firstChild.textContent=a[0];b.lastChild.textContent=a[1];
+  const im=logoImg(a[0]);
+  if(im)b.append(im);
+  b.onclick=()=>pick(a);
+  box.append(b);
+ }
+}
+function pick(a){
+ viewed={sym:a[0],name:a[1]};
+ $('q').value='';$('results').innerHTML='';
+ openChart(a[0]);
+ subscribe();
+}
+function setView(v){
+ if(view==='home'&&v!=='home')saveHView();
+ view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('chartview').hidden=v!=='chart';
+ try{scrollTo(0,0)}catch{}
+}
+function openChart(s){
+ if(view!=='chart')backTo=view;else saveView();
+ sym=s;shown=null;$('qform').hidden=true;
+ setView('chart');render();loadBars(true);
+ try{if(history.state?.v!=='chart')history.pushState({v:'chart'},'')}catch{}
+}
+function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
+function updateActs(){
+ $('goal').hidden=hide||!sym||!pos.some(p=>p.sym===sym);
+ $('acts').hidden=!sym;
+ if(!sym)return;
+ $('actPos').textContent=pos.some(p=>p.sym===sym)?'Nachkauf erfassen':'Position anlegen';
+ const on=watch.some(w=>w.sym===sym);
+ $('actWatch').textContent=on?'Auf Watchlist ✓':'Zur Watchlist';
+ $('actWatch').disabled=on;
+}
+let wsortBy=load('wsort','neu');
+// Watchlist sortieren; unbekannte Werte stehen immer am Ende. Veränderung = Abstand zum Vortagesschluss (Betrag).
+function sortedWatch(){
+ const it=watch.map((w,i)=>{
+  const px=price[w.sym],pv=prev[w.sym],ok=!!(rate&&px);
+  return{w,i,v:ok?px*rate:null,ch:ok&&pv?Math.abs(px/pv-1):null};
+ });
+ const num=(f,dir)=>(a,b)=>{const x=f(a),y=f(b);if(x===null||y===null)return x===y?0:x===null?1:-1;return dir*(y-x)};
+ const by={
+  abc:(a,b)=>(a.w.name||a.w.sym).localeCompare(b.w.name||b.w.sym,'de'),
+  wert_ab:num(o=>o.v,1),wert_auf:num(o=>o.v,-1),aenderung:num(o=>o.ch,1)
+ }[wsortBy]||((a,b)=>b.i-a.i);
+ return it.sort(by).map(o=>o.w);
+}
+// Ausgeblendeter Modus der Kopfzeile: nur Vorzeichen und Prozent in Klammern, ohne Beträge und ohne „Heute“
+function gainShort(value,cost){
+ const d=value-cost,p=Math.abs(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2});
+ return `<span class="${d<0?'down':'up'}">${d<0?'−':'+'} (${p} %)</span>`;
+}
+// Zeilen bleiben bestehen und werden nur bei geändertem Inhalt angefasst: kein Flackern der Logos, kein verlorener Tipp
+function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
+function mkRow(){
+ const row=document.createElement('div');
+ row.className='row';
+ row.innerHTML='<button class="pick"><span><b class="nm"></b><span class="tk"></span><br><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
+ return row;
+}
+function syncRows(box,rows,empty){
+ const have=box._rows||(box._rows=new Map()),keep=new Set();
+ if(!rows.length){have.clear();setHTML(box,'<small>'+empty+'</small>');return}
+ if(!have.size)box.innerHTML='';
+ box._h=null;
+ rows.forEach(({p,sub,right,onDel},i)=>{
+  const id=p.sym+'|'+(p.name||'')+'|'+logoKey;
+  let row=have.get(id);
+  if(!row){
+   have.set(id,row=mkRow());
+   row.querySelector('.nm').textContent=p.name||p.sym;
+   const tk=row.querySelector('.tk'),im=logoImg(p.sym);
+   if(p.name)tk.textContent=' ('+p.sym+')';
+   if(im)tk.append(im);
+  }
+  keep.add(id);
+  setHTML(row.querySelector('.sb'),sub);
+  setHTML(row.querySelector('.rt'),right);
+  row.querySelector('.pick').onclick=()=>openChart(p.sym);
+  row.querySelector('.del').onclick=()=>{if(confirm((p.name||p.sym)+' löschen?'))onDel()};
+  if(box.children[i]!==row)box.insertBefore(row,box.children[i]||null);
+ });
+ for(const [id,row] of have)if(!keep.has(id)){row.remove();have.delete(id)}
+}
+function render(){
+ const items=pos.map(p=>{
+  const px=price[p.sym],pv=prev[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy;
+  return{p,ok,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:ok&&pv?p.qty*(px-pv)*rate:null,dp:ok&&pv?px/pv-1:-1e9};
+ });
+ const known=items.filter(i=>i.ok),value=known.reduce((a,i)=>a+i.v,0),cost=known.reduce((a,i)=>a+i.cost,0);
+ const full=pos.length>0&&known.length===pos.length;
+ if(full){record(value,cost);maybeBackfill()}
+ const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
+ items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
+ const rows=[];
+ for(const i of items){
+  const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
+  // Linke Spalte in festen Zeilen: 1) Stückzahl und Kaufpreis, 2) Depotanteil, 3) Ziel. Umbrüche nur zwischen zusammengehörigen Angaben.
+  const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
+  const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
+  const sub=nw(p.qty.toLocaleString('de-DE')+' Stück,')+' '+nw((hide?'':'Kauf ')+eur(p.buy))+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
+  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:'–',onDel:()=>{
+   pos=pos.filter(x=>x!==p);savePos();
+   if(sym===p.sym){sym=null;loadBars(true)}
+   render();subscribe();
+  }});
+ }
+ syncRows($('list'),rows,'Noch keine Positionen. Lege unten deine erste an.');
+ const dayAll=full&&items.every(i=>i.dd!==null)?items.reduce((a,i)=>a+i.dd,0):null;
+ setHTML($('total'),full?eur(value):'–');
+ setHTML($('pl'),!full?'':hide?gainShort(value,cost):gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">Heute ${dayAll>=0?'+':''}${eur(dayAll)}</span>`));
+ showTarget();
+ const wrows=[];
+ for(const w of sortedWatch()){
+  const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
+  wrows.push({p:w,sub:'',right:ok?eurRaw(px*rate)+(pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):'–',onDel:()=>{
+   watch=watch.filter(x=>x!==w);save('watch',watch);
+   if(sym===w.sym){sym=null;loadBars(true)}
+   render();subscribe();
+  }});
+ }
+ syncRows($('wlist'),wrows,'Noch nichts auf der Watchlist.');
+ updateActs();
+ updatePosInfo();
+}
+
+TFS.forEach((t,i)=>{
+ const b=document.createElement('button');
+ b.textContent=t[0];b.setAttribute('aria-pressed',i===tf);
+ b.onclick=()=>{tf=i;save('tf',i);[...$('tfs').children].forEach((x,k)=>x.setAttribute('aria-pressed',k===i));loadBars(true)};
+ $('tfs').append(b);
+});
+const mb=$('mode');
+// Das Symbol zeigt die Ansicht, zu der man mit dem Tippen wechselt
+const ICON={
+ candle:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1v3M4 11v4M12 3v2M12 12v3"/><rect x="2.5" y="4" width="3" height="7"/><rect x="10.5" y="5" width="3" height="7"/></svg>',
+ line:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,12 5,7 9,10 15,3"/></svg>'};
+const modeText=()=>{mb.innerHTML=lineMode?ICON.candle:ICON.line;mb.setAttribute('aria-label',lineMode?'Zur Kerzenansicht wechseln':'Zur Linienansicht wechseln')};
+modeText();
+mb.onclick=()=>{lineMode=!lineMode;save('line',lineMode);applyMode();modeText()};
+async function addPos(symRaw,qtyRaw,buyRaw){
+ const num=v=>Number(v.trim().replace(',','.'));
+ const p={sym:symRaw.trim().toUpperCase().replace(/^\$/,'').replace('-','.'),qty:num(qtyRaw),buy:num(buyRaw)};
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!(p.qty>0)||!(p.buy>0)){alert('Bitte Kürzel und positive Zahlen ohne Tausenderpunkt eingeben, z. B. 1250,50');return false}
+ const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
+ if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
+ p.name=name;
+ const old=pos.find(x=>x.sym===p.sym);
+ p.target=old?.target;p.pct=old?.pct;
+ // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
+ if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
+ pos=[...pos.filter(x=>x.sym!==p.sym),p];savePos();
+ render();loadPrices();subscribe();
+ return true;
+}
+async function addWatch(raw){
+ const s=raw.trim().toUpperCase().replace(/^\$/,'').replace('-','.');
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)){alert('Bitte einen US-Ticker eingeben, z. B. TSLA');return false}
+ if(watch.some(w=>w.sym===s)){alert(s+' steht schon auf der Watchlist.');return false}
+ const name=(viewed?.sym===s&&viewed.name)||await lookup(s);
+ if(name===null){alert('Alpaca kennt den Ticker '+s+' nicht.');return false}
+ watch.push({sym:s,name});save('watch',watch);
+ render();loadPrices();subscribe();
+ return true;
+}
+$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value)){f.reset();closeAdd()}};
+$('goal').onsubmit=e=>{
+ e.preventDefault();
+ const p=pos.find(x=>x.sym===sym),raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),t=Number(raw.replace(',','.')),pct=e.target.elements.unit.value==='pct';
+ if(!p)return alert('Bitte zuerst eine Position anlegen.');
+ if(raw&&!(t>0))return alert('Bitte eine positive Zahl ohne Tausenderpunkt eingeben, z. B. 1250,50');
+ p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;savePos();render();
+};
+function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus()}
+function closeAdd(){$('modal').hidden=true}
+$('addbtn').onclick=openAdd;
+$('cancel').onclick=closeAdd;
+$('modal').onclick=e=>{if(e.target===$('modal'))closeAdd()};
+$('homebtn').onclick=()=>{
+ $('q').value='';$('results').innerHTML='';backTo='home';
+ if(view==='chart'&&history.state?.v==='chart')history.back();else goBack();
+};
+$('setbtn').onclick=()=>{
+ if(view==='settings')return $('homebtn').onclick();
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart')saveView();
+ backTo='home';setView('settings');
+};
+$('watchbtn').onclick=()=>{
+ if(view==='watch')return $('homebtn').onclick();
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart')saveView();
+ backTo='home';setView('watch');
+};
+addEventListener('popstate',goBack);
+$('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
+$('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
+$('q').oninput=showResults;
+$('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
+$('actPos').onclick=()=>{const f=$('qform');f.hidden=!f.hidden;if(!f.hidden)f.elements.qty.focus()};
+$('actWatch').onclick=()=>addWatch(sym);
+$('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value)){f.reset();f.hidden=true}};
+$('lform').onsubmit=e=>{
+ e.preventDefault();
+ const v=e.target.elements.lkey.value.trim();
+ if(/^sk_/i.test(v))return alert('Das ist ein geheimer Schlüssel (sk_). Bitte den öffentlichen Schlüssel (pk_) verwenden.');
+ logoKey=v;save('logokey',v);logoFail.clear();
+ e.target.reset();render();setTitle();
+};
+$('keys').onsubmit=e=>{
+ e.preventDefault();
+ keys={key:e.target.key.value.trim(),secret:e.target.secret.value.trim()};save('keys',keys);
+ e.target.reset();setView('home');start();
+};
+// ---------- Konto (Firebase): Anmeldung und Abgleich der Positionen ----------
+// Beide Werte sind öffentlich; geschützt werden die Daten durch Passwort und Firestore-Regeln.
+const FB_DEFAULT={apiKey:'AIzaSyApr0X1deq5GLHs4P30-nwXjwgkGE5mNdM',projectId:'depot-3e6b7'};
+let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=load('acct',null),idTok=null,idExp=0;
+// sync: uid = Konto, zu dem die lokalen Positionen gehören; t = zuletzt gesehener Stand; dirty = lokal geändert, noch nicht im Konto
+let syncSt=load('sync',{uid:null,t:null,dirty:false}),gen=0,syncing=false,again=false,syncTimer=0;
+const saveSync=()=>save('sync',syncSt);
+function savePos(){
+ save('pos',pos);gen++;
+ syncSt.dirty=true;saveSync();
+ clearTimeout(syncTimer);syncTimer=setTimeout(sync,400);
+}
+const ERR={EMAIL_EXISTS:'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',INVALID_LOGIN_CREDENTIALS:'E-Mail oder Passwort stimmt nicht.',EMAIL_NOT_FOUND:'E-Mail oder Passwort stimmt nicht.',INVALID_PASSWORD:'E-Mail oder Passwort stimmt nicht.',INVALID_EMAIL:'Diese E-Mail-Adresse ist ungültig.',WEAK_PASSWORD:'Das Passwort ist zu schwach.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'Das Passwort erfüllt die Vorgaben deines Firebase-Projekts nicht.',TOO_MANY_ATTEMPTS_TRY_LATER:'Zu viele Versuche. Bitte später noch einmal.',USER_DISABLED:'Dieses Konto ist gesperrt.',OPERATION_NOT_ALLOWED:'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht aktiviert.',ADMIN_ONLY_OPERATION:'Neue Konten sind in deinem Firebase-Projekt abgeschaltet.',CONFIGURATION_NOT_FOUND:'In Firebase ist „Authentication“ noch nicht eingerichtet.',API_KEY_INVALID:'Der Firebase-Schlüssel stimmt nicht.',PERMISSION_DENIED:'Firebase verweigert den Zugriff. Bitte die Firestore-Regeln prüfen.',NOT_FOUND:'In Firebase ist noch keine Firestore-Datenbank angelegt.',RESOURCE_EXHAUSTED:'Das kostenlose Firebase-Kontingent ist für heute verbraucht.'};
+async function call(url,opt){
+ let r,j;
+ try{r=await fetch(url,opt)}catch{throw Object.assign(Error('Keine Verbindung zum Konto-Dienst.'),{code:'OFFLINE'})}
+ try{j=await r.json()}catch{j={}}
+ if(r.ok)return j;
+ const e=j.error||{},raw=String(e.message||''),code=[raw.split(/[ :]/)[0],e.details?.find?.(d=>d.reason)?.reason,e.status].find(c=>ERR[c])||e.status||raw||'HTTP '+r.status;
+ throw Object.assign(Error(ERR[code]||'Konto-Dienst meldet: '+(raw||code)),{code,http:r.status,raw});
+}
+const idp=(m,body)=>call('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(fb.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+function setTok(j){idTok=j.idToken||j.id_token;idExp=Date.now()+(+(j.expiresIn||j.expires_in)-120)*1e3}
+async function token(){
+ if(idTok&&Date.now()<idExp)return idTok;
+ const who=acct;
+ try{
+  const j=await call('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(fb.apiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(who.refresh)});
+  if(acct!==who)throw Object.assign(Error(''),{code:'STALE'});
+  setTok(j);
+  if(j.refresh_token&&j.refresh_token!==acct.refresh){acct.refresh=j.refresh_token;save('acct',acct)}
+  return idTok;
+ }catch(e){
+  if(acct===who&&/^(TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN|INVALID_GRANT)/.test(e.raw||'')){signOut();throw Object.assign(Error('Bitte neu anmelden. Deine Positionen sind weiter auf diesem Gerät.'),{code:'LOGIN'})}
+  throw e;
+ }
+}
+const docUrl=()=>'https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(fb.projectId)+'/databases/(default)/documents/users/'+encodeURIComponent(acct.uid);
+async function doc(method,query,body){
+ const h={Authorization:'Bearer '+await token()};
+ if(body)h['Content-Type']='application/json';
+ return call(docUrl()+(query||''),{method,headers:h,body:body&&JSON.stringify(body)});
+}
+// Nur gültige Einträge übernehmen, egal was gespeichert ist
+function cleanPos(a){
+ const seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
+ return(Array.isArray(a)?a:[]).filter(p=>p&&typeof p.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)&&num(p.qty)&&num(p.buy)&&!seen.has(p.sym)&&seen.add(p.sym))
+  .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct})}));
+}
+const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
+const countTxt=a=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'');
+function ask(title,text,a,b){
+ $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;
+ $('ask').hidden=false;$('aska').focus();
+ return new Promise(ok=>{const end=v=>()=>{$('ask').hidden=true;ok(v)};$('aska').onclick=end('a');$('askb').onclick=end('b')});
+}
+async function upload(cur){
+ const g=gen,who=acct;
+ const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:JSON.stringify(cleanPos(pos))}}});
+ if(acct!==who)return;
+ syncSt={uid:who.uid,t:r.updateTime,dirty:gen!==g};saveSync();
+ if(syncSt.dirty)again=true;
+}
+function takeRemote(list,t){
+ pos=list;save('pos',pos);
+ syncSt={uid:acct.uid,t,dirty:false};saveSync();
+ if(view==='chart')showInput();
+ render();loadPrices();subscribe();fillNames();
+}
+async function syncOnce(){
+ const g=gen,who=acct;
+ let d=null;
+ try{d=await doc('GET')}catch(e){if(e.http!==404||!/\/documents\/|Document/i.test(e.raw))throw e}
+ if(acct!==who)return;
+ if(gen!==g){again=true;return}
+ const foreign=syncSt.uid&&syncSt.uid!==who.uid,first=syncSt.uid!==who.uid;
+ if(!d){
+  if(foreign&&pos.length&&await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten')==='b'){pos=[];gen++;save('pos',pos);render();subscribe()}
+  return upload(null);
+ }
+ let list;try{list=cleanPos(JSON.parse(d.fields.pos.stringValue))}catch{throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.')}
+ const t=d.updateTime;
+ if(!first&&t===syncSt.t)return syncSt.dirty?upload(t):undefined;
+ if(fingerprint(list)===fingerprint(pos)){syncSt={uid:who.uid,t,dirty:false};saveSync();return}
+ if(first?!pos.length:!syncSt.dirty)return takeRemote(list,t);
+ if(first&&!foreign&&!list.length)return upload(t);
+ const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list)+'. Auf diesem Gerät: '+countTxt(pos)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
+ if(acct!==who)return;
+ return pickd==='a'?takeRemote(list,t):upload(t);
+}
+async function sync(){
+ if(!fb||!acct||deleting)return;
+ if(syncing){again=true;return}
+ syncing=true;showAcct('Wird abgeglichen …');
+ let msg='',tries=0;
+ try{
+  do{
+   again=false;
+   try{await syncOnce()}
+   // Ein anderes Gerät war schneller: neu lesen und neu entscheiden
+   catch(e){if(/^(FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED)$/.test(e.code)&&tries<3)again=true;else throw e}
+  }while(again&&acct&&++tries<5);
+  msg='Abgeglichen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+ }catch(e){
+  if(e.code==='LOGIN')note(e.message);
+  msg=e.code==='STALE'?'':'Nicht abgeglichen: '+e.message+(syncSt.dirty?' Änderungen sind auf diesem Gerät gespeichert.':'');
+ }
+ syncing=false;showAcct(msg);
+}
+let acctState='';
+const note=t=>{$('acctmsg').textContent=t};
+function showAcct(state){
+ if(state!==undefined)acctState=state;
+ $('fbform').hidden=!!fb;
+ $('login').hidden=!fb||!!acct;
+ $('acct').hidden=!fb||!acct;
+ $('acctmail').textContent=acct?'Angemeldet als '+acct.email:'';
+ $('acctstate').textContent=acctState;
+}
+function signOut(){acct=null;idTok=null;idExp=0;save('acct',null);showAcct('')}
+let acctBusy=false,deleting=false;
+async function busy(fn){
+ if(acctBusy)return;
+ acctBusy=true;note('Einen Moment …');
+ const bs=document.querySelectorAll('#settingsview button');bs.forEach(b=>b.disabled=true);
+ try{note(await fn()||'')}catch(e){note(e.message)}
+ bs.forEach(b=>b.disabled=false);acctBusy=false;
+}
+const signIn=mode=>busy(async()=>{
+ const f=$('login'),email=f.elements.email.value.trim(),password=f.elements.pw.value;
+ const j=await idp(mode,{email,password,returnSecureToken:true});
+ acct={uid:j.localId,email:j.email||email,refresh:j.refreshToken};save('acct',acct);setTok(j);
+ f.reset();showAcct('');
+ sync();
+ return mode==='signUp'?'Konto angelegt.':'';
+});
+$('login').onsubmit=e=>{e.preventDefault();signIn('signInWithPassword')};
+$('signup').onclick=()=>{if($('login').reportValidity())signIn('signUp')};
+$('pwreset').onclick=()=>{
+ const i=$('login').elements.email;
+ if(!i.value.trim()||!i.checkValidity()){note('Bitte oben zuerst deine E-Mail-Adresse eintragen.');i.focus();return}
+ busy(async()=>{await idp('sendOobCode',{requestType:'PASSWORD_RESET',email:i.value.trim()});return'Falls es das Konto gibt, ist eine E-Mail zum Zurücksetzen unterwegs. Schau auch im Spam-Ordner nach.'});
+};
+$('fbreset').hidden=!!FB_DEFAULT.apiKey;
+$('fbreset').onclick=()=>{fb=null;save('fb',null);note('');showAcct()};
+$('syncnow').onclick=()=>sync();
+$('logout').onclick=async()=>{
+ if(syncSt.dirty)await sync();
+ if(!acct)return;
+ if(syncSt.dirty&&!confirm('Deine letzten Änderungen sind noch nicht im Konto. Trotzdem abmelden?'))return;
+ signOut();note('Abgemeldet. Deine Positionen bleiben auf diesem Gerät.');
+};
+$('delopen').onclick=()=>{$('delform').hidden=!$('delform').hidden};
+$('delform').onsubmit=e=>{
+ e.preventDefault();
+ busy(async()=>{
+  const f=$('delform');
+  setTok(await idp('signInWithPassword',{email:acct.email,password:f.elements.pw.value,returnSecureToken:true}));
+  deleting=true;
+  try{await doc('DELETE');await idp('delete',{idToken:idTok})}finally{deleting=false}
+  f.reset();f.hidden=true;
+  syncSt={uid:null,t:null,dirty:false};saveSync();signOut();
+  return'Konto gelöscht. Deine Positionen sind noch auf diesem Gerät.';
+ });
+};
+$('fbform').onsubmit=e=>{
+ e.preventDefault();
+ const t=e.target.elements.cfg.value,get=k=>t.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'))?.[1];
+ const c={apiKey:get('apiKey'),projectId:get('projectId')};
+ if(!c.apiKey||!c.projectId)return note('Darin fehlen „apiKey“ oder „projectId“. Bitte den ganzen Block einfügen.');
+ fb=c;save('fb',c);e.target.reset();note('Konto-Dienst verbunden. Lege jetzt ein Konto an.');showAcct();
+};
+showAcct();
+function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
+
+if(!keys)setView('settings');
+const EYE={
+ on:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9.1 9.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'};
+// Beträge ausblenden: alle Eurobeträge werden verdeckt, Prozentwerte bleiben sichtbar
+function applyHide(){
+ saveHView();
+ for(const b of [$('eyebtn'),$('eyebtn2')]){
+  b.innerHTML=hide?EYE.off:EYE.on;
+  b.setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
+ }
+ // Inkognito: Skala in Prozent zum eingesetzten Geld statt in Euro
+ const f={type:'custom',formatter:hide?pctAxis:eurRaw};
+ hv.applyOptions({priceFormat:f});hc.applyOptions({priceFormat:f});
+ $('hlegend').textContent=hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).';
+ drawHist(true);
+ render();
+}
+for(const b of [$('eyebtn'),$('eyebtn2')])b.onclick=()=>{hide=!hide;save('hide',hide);applyHide()};
+applyHide();
+$('sort').value=sortBy;
+$('wsort').value=wsortBy;
+render();loadRate();start();sync();
+setInterval(()=>{if(!document.hidden){loadPrices();if(view==='chart')loadBars(false)}},30000);
+setInterval(loadRate,36e5);
+setInterval(showMarket,6e4);
+setInterval(()=>{if(!document.hidden)sync()},6e4);
+setInterval(loadClock,3e5);
+</script>
+</body>
+</html>
