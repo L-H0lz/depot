@@ -87,6 +87,7 @@ textarea{resize:vertical;font-size:.8rem}
 #sform,#eform{margin-bottom:8px;align-items:end}
 #sform label,#eform label{display:grid;gap:2px;min-width:0}
 #sform>small,#eform>small{grid-column:1/-1}
+#splitbox{margin:8px 0 12px;padding:12px;border:1px solid #c98a12;border-radius:12px}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
@@ -98,6 +99,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button id="setbtn" type="button" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div id="results"></div>
+<div id="splitbox" role="status" hidden></div>
 <div id="homeview">
 <small>Depotwert</small>
 <div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
@@ -159,6 +161,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
 <button>Zugang speichern</button>
 <small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
+<small id="splitstate"></small>
 </form>
 <h3 class="sh">Firmenlogos</h3>
 <form id="lform">
@@ -295,6 +298,94 @@ async function api(path){
  if(!r.ok)throw Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status);
  return r.json();
 }
+// ---------- Aktiensplits ----------
+// Alpaca meldet Splits mit dem Ex-Tag (New Yorker Datum), ab dem zum neuen Kurs gehandelt wird. Umgerechnet wird erst nach Bestätigung.
+// p.sd = erster Ex-Tag, der in Stückzahl und Kaufkurs noch nicht berücksichtigt ist. Das Feld liegt in der Position selbst und ändert sich
+// immer zusammen mit der Stückzahl: So wird jeder Split genau einmal umgerechnet, auch auf mehreren Geräten.
+// Positionen von vor dieser Funktion haben kein sd; für sie zählen Splits ab SPLIT_BASE.
+const SPLIT_BASE='2026-10-01';
+const nyFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const nyDate=t=>nyFmt.format(new Date(t)),nyToday=()=>nyDate(Date.now());
+const nextDay=d=>new Date(Date.parse(d)+864e5).toISOString().slice(0,10);
+const round6=v=>Math.round(v*1e6)/1e6||v;
+// t = letzter Versuch, day = New Yorker Tag des Versuchs, syms = geprüfte Kürzel, wait = Pause bis zum nächsten Versuch, list = [{sym,ex,f}] mit f = neue je alte Aktie
+let splits={t:0,day:'',syms:[],wait:0,err:'',list:[],...load('splits',{})},splitJob=null;
+const splitsOf=(s,after)=>splits.list.filter(x=>x.sym===s&&x.ex>after&&x.ex<=nyToday()).sort((a,b)=>a.ex<b.ex?-1:1);
+const factor=a=>a.reduce((n,x)=>n*x.f,1);
+const openSplit=p=>splits.list.length?splitsOf(p.sym,'').find(x=>x.ex>=(p.sd||SPLIT_BASE)):undefined;
+const ratioTxt=f=>f>=1?plainNum(f,4)+':1':'1:'+plainNum(1/f,4);
+// Kurse aus der Zeit vor dem Ex-Tag auf heutige Aktien umrechnen (letzter Kurs vor Handelsbeginn, Vortagesschluss)
+const adjusted=(s,px,t)=>splits.list.length?px/factor(splitsOf(s,nyDate(t))):px;
+function checkSplits(){
+ const syms=[...new Set([...pos,...watch,...sales].map(p=>p.sym))].sort();
+ if(!keys||!syms.length)return null;
+ if(splitJob)return splitJob;
+ if(Date.now()-splits.t<splits.wait&&splits.day===nyToday()&&syms.every(s=>splits.syms.includes(s)))return null;
+ return splitJob=fetchSplits(syms).finally(()=>{splitJob=null;save('splits',splits);showSplitState()});
+}
+async function fetchSplits(syms){
+ const day=nyToday(),done=(wait,err,list=splits.list)=>{splits={t:Date.now(),day,syms,wait,err,list}};
+ try{
+  const by=new Map();
+  let tok='';
+  for(let n=0;n<10;n++){
+   const r=await fetch('https://data.alpaca.markets/v1/corporate-actions?symbols='+syms.join(',')+'&types=forward_split,reverse_split&start='+SPLIT_BASE+'&end='+day+'&limit=1000'+(tok?'&page_token='+encodeURIComponent(tok):''),{...auth(),signal:AbortSignal.timeout(8000)});
+   // Abgelehnt: der Alpaca-Zugang enthält diese Daten nicht. Die App läuft ohne Split-Erkennung weiter.
+   if(r.status===401||r.status===403)return done(216e5,'Alpaca gibt für diesen Zugang keine Splits heraus. Bitte Stückzahl und Kaufkurs nach einem Split selbst anpassen.');
+   if(!r.ok)throw 0;
+   const j=await r.json(),c=j.corporate_actions||{};
+   for(const x of [...c.forward_splits||[],...c.reverse_splits||[]]){
+    const f=x.new_rate/x.old_rate;
+    if(f>0&&isFinite(f)&&f!==1&&isDate(x.ex_date)&&syms.includes(x.symbol))by.set(x.symbol+x.ex_date,{sym:x.symbol,ex:x.ex_date,f});
+   }
+   tok=j.next_page_token;
+   if(!tok)break;
+  }
+  done(36e5,'',[...by.values()]);
+ }catch{done(6e5,'Splits konnten zuletzt nicht geprüft werden. Die App versucht es weiter.')}
+}
+function showSplitState(){$('splitstate').textContent=splits.err}
+// Der Einstand bleibt gleich, nur die Stückelung ändert sich
+function splitUp(x,f){const qty=round6(x.qty*f);return{qty,buy:x.qty*x.buy/qty}}
+function settleSplit(s,ex,convert){
+ const p=pos.find(x=>x.sym===s),sp=p&&openSplit(p);
+ // Inzwischen in einem anderen Tab oder auf einem anderen Gerät erledigt
+ if(!sp||sp.ex!==ex)return render();
+ if(convert){Object.assign(p,splitUp(p,sp.f));if(p.target)p.target/=sp.f}
+ p.sd=nextDay(sp.ex);
+ savePos();lastBackfill=0;
+ if(sym===s){showInput();$('eform').hidden=true}
+ render();
+}
+function splitTxt(p,sp){
+ const n=splitUp(p,sp.f),st=x=>x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück zu '+eurRaw(x.buy);
+ return{head:'Aktiensplit '+(p.name||p.sym)+' '+ratioTxt(sp.f)+' am '+deDate(sp.ex),from:st(p),to:st(n),
+  frac:Number.isInteger(p.qty)&&!Number.isInteger(n.qty)?' Bruchstücke zahlt der Broker oft in Geld aus. Erfasse sie danach als Verkauf.':''};
+}
+const SPLIT_YES='Umrechnen',SPLIT_NO='Ist schon umgerechnet';
+// Vor Kauf, Verkauf oder Korrektur muss feststehen, ob der Split schon enthalten ist. false = abgebrochen
+async function splitsSettled(s){
+ for(let p,sp;(p=pos.find(x=>x.sym===s))&&(sp=openSplit(p));){
+  const t=splitTxt(p,sp),c=await ask(t.head,'Bitte zuerst klären: Aus '+t.from+' werden '+t.to+'.'+t.frac,SPLIT_YES,SPLIT_NO,'Abbrechen');
+  if(c==='c')return false;
+  settleSplit(s,sp.ex,c==='a');
+ }
+ return true;
+}
+function showSplits(){
+ const box=$('splitbox'),p=pos.find(openSplit),sp=p&&openSplit(p),key=p?JSON.stringify([p,sp,hide]):'';
+ box.hidden=!p;
+ // Nur bei Änderungen neu aufbauen, damit kein Tipp verloren geht
+ if(box._k===key)return;
+ box._k=key;box.innerHTML='';
+ if(!p)return;
+ const t=splitTxt(p,sp),add=(tag,txt,to=box)=>{const e=document.createElement(tag);e.textContent=txt;to.append(e);return e};
+ add('b',t.head);
+ add('p',hide?'Stückzahl und Kaufkurs müssen angepasst werden.':'Aus '+t.from+' werden '+t.to+'.'+(p.target?' Dein Kursziel wird mit umgerechnet.':''));
+ add('small','Steht bei deinem Broker schon die neue Stückzahl und oben die alte, dann umrechnen. Bis dahin zählt die Position nicht zum Depotwert.'+t.frac);
+ const two=add('div','');two.className='two';
+ for(const [txt,yes] of [[SPLIT_YES,true],[SPLIT_NO,false]]){const b=add('button',txt,two);b.type='button';b.onclick=()=>settleSplit(p.sym,sp.ex,yes)}
+}
 // Firmenname zum Ticker: null = Ticker unbekannt, '' = Name gerade nicht abrufbar
 async function lookup(s){
  if(!keys)return '';
@@ -342,7 +433,7 @@ function updatePosInfo(){
  const soldRows=sold.length?row('Verkaufte Stücke',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6}))+row('Realisierter Gewinn',realized(sold)):'';
  box.hidden=!p&&!sold.length;
  if(!p){setHTML(box,soldRows);return}
- const px=price[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
+ const px=price[p.sym],ok=!!(rate&&px)&&!openSplit(p),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
  let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
  if(goal&&!hide){
   h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
@@ -448,10 +539,12 @@ async function loadBars(fit,full){
 async function loadPrices(){
  const syms=[...new Set([...pos,...watch].map(p=>p.sym))];
  if(!keys||!syms.length)return;
+ // Erst die Splits: sonst würde ein Kurs nach dem Split mit der alten Stückzahl verrechnet
+ await checkSplits();
  try{
   const j=await api('snapshots?feed=iex&symbols='+syms.join(','));
   const m=j.snapshots||j;
-  for(const k in m){const x=m[k];if(!x)continue;if(x.latestTrade)price[k]=x.latestTrade.p;if(x.prevDailyBar)prev[k]=x.prevDailyBar.c}
+  for(const k in m){const x=m[k];if(!x)continue;if(x.latestTrade)price[k]=adjusted(k,x.latestTrade.p,x.latestTrade.t);if(x.prevDailyBar)prev[k]=adjusted(k,x.prevDailyBar.c,x.prevDailyBar.t)}
   clearStatus();render();
  }catch(e){setStatus(e.message)}
 }
@@ -553,7 +646,7 @@ function record(v,c){
 // Nur dort, wo der Einstand an beiden Rändern der Lücke dem heutigen entspricht (Bestand seither unverändert): Lücken von vor einem Kauf,
 // Verkauf oder einer Korrektur bleiben offen. Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
 async function backfill(){
- if(!keys||!rate||!pos.length)return;
+ if(!keys||!rate||!pos.length||splitJob||pos.some(openSplit))return;
  // Bestand festhalten: er kann sich ändern, während die Kurse geladen werden
  const held=pos.map(p=>({...p})),now=Date.now(),cutoff=now-14*864e5,cost=held.reduce((a,p)=>a+p.qty*p.buy,0),checked=load('gapsok',0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
  for(let i=0;i<hist.length;i++){
@@ -573,6 +666,7 @@ async function backfill(){
    if(!tok)break;
   }
  }catch{return}
+ if(pos.some(openSplit))return;
  // Nächte und Wochenenden bleiben ohne Kurse leer: geprüfte Lücken nicht immer wieder abfragen
  save('gapsok',now-SLOT);
  const slots=[...new Set(Object.values(bars).flat().map(x=>x[0]))].sort((x,y)=>x-y),at={},last={},add=[];
@@ -791,12 +885,12 @@ function syncRows(box,rows,empty){
 }
 function render(){
  const items=pos.map(p=>{
-  const px=price[p.sym],pv=prev[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy;
-  return{p,ok,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:ok&&pv?p.qty*(px-pv)*rate:null,dp:ok&&pv?px/pv-1:-1e9};
+  const px=price[p.sym],pv=prev[p.sym],split=openSplit(p),ok=!!(rate&&px)&&!split,v=ok?p.qty*px*rate:0,cost=p.qty*p.buy;
+  return{p,ok,split,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:ok&&pv?p.qty*(px-pv)*rate:null,dp:ok&&pv?px/pv-1:-1e9};
  });
  const known=items.filter(i=>i.ok),value=known.reduce((a,i)=>a+i.v,0),cost=known.reduce((a,i)=>a+i.cost,0);
  const full=pos.length>0&&known.length===pos.length;
- if(full){record(value,cost);maybeBackfill()}
+ if(full&&!splitJob){record(value,cost);maybeBackfill()}
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
  const rows=[];
@@ -806,7 +900,7 @@ function render(){
   const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
   const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom Depot`:'';
   const sub=nw(p.qty.toLocaleString('de-DE')+' Stück,')+' '+nw((hide?'':'Kauf ')+eur(p.buy))+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
-  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:'–',onDel:()=>{
+  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+day:i.split?'<small>Split bestätigen</small>':'–',onDel:()=>{
    pos=pos.filter(x=>x!==p);savePos();
    if(sym===p.sym){sym=null;loadBars(true)}
    render();subscribe();
@@ -837,6 +931,7 @@ function render(){
  })),'Noch keine Verkäufe.');
  updateActs();
  updatePosInfo();
+ showSplits();
 }
 
 TFS.forEach((t,i)=>{
@@ -880,7 +975,11 @@ async function addPos(symRaw,qtyRaw,buyRaw){
  const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
  if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
+ if(!await splitsSettled(p.sym))return false;
  const old=pos.find(x=>x.sym===p.sym);
+ // Nachkauf: der Bestand behält seinen Split-Stand. Neue Position: Splits vor heute stecken schon in den Angaben.
+ const sd=old?old.sd:nyToday();
+ if(sd)p.sd=sd;
  p.target=old?.target;p.pct=old?.pct;
  // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
  if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
@@ -897,10 +996,20 @@ async function sellPos(s,qtyRaw,priceRaw,d){
  const ok=v=>readNum(v)[0]>0;
  if(!ok(qtyRaw)||!ok(priceRaw)){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
  if(!isDate(d)||d>today()){alert('Bitte ein gültiges Verkaufsdatum eingeben, das nicht in der Zukunft liegt.');return false}
- const q=await askNum('Stückzahl',qtyRaw);
+ if(!await splitsSettled(s))return false;
+ let q=await askNum('Stückzahl',qtyRaw);
  if(q===null)return false;
- const price=await askNum('Verkaufskurs',priceRaw),p=pos.find(x=>x.sym===s);
- if(price===null||!p)return false;
+ let price=await askNum('Verkaufskurs',priceRaw);
+ if(price===null)return false;
+ // Nachgetragener Verkauf von vor einem Split: Bestand und Verkauf müssen in denselben Aktien rechnen
+ const sp=splitsOf(s,d);
+ if(sp.length){
+  const f=factor(sp),c=await ask('Verkauf vor dem Split','Nach dem '+deDate(d)+' gab es einen Aktiensplit '+ratioTxt(f)+'. Gelten Stückzahl und Verkaufskurs noch für die alten Aktien?','Ja, umrechnen',SPLIT_NO,'Abbrechen');
+  if(c==='c')return false;
+  if(c==='a'){const g=q*price;q=round6(q*f);price=g/q}
+ }
+ const p=pos.find(x=>x.sym===s);
+ if(!p)return false;
  const rest=Math.round((p.qty-q)*1e6)/1e6;
  if(rest<0){alert('So viele Stücke hast du nicht. Vorhanden: '+p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+'.');return false}
  if(!rest&&!confirm('Alle Stücke von '+(p.name||p.sym)+' verkaufen? Die Position wird mit ihrem Kursziel gelöscht.'))return false;
@@ -914,16 +1023,19 @@ async function sellPos(s,qtyRaw,priceRaw,d){
 async function undoSale(id){
  const x=sales.find(v=>v.id===id);
  if(!x)return;
- const c=await ask('Verkauf löschen?',x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück '+(x.name||x.sym)+' vom '+deDate(x.d)+'. Sollen die Stücke wieder in deinen Bestand?','Löschen und Stücke zurückbuchen','Nur den Eintrag löschen','Abbrechen');
+ if(!await splitsSettled(x.sym))return;
+ // Die Verkaufsnummer ist der Zeitpunkt der Eingabe. Splits danach kennt der Eintrag nicht, zurückgebucht werden heutige Aktien.
+ const sp=splitsOf(x.sym,nyDate(x.id)),back=sp.length?splitUp(x,factor(sp)):x;
+ const c=await ask('Verkauf löschen?',x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück '+(x.name||x.sym)+' vom '+deDate(x.d)+'. Sollen die Stücke wieder in deinen Bestand?'+(sp.length?' Nach dem Split sind es '+back.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück.':''),'Löschen und Stücke zurückbuchen','Nur den Eintrag löschen','Abbrechen');
  if(c==='c'||!sales.some(v=>v.id===id))return;
  sales=sales.filter(v=>v.id!==id);
  if(c==='a'){
   const p=pos.find(v=>v.sym===x.sym);
   if(p){
-   const qty=p.qty+x.qty;
-   if(p.buy!==x.buy)p.buy=(p.qty*p.buy+x.qty*x.buy)/qty;
+   const qty=p.qty+back.qty;
+   if(p.buy!==back.buy)p.buy=(p.qty*p.buy+back.qty*back.buy)/qty;
    p.qty=Math.round(qty*1e6)/1e6;
-  }else pos=[...pos,{sym:x.sym,name:x.name,qty:x.qty,buy:x.buy}];
+  }else pos=[...pos,{sym:x.sym,name:x.name,qty:back.qty,buy:back.buy,sd:nextDay(nyToday())}];
  }
  savePos();render();loadPrices();subscribe();
 }
@@ -935,6 +1047,8 @@ function fillEdit(){
 // Unveränderte Felder behalten den gespeicherten Wert: so geht beim gerundet angezeigten Kaufkurs nichts verloren
 // und ein inzwischen abgeglichener Stand wird nicht mit alten Angaben überschrieben
 async function editPos(s,f){
+ // Die Zahlen im Formular stammen von vor der Klärung: neu anzeigen statt mit altem Stand speichern
+ if(openSplit(pos.find(x=>x.sym===s)||{})){if(await splitsSettled(s)){fillEdit();$('eform').hidden=false}return false}
  const val=(label,i)=>i.value===i.defaultValue?undefined:askNum(label,i.value);
  const q=await val('Stückzahl',f.qty);
  if(q===null)return false;
@@ -1063,7 +1177,7 @@ async function doc(method,query,body,sub){
 function cleanPos(a){
  const seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
  return(Array.isArray(a)?a:[]).filter(p=>p&&typeof p.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)&&num(p.qty)&&num(p.buy)&&!seen.has(p.sym)&&seen.add(p.sym))
-  .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct})}));
+  .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct}),...(isDate(p.sd)&&{sd:p.sd})}));
 }
 const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
 // Verkäufe stehen im Feld pos als letzter Eintrag {sales:[…]} hinter den Positionen: So passen sie zu den Firestore-Regeln, Bestand und
@@ -1078,7 +1192,7 @@ function readSales(a){
   .map(x=>({id:x[0],d:x[1],sym:x[2],name:typeof x[3]==='string'?x[3]:'',qty:x[4],price:x[5],buy:x[6]}));
 }
 const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slice(4)]).sort((x,y)=>x[0]-y[0]));
-const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
+const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0,p.sd||'']).sort((x,y)=>x[0]<y[0]?-1:1));
 const countTxt=(a,v)=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v.length?' und '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'');
 function ask(title,text,a,b,c){
  $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;$('askc').textContent=c||'';$('askc').hidden=!c;
@@ -1281,7 +1395,7 @@ $('fbform').onsubmit=e=>{
  fb=c;save('fb',c);e.target.reset();note('Konto-Dienst verbunden. Lege jetzt ein Konto an.');showAcct();
 };
 showAcct();
-function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
+function start(){splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
 if(!keys)setView('settings');
 const EYE={
