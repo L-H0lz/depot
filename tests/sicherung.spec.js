@@ -170,10 +170,12 @@ test('Änderung eines anderen Geräts geht beim Wiederherstellen nicht still ver
  const {uid}=await local(a,'acct'),{text}=await saveFile(a);
  const b=await device({keys:null});
  await login(b);
+ // Den nachlaufenden Abgleich von a anhalten: Auf langsamen Geräten käme die Aktie sonst vorher an und würde zu Recht ersetzt.
  // a löscht BRK.B, danach legt b eine neue Aktie an, die a noch nicht kennt
- await a.evaluate(async()=>{pos=pos.filter(p=>p.sym!=='BRK.B');savePos();await sync()});
+ await a.evaluate(async()=>{pos=pos.filter(p=>p.sym!=='BRK.B');savePos();await sync();clearTimeout(syncTimer)});
  await b.evaluate(async()=>{await sync()});
  await b.evaluate(async m=>{pos=[...pos,m];savePos();await sync()},MSFT);
+ expect((await local(a,'pos')).map(p=>p.sym)).toEqual(['AAPL']);
  await restore(a,text);
  await expect.poll(async()=>(await stored(uid)).filter(p=>p.sym).map(p=>p.sym).sort()).toEqual(['AAPL','BRK.B','MSFT']);
 });
