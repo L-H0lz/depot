@@ -366,6 +366,7 @@ function splitTxt(p,sp){
 const SPLIT_YES='Umrechnen',SPLIT_NO='Ist schon umgerechnet';
 // Vor Kauf, Verkauf oder Korrektur muss feststehen, ob der Split schon enthalten ist. false = abgebrochen
 async function splitsSettled(s){
+ await checkSplits();
  for(let p,sp;(p=pos.find(x=>x.sym===s))&&(sp=openSplit(p));){
   const t=splitTxt(p,sp),c=await ask(t.head,'Bitte zuerst klären: Aus '+t.from+' werden '+t.to+'.'+t.frac,SPLIT_YES,SPLIT_NO,'Abbrechen');
   if(c==='c')return false;
@@ -539,9 +540,9 @@ async function loadBars(fit,full){
 
 async function loadPrices(){
  const syms=[...new Set([...pos,...watch].map(p=>p.sym))];
- if(!keys||!syms.length)return;
  // Erst die Splits: sonst würde ein Kurs nach dem Split mit der alten Stückzahl verrechnet
  await checkSplits();
+ if(!keys||!syms.length)return;
  try{
   const j=await api('snapshots?feed=iex&symbols='+syms.join(','));
   const m=j.snapshots||j;
