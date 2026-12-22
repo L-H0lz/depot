@@ -80,8 +80,9 @@ test('Sicherung speichern und wieder einlesen',async()=>{
  if(await page.locator('#settingsview').isHidden())await page.locator('#setbtn').click();
  // Abbrechen darf keinen Erfolg melden
  await page.locator('#bksave').click();
- await expect.poll(front).toBe(false);
- await expect.poll(async()=>{if(!await front())await back();return front()},{intervals:[2000]}).toBe(true);
+ await dev.wait({res:'android:id/button1'});
+ // Die erste Zurück-Taste schließt im Dialog nur die Tastatur
+ await expect(async()=>{if(!await front())await back();await page.waitForTimeout(1500);expect(await front()).toBe(true)}).toPass({timeout:4e4});
  await expect(page.locator('#bkmsg')).toHaveText('Sichern abgebrochen.');
 
  await page.locator('#bksave').click();

@@ -64,6 +64,7 @@ jobs:
       - name: Bilder verkleinert ins Protokoll schreiben
         if: always()
         run: |
+          command -v convert >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null
           for f in test-results/bilder/*.png; do
             [ -f "$f" ] || continue
             echo "BILD $(basename "$f" .png) $(convert "$f" -resize 360x -quality 60 jpg:- | base64 -w0)"
