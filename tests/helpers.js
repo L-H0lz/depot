@@ -47,7 +47,13 @@ function alpaca(url,headers,m){
  if(p==='/v2/clock')return[200,{is_open:true,next_open:'2030-01-02T14:30:00Z',next_close:'2030-01-02T21:00:00Z'}];
  if(p==='/v2/assets')return[200,Object.entries(m.stocks).map(([symbol,s])=>({symbol,name:s.name,tradable:true,exchange:'NASDAQ'}))];
  if(p.startsWith('/v2/assets/')){const s=m.stocks[p.slice(11)];return s?[200,{name:s.name}]:[404,{message:'asset not found'}]}
- if(p==='/v2/stocks/snapshots')return[200,Object.fromEntries(list().filter(s=>m.stocks[s]).map(s=>[s,{latestTrade:{p:m.stocks[s].price,t:new Date().toISOString()},prevDailyBar:{c:m.stocks[s].prev}}]))];
+ // Splits: market.splits=[{symbol,old_rate,new_rate,ex_date}], market.splitStatus=403 lehnt die Abfrage ab
+ if(p==='/v1/corporate-actions'){
+  if(m.splitStatus)return[m.splitStatus,{message:'forbidden'}];
+  const of=f=>(m.splits||[]).filter(x=>list().includes(x.symbol)&&f(x));
+  return[200,{corporate_actions:{forward_splits:of(x=>x.new_rate>x.old_rate),reverse_splits:of(x=>x.new_rate<x.old_rate)},next_page_token:null}];
+ }
+ if(p==='/v2/stocks/snapshots')return[200,Object.fromEntries(list().filter(s=>m.stocks[s]).map(s=>[s,{latestTrade:{p:m.stocks[s].price,t:m.stocks[s].at||new Date().toISOString()},prevDailyBar:{c:m.stocks[s].prev,t:m.stocks[s].prevAt||new Date().toISOString()}}]))];
  if(p==='/v2/stocks/bars')return[200,{bars:{},next_page_token:null}];
  const bars=p.match(/^\/v2\/stocks\/([A-Z.]+)\/bars$/);
  if(bars){

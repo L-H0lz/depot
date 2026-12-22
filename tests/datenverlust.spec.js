@@ -74,6 +74,8 @@ test.describe('Speicherfehler',()=>{
 
  test('Bei vollem Speicher bleibt das Formular offen und der Fehler sichtbar',async({device})=>{
   const a=await device({storage:{pos:[AAPL]}});
+  // Der erste Verlaufspunkt muss gespeichert sein, sonst meldet die App zusätzlich den Depotverlauf
+  await expect.poll(async()=>(await local(a,'hist'))?.length).toBe(1);
   await expect.poll(()=>local(a,'assets')).not.toBeNull();
   await fill(a);
   await addPosition(a,'MSFT','2','150');
