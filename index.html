@@ -82,13 +82,14 @@ textarea{resize:vertical;font-size:.8rem}
 #histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
 #results p{margin:4px 0}
-#acts,#acts2{display:flex;gap:6px;margin:6px 0 8px}
-#acts button,#acts2 button{flex:1}
-#sform,#eform{margin-bottom:8px;align-items:end}
-#sform label,#eform label{display:grid;gap:2px;min-width:0}
-#sform>small,#eform>small{grid-column:1/-1}
+#acts,#acts2,#acts3{display:flex;gap:6px;margin:6px 0 8px}
+#acts button,#acts2 button,#acts3 button{flex:1}
+#sform,#eform,#dform{margin-bottom:8px;align-items:end}
+#sform label,#eform label,#dform label{display:grid;gap:2px;min-width:0}
+#qform>small,#sform>small,#eform>small,#dform>small{grid-column:1/-1}
 #warn{margin:4px 0 12px;padding:12px;border:1px solid var(--down);border-radius:12px;font-size:.9rem}
 #warn button{padding:6px 12px;font-size:.8rem;margin:6px 6px 0 0}
+#splitbox{margin:8px 0 12px;padding:12px;border:1px solid #c98a12;border-radius:12px}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
@@ -101,6 +102,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </div>
 <div id="results"></div>
 <div id="warn" role="alert" hidden></div>
+<div id="splitbox" role="status" hidden></div>
 <div id="homeview">
 <small id="tlabel">Depotwert</small>
 <div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
@@ -126,9 +128,9 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </details>
 <details id="salebox" hidden>
-<summary>Verkäufe</summary>
+<summary>Verkäufe und Dividenden</summary>
 <div id="slist"></div>
-<p><small>Realisierter Gewinn = Verkaufskurs minus Ø Kaufkurs beim Verkauf, ohne Gebühren und Steuern. Das Finanzamt rechnet anders (zuerst gekaufte Stücke zuerst).</small></p>
+<p><small>Realisierter Gewinn = Verkaufskurs minus Ø Kaufkurs beim Verkauf und minus Gebühr, vor Steuern. Das Finanzamt rechnet anders (zuerst gekaufte Stücke zuerst).</small></p>
 </details>
 </div>
 <div id="settingsview" hidden>
@@ -145,7 +147,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
-<small>Im Konto gespeichert werden deine Positionen und Verkäufe, die Watchlist und der Depotverlauf. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
+<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist und der Depotverlauf. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
 </form>
 <div id="acct" hidden>
 <p id="acctmail"></p>
@@ -170,6 +172,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <input name="secret" type="password" placeholder="Secret Key (Paper)" autocomplete="off" required>
 <button>Zugang speichern</button>
 <small>Die Schlüssel bleiben im Speicher dieses Browsers.</small>
+<small id="splitstate"></small>
 </form>
 <h3 class="sh">Firmenlogos</h3>
 <form id="lform">
@@ -187,9 +190,11 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="titlerow"><h2 id="title">Chart</h2><button id="eyebtn2" type="button"></button></div>
 <div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
 <div id="acts2" hidden><button id="actSell" type="button">Verkauf erfassen</button><button id="actEdit" type="button">Position bearbeiten</button></div>
-<form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
-<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button>Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
+<div id="acts3" hidden><button id="actDiv" type="button">Dividende erfassen</button></div>
+<form id="qform" hidden style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
+<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
 <form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
+<form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
 <div id="posinfo" hidden></div>
@@ -208,8 +213,9 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <input name="sym" placeholder="US-Kürzel, z. B. AAPL" autocapitalize="characters" autocomplete="off" required>
 <input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
 <input name="buy" placeholder="Kaufkurs je Aktie in €" inputmode="decimal" required>
+<input name="fee" placeholder="Gebühr in € (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off">
 <button>Position speichern</button>
-<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Zum Korrigieren oder Verkaufen die Position in der Liste antippen.</small>
+<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Eine Gebühr zählt zum Kaufkurs. Zum Korrigieren oder Verkaufen die Position in der Liste antippen.</small>
 </form>
 <button id="cancel" type="button">Abbrechen</button>
 </div>
@@ -235,18 +241,18 @@ const load=(k,d)=>{
 // ---------- Speicher: Alle offenen Tabs teilen sich diese Einträge ----------
 // Vor jeder Änderung wird mit refresh() übernommen, was andere Tabs inzwischen gespeichert haben. seen = zuletzt gelesener oder geschriebener Text
 const SHARED={
- pos:v=>{pos=v},sales:v=>{sales=v},watch:v=>{watch=v},hist:v=>{hist=compact(v)},
+ pos:v=>{pos=v},sales:v=>{sales=v},divs:v=>{divs=v},watch:v=>{watch=v},hist:v=>{hist=compact(v)},
  // Gleiches Konto: Objekt behalten, damit ein laufender Abgleich weiß, dass sich nichts geändert hat
  acct:v=>{if(v?.uid!==acct?.uid)idTok=null;acct=v&&acct&&v.uid===acct.uid?Object.assign(acct,v):v},
  sync:v=>{syncSt=v},syncx:v=>{ex=v}
 };
-const CHECK={pos:cleanPos,sales:cleanSales,watch:cleanWatch,hist:cleanHist};
+const CHECK={pos:cleanPos,sales:cleanSales,divs:cleanDivs,watch:cleanWatch,hist:cleanHist};
 const NORM={
  acct:v=>isObj(v)&&typeof v.uid==='string'&&typeof v.refresh==='string'?v:null,
  sync:v=>isObj(v)?{...v,uid:typeof v.uid==='string'?v.uid:null}:{uid:null,t:null,dirty:false},
  syncx:v=>isObj(v)?{uid:typeof v.uid==='string'?v.uid:null,w:Array.isArray(v.w)?v.w:[],h:+v.h||0,...(v.rw>0&&{rw:v.rw}),...(v.rh>0&&{rh:v.rh})}:{uid:null,w:[],h:0}
 };
-const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',watch:'Watchlist',hist:'Depotverlauf',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:'Alpaca-Zugang',konto:'Daten im Konto'};
+const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',divs:'Dividenden',watch:'Watchlist',hist:'Depotverlauf',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:'Alpaca-Zugang',konto:'Daten im Konto'};
 const FULL='Der Speicher des Browsers ist voll oder gesperrt.';
 const seen={},failed=new Set();
 const rawGet=k=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -302,7 +308,7 @@ function read(k){
  let v=null;try{v=JSON.parse(raw)}catch{}
  if(NORM[k])return NORM[k](v);
  if(raw===null){
-  if((k==='pos'||k==='sales')&&readStand(load('sync',{}).base)?.[k]?.length)unlink(k);
+  if((k==='pos'||k==='sales'||k==='divs')&&readStand(load('sync',{}).base)?.[k]?.length)unlink(k);
   return[];
  }
  const good=CHECK[k](v);
@@ -322,10 +328,10 @@ function pull(only){
 function refresh(){
  const ch=pull(),has=(...a)=>a.some(k=>ch.has(k));
  if(!ch.size)return;
- if(has('pos','sales','sync','acct'))dropAsk();
+ if(has('pos','sales','divs','sync','acct'))dropAsk();
  if(has('acct'))showAcct('');
- if(has('hist','sales'))drawHist(false);
- if(has('pos','sales','watch')){
+ if(has('hist','sales','divs'))drawHist(false);
+ if(has('pos','sales','divs','watch')){
   if(view==='chart'&&!$('goal').contains(document.activeElement))showInput();
   render();subscribe();
   if([...pos,...watch].some(p=>!price[p.sym]))loadPrices();
@@ -348,7 +354,7 @@ function showWarn(){
    if(!confirm('Die beschädigten Originaldaten endgültig löschen? Deine aktuellen Daten bleiben.'))return;
    const l=damaged;damaged=[];
    for(const d of l)if(d.id)try{localStorage.removeItem(d.id)}catch{}
-   for(const d of l)if(!d.id)save(d.k,{pos,sales,watch,hist}[d.k]);
+   for(const d of l)if(!d.id)save(d.k,{pos,sales,divs,watch,hist}[d.k]);
    showWarn();
   });
  }
@@ -363,7 +369,7 @@ addEventListener('storage',e=>{
 addEventListener('pageshow',e=>{if(e.persisted)refresh()});
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=read('pos'),sales=read('sales'),watch=read('watch'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
+let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
 if(typeof keys?.key!=='string'||typeof keys.secret!=='string')keys=null;
 let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,ws,seq=0;
@@ -436,11 +442,11 @@ function sessionDay(){
 const isOld=(s,day=sessionDay())=>!!priceAt[s]&&nyTime(priceAt[s]).d<day;
 // Kurs in den letzten Minuten von Alpaca bestätigt (auch wenn der letzte Handel länger her ist)
 const isSeen=s=>Date.now()-(seenAt[s]||0)<3e5;
-// Letzte Kurse als {Kürzel: [Kurs, Vortagesschluss, Zeitpunkt]} auf dem Gerät, damit die App ohne Internet nicht leer startet.
+// Letzte Kurse als {Kürzel: [Kurs, Vortagesschluss, Zeitpunkt, New Yorker Tag der Speicherung]} auf dem Gerät, damit die App ohne Internet nicht leer startet.
 // seenAt bleibt beim Laden leer: Gespeicherte Kurse gelten nicht als bestätigt und kommen so nie in den Depotverlauf.
 function savePrices(){
  const o={};
- for(const s of allSyms())if(price[s]&&priceAt[s])o[s]=[price[s],prev[s]||0,priceAt[s]];
+ for(const s of allSyms())if(price[s]&&priceAt[s])o[s]=[price[s],prev[s]||0,priceAt[s],nyToday()];
  try{localStorage.setItem('prices',JSON.stringify(o))}catch{}
 }
 for(const [s,x] of Object.entries(load('prices',{}))){
@@ -503,6 +509,110 @@ async function api(path){
  if(!r.ok)throw Object.assign(Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status),{http:r.status});
  return r.json();
 }
+// ---------- Aktiensplits ----------
+// Alpaca meldet Splits mit dem Ex-Tag (New Yorker Datum), ab dem zum neuen Kurs gehandelt wird. Umgerechnet wird erst nach Bestätigung.
+// p.sd = erster Ex-Tag, der in Stückzahl und Kaufkurs noch nicht berücksichtigt ist. Das Feld liegt in der Position selbst und ändert sich
+// immer zusammen mit der Stückzahl: So wird jeder Split genau einmal umgerechnet, auch auf mehreren Geräten.
+// Positionen von vor dieser Funktion haben kein sd; für sie zählen Splits ab SPLIT_BASE.
+const SPLIT_BASE='2026-10-01';
+const nyDate=t=>nyTime(new Date(t)).d,nyToday=()=>nyDate(Date.now());
+const nextDay=d=>new Date(Date.parse(d)+864e5).toISOString().slice(0,10);
+const round6=v=>Math.round(v*1e6)/1e6||v;
+// t = letzter Versuch, day = New Yorker Tag des Versuchs, syms = geprüfte Kürzel, wait = Pause bis zum nächsten Versuch, list = [{sym,ex,f}] mit f = neue je alte Aktie
+let splits={t:0,day:'',syms:[],wait:0,err:'',list:[],...load('splits',{})},splitJob=null;
+if(!Array.isArray(splits.list)||!Array.isArray(splits.syms))splits={t:0,day:'',syms:[],wait:0,err:'',list:[]};
+const splitsOf=(s,after)=>splits.list.filter(x=>x.sym===s&&x.ex>after&&x.ex<=nyToday()).sort((a,b)=>a.ex<b.ex?-1:1);
+const factor=a=>a.reduce((n,x)=>n*x.f,1);
+const openSplit=p=>splits.list.length?splitsOf(p.sym,'').find(x=>x.ex>=(p.sd||SPLIT_BASE)):undefined;
+const ratioTxt=f=>f>=1?plainNum(f,4)+':1':'1:'+plainNum(1/f,4);
+// Kurse aus der Zeit vor dem Ex-Tag auf heutige Aktien umrechnen (letzter Kurs vor Handelsbeginn, Vortagesschluss)
+const adjusted=(s,px,t)=>splits.list.length&&t?px/factor(splitsOf(s,nyDate(t))):px;
+// Gespeicherte Kurse gelten für die Aktien am Tag der Speicherung
+for(const [s,x] of Object.entries(load('prices',{})))if(price[s]&&typeof x[3]==='string'){
+ const f=factor(splitsOf(s,x[3]));
+ price[s]/=f;if(prev[s])prev[s]/=f;
+}
+function checkSplits(){
+ const syms=[...new Set([...pos,...watch,...sales].map(p=>p.sym))].sort();
+ if(!keys||!syms.length)return null;
+ if(splitJob)return splitJob;
+ if(Date.now()-splits.t<splits.wait&&splits.day===nyToday()&&syms.every(s=>splits.syms.includes(s)))return null;
+ return splitJob=fetchSplits(syms).finally(()=>{splitJob=null;save('splits',splits);showSplitState()});
+}
+async function fetchSplits(syms){
+ const day=nyToday(),done=(wait,err,list=splits.list)=>{splits={t:Date.now(),day,syms,wait,err,list}};
+ try{
+  const by=new Map();
+  let tok='';
+  for(let n=0;n<10;n++){
+   const r=await fetch('https://data.alpaca.markets/v1/corporate-actions?symbols='+syms.join(',')+'&types=forward_split,reverse_split&start='+SPLIT_BASE+'&end='+day+'&limit=1000'+(tok?'&page_token='+encodeURIComponent(tok):''),{...auth(),signal:AbortSignal.timeout(8000)});
+   // Abgelehnt: der Alpaca-Zugang enthält diese Daten nicht. Die App läuft ohne Split-Erkennung weiter.
+   if(r.status===401||r.status===403)return done(216e5,'Alpaca gibt für diesen Zugang keine Splits heraus. Bitte Stückzahl und Kaufkurs nach einem Split selbst anpassen.');
+   if(!r.ok)throw 0;
+   const j=await r.json(),c=j.corporate_actions||{};
+   for(const x of [...c.forward_splits||[],...c.reverse_splits||[]]){
+    const f=x.new_rate/x.old_rate;
+    if(f>0&&isFinite(f)&&f!==1&&isDate(x.ex_date)&&syms.includes(x.symbol))by.set(x.symbol+x.ex_date,{sym:x.symbol,ex:x.ex_date,f});
+   }
+   tok=j.next_page_token;
+   if(!tok)break;
+  }
+  done(36e5,'',[...by.values()]);
+ }catch{done(6e5,'Splits konnten zuletzt nicht geprüft werden. Die App versucht es weiter.')}
+}
+function showSplitState(){$('splitstate').textContent=splits.err}
+// Der Einstand bleibt gleich, nur die Stückelung ändert sich
+function splitUp(x,f){const qty=round6(x.qty*f);return{qty,buy:x.qty*x.buy/qty}}
+// sf = Produkt aller Umrechnungen dieser Position. Daran erkennt der Abgleich, ob ein Gerät umgerechnet oder nur bestätigt hat.
+function rescale(p,f){
+ Object.assign(p,splitUp(p,f));
+ if(p.target)p.target/=f;
+ p.sf=(p.sf||1)*f;
+}
+function settleSplit(s,ex,convert){
+ refresh();
+ const p=pos.find(x=>x.sym===s),sp=p&&openSplit(p);
+ // Inzwischen in einem anderen Tab oder auf einem anderen Gerät erledigt
+ if(!sp||sp.ex!==ex)return render();
+ if(convert)rescale(p,sp.f);
+ p.sd=nextDay(sp.ex);
+ if(!savePos())return;
+ lastBackfill=0;
+ if(sym===s){showInput();$('eform').hidden=true}
+ render();
+}
+function splitTxt(p,sp){
+ const n=splitUp(p,sp.f),st=x=>x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück zu '+eurRaw(x.buy);
+ return{head:'Aktiensplit '+(p.name||p.sym)+' '+ratioTxt(sp.f)+' am '+deDate(sp.ex),from:st(p),to:st(n),
+  frac:Number.isInteger(p.qty)&&!Number.isInteger(n.qty)?' Bruchstücke zahlt der Broker oft in Geld aus. Erfasse sie danach als Verkauf.':''};
+}
+const SPLIT_YES='Umrechnen',SPLIT_NO='Ist schon umgerechnet';
+// Vor Kauf, Verkauf oder Korrektur muss feststehen, ob der Split schon enthalten ist. false = abgebrochen
+async function splitsSettled(s){
+ await checkSplits();
+ for(let p,sp;(p=pos.find(x=>x.sym===s))&&(sp=openSplit(p));){
+  const t=splitTxt(p,sp),c=await ask(t.head,'Bitte zuerst klären: Aus '+t.from+' werden '+t.to+'.'+t.frac,SPLIT_YES,SPLIT_NO,'Abbrechen');
+  if(c==='c')return false;
+  settleSplit(s,sp.ex,c==='a');
+  // Nicht gespeichert (Speicher voll)
+  if(pos.some(x=>x.sym===s&&openSplit(x)?.ex===sp.ex))return false;
+ }
+ return true;
+}
+function showSplits(){
+ const box=$('splitbox'),p=pos.find(openSplit),sp=p&&openSplit(p),key=p?JSON.stringify([p,sp,hide]):'';
+ box.hidden=!p;
+ // Nur bei Änderungen neu aufbauen, damit kein Tipp verloren geht
+ if(box._k===key)return;
+ box._k=key;box.innerHTML='';
+ if(!p)return;
+ const t=splitTxt(p,sp),add=(tag,txt,to=box)=>{const e=document.createElement(tag);e.textContent=txt;to.append(e);return e};
+ add('b',t.head);
+ add('p',hide?'Stückzahl und Kaufkurs müssen angepasst werden.':'Aus '+t.from+' werden '+t.to+'.'+(p.target?' Dein Kursziel wird mit umgerechnet.':''));
+ add('small','Steht bei deinem Broker schon die neue Stückzahl und oben die alte, dann umrechnen. Bis dahin zählt die Position nicht zum Depotwert.'+t.frac);
+ const two=add('div','');two.className='two';
+ for(const [txt,yes] of [[SPLIT_YES,true],[SPLIT_NO,false]]){const b=add('button',txt,two);b.type='button';b.onclick=()=>settleSplit(p.sym,sp.ex,yes)}
+}
 // Firmenname zum Ticker: null = Ticker unbekannt, '' = Name gerade nicht abrufbar
 async function lookup(s){
  if(!keys)return '';
@@ -547,19 +657,21 @@ function goalText(p){
 }
 // Positionsansicht: übersichtliche Kennzahlen zur Position inkl. Abstand zum Kursziel
 function updatePosInfo(){
- const p=pos.find(x=>x.sym===sym),box=$('posinfo'),sold=sales.filter(x=>x.sym===sym);
+ const p=pos.find(x=>x.sym===sym),box=$('posinfo'),sold=sales.filter(x=>x.sym===sym),got=divs.filter(x=>x.sym===sym);
  const row=(l,r)=>`<span>${l}</span><b>${r}</b>`;
- const soldRows=sold.length?row('Verkaufte Stücke',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6}))+row('Realisierter Gewinn',realized(sold)):'';
- box.hidden=!p&&!sold.length;
+ const soldRows=(sold.length?row('Verkaufte Stücke',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6}))+row('Realisierter Gewinn',realized(sold)):'')+(got.length?row('Dividenden',plus(sumDivs(got))):'');
+ box.hidden=!p&&!sold.length&&!got.length;
  if(!p){setHTML(box,soldRows);return}
- const px=price[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
+ const px=price[p.sym],ok=!!(rate&&px)&&!openSplit(p),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
  let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+(ok&&priceAt[p.sym]?row('Kurs von',when(priceAt[p.sym])):'')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
  if(goal&&!hide){
   h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
   if(ok){const c=px*rate,d=goal-c;h+=row('Noch bis zum Ziel',d>0?`+${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'erreicht ✓')}
   else h+=row('Noch bis zum Ziel','–');
  }
- setHTML(box,h+soldRows);
+ h+=soldRows;
+ if(soldRows&&ok&&!hide)h+=row('Gesamtgewinn',plus(v-cost+soldGain(sold)+sumDivs(got)));
+ setHTML(box,h);
 }
 // Firmenlogo über Logo.dev (Ticker-Endpunkt); fehlt ein Logo, wird nichts angezeigt
 const logoFail=new Set();
@@ -572,7 +684,7 @@ function logoImg(sym){
  return im;
 }
 function setTitle(){
- const n=[...pos,...watch,...(viewed?[viewed]:[]),...sales].find(p=>p.sym===sym)?.name;
+ const n=[...pos,...watch,...(viewed?[viewed]:[]),...sales,...divs].find(p=>p.sym===sym)?.name;
  $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
  const im=sym?logoImg(sym):null;
  if(im)$('title').append(im);
@@ -689,6 +801,8 @@ async function snapshots(syms,out){
 // Abgelehnte Kürzel erst nach zehn Minuten erneut versuchen
 const RETRY=6e5;
 async function loadPrices(){
+ // Erst die Splits: sonst würde ein Kurs nach dem Split mit der alten Stückzahl verrechnet
+ await checkSplits();
  const syms=allSyms().filter(s=>Date.now()-(rejected.get(s)||0)>RETRY);
  if(!keys||!syms.length)return render();
  const m={},who=keys;
@@ -699,8 +813,8 @@ async function loadPrices(){
   const x=m[k];
   if(!x)continue;
   rejected.delete(k);
-  if(x.latestTrade?.p>0)setPrice(k,x.latestTrade.p,x.latestTrade.t);
-  if(x.prevDailyBar)prev[k]=x.prevDailyBar.c;
+  if(x.latestTrade?.p>0)setPrice(k,adjusted(k,x.latestTrade.p,tradeTime(x.latestTrade.t)),x.latestTrade.t);
+  if(x.prevDailyBar)prev[k]=adjusted(k,x.prevDailyBar.c,x.prevDailyBar.t);
  }
  if(!err&&syms.every(s=>rejected.has(s)))err='Alpaca lehnt die Abfrage ab';
  if(Object.keys(m).length)savePrices();
@@ -782,10 +896,15 @@ function gain(value,cost){
  const d=value-cost;
  return `<span class="${d<0?'down':'up'}">${d>=0?'+':''}${eur(d)} (${(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</span>`;
 }
-// Realisierter Gewinn aus Verkäufen, je Verkauf gegen den damaligen Ø Kaufkurs
+const plus=v=>`<span class="${v<0?'down':'up'}">${v>=0?'+':''}${eur(v)}</span>`;
+// Gebühr eines Verkaufs: erster Zusatzwert in more. App-Versionen, die sie nicht kennen, lassen sie so stehen
+const feeOf=x=>x.more?.[0]>0&&isFinite(x.more[0])?+x.more[0]:0;
+const soldGain=a=>a.reduce((n,x)=>n+x.qty*(x.price-x.buy)-feeOf(x),0);
+const sumDivs=a=>a.reduce((n,x)=>n+x.amount,0);
+// Realisierter Gewinn aus Verkäufen, je Verkauf gegen den damaligen Ø Kaufkurs und nach Abzug der Gebühr
 const sumQty=a=>a.reduce((n,x)=>n+x.qty,0);
 function realized(a){
- const v=a.reduce((n,x)=>n+x.qty*x.price,0),c=a.reduce((n,x)=>n+x.qty*x.buy,0);
+ const c=a.reduce((n,x)=>n+x.qty*x.buy,0),v=c+soldGain(a);
  return hide?gainShort(v,c):gain(v,c);
 }
 // Depotverlauf: Wert und Einstand werden festgehalten, solange die App offen ist
@@ -813,7 +932,7 @@ function record(v,c){
 // Nur dort, wo der Einstand an beiden Rändern der Lücke dem heutigen entspricht (Bestand seither unverändert): Lücken von vor einem Kauf,
 // Verkauf oder einer Korrektur bleiben offen. Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
 async function backfill(){
- if(!keys||!rate||!pos.length)return;
+ if(!keys||!rate||!pos.length||splitJob||pos.some(openSplit))return;
  // Bestand festhalten: er kann sich ändern, während die Kurse geladen werden
  const held=pos.map(p=>({...p})),now=Date.now(),cutoff=now-14*864e5,cost=held.reduce((a,p)=>a+p.qty*p.buy,0),checked=load('gapsok',0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
  for(let i=0;i<hist.length;i++){
@@ -833,6 +952,7 @@ async function backfill(){
    if(!tok)break;
   }
  }catch{return}
+ if(pos.some(openSplit))return;
  // Nächte und Wochenenden bleiben ohne Kurse leer: geprüfte Lücken nicht immer wieder abfragen
  save('gapsok',now-SLOT);
  const slots=[...new Set(Object.values(bars).flat().map(x=>x[0]))].sort((x,y)=>x-y),at={},last={},add=[];
@@ -894,8 +1014,9 @@ function profitPoints(){
    const drop=hist[i-1].c-hist[i].c;
    if(Math.abs(hist[i].t-x.id)<=SLOT&&drop>most){most=drop;at=hist[i].t}
   }
-  return[at,x.qty*(x.price-x.buy)];
+  return[at,soldGain([x])];
  });
+ for(const x of divs)cuts.push([Date.parse(x.d+'T00:00'),x.amount]);
  return hist.map(p=>({t:p.t,v:p.v,c:p.c,g:p.v-p.c+cuts.reduce((n,[at,g])=>at<=p.t?n+g:n,0)}));
 }
 // Rendite in % seit dem ersten gezeigten Punkt: Abschnitte werden verkettet, damit die Depotgröße keine Rolle spielt
@@ -909,7 +1030,7 @@ function returnPoints(d){
 }
 function histLegend(){
  $('hlegend').textContent=hmode==='gewinn'
-  ?(hide?'Grün: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Grün: Gewinn in €, realisierter eingerechnet. Käufe und Verkäufe verändern ihn nicht.')
+  ?(hide?'Grün: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Grün: Gewinn in €, mit realisiertem Gewinn und Dividenden. Käufe und Verkäufe verändern ihn nicht.')
   :(hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).');
 }
 function drawHist(fit){
@@ -1020,13 +1141,17 @@ function openChart(s){
  try{if(history.state?.v!=='chart')history.pushState({v:'chart'},'')}catch{}
 }
 function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
-// In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf und Bearbeiten offen
-const FORMS=['qform','sform','eform'];
+// In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
+const FORMS=['qform','sform','eform','dform'];
 function showForm(id){for(const f of FORMS)$(f).hidden=f!==id}
 function updateActs(){
  const has=!!sym&&pos.some(p=>p.sym===sym);
  $('goal').hidden=hide||!has;
  $('acts2').hidden=!has;
+ // Eine Dividende kann auch nach dem Verkauf der letzten Stücke noch eintreffen
+ const div=has||[...sales,...divs].some(x=>x.sym===sym);
+ $('acts3').hidden=!div;
+ if(!div)$('dform').hidden=true;
  // Bearbeiten zeigt den Kaufkurs im Klartext und ist deshalb bei ausgeblendeten Beträgen nicht verfügbar
  $('actEdit').hidden=hide;
  if(!has)$('sform').hidden=true;
@@ -1091,17 +1216,17 @@ function syncRows(box,rows,empty){
 }
 function render(){
  const lastDay=sessionDay(),items=pos.map(p=>{
-  const px=price[p.sym],pv=prev[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy;
+  const px=price[p.sym],pv=prev[p.sym],split=openSplit(p),ok=!!(rate&&px)&&!split,v=ok?p.qty*px*rate:0,cost=p.qty*p.buy;
   // Bei einem älteren Kurs ist die Veränderung von heute unbekannt
   const old=ok&&isOld(p.sym,lastDay),day=ok&&pv&&!old;
-  return{p,ok,old,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:day?p.qty*(px-pv)*rate:null,dp:day?px/pv-1:-1e9};
+  return{p,ok,old,split,v,cost,gp:ok?(v-cost)/cost:-1e9,dd:day?p.qty*(px-pv)*rate:null,dp:day?px/pv-1:-1e9};
  });
  const known=items.filter(i=>i.ok),value=known.reduce((a,i)=>a+i.v,0),cost=known.reduce((a,i)=>a+i.cost,0);
  const full=pos.length>0&&known.length===pos.length;
  // In den Verlauf kommt nur der volle Depotwert, mit frisch bestätigten Kursen und aktuellem Wechselkurs
  const seen=full&&items.every(i=>isSeen(i.p.sym));
- if(seen&&rateFresh()){record(value,cost);maybeBackfill()}
- hpause=!keys||!pos.length||!priceOk&&!priceErr?'':!rateFresh()?(rateErr?'Der Verlauf pausiert, bis ein aktueller Wechselkurs vorliegt.':''):seen?'':'Der Verlauf pausiert, bis für alle Positionen aktuelle Kurse vorliegen.';
+ if(seen&&!splitJob&&rateFresh()){record(value,cost);maybeBackfill()}
+ hpause=!keys||!pos.length||!priceOk&&!priceErr?'':!rateFresh()?(rateErr?'Der Verlauf pausiert, bis ein aktueller Wechselkurs vorliegt.':''):seen?'':pos.some(openSplit)?'Der Verlauf pausiert, bis der Aktiensplit bestätigt ist.':'Der Verlauf pausiert, bis für alle Positionen aktuelle Kurse vorliegen.';
  showHNote();showStatus();showRate();
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
@@ -1112,7 +1237,7 @@ function render(){
   const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
   const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom ${full?'Depot':'Teilwert'}`:'';
   const sub=nw(p.qty.toLocaleString('de-DE')+' Stück,')+' '+nw((hide?'':'Kauf ')+eur(p.buy))+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
-  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+(i.old?oldTxt(p.sym):day):noPrice(),onDel:()=>{
+  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+(i.old?oldTxt(p.sym):day):i.split?'<small>Split bestätigen</small>':noPrice(),onDel:()=>{
    refresh();
    pos=pos.filter(x=>x.sym!==p.sym);
    if(!savePos())return;
@@ -1125,11 +1250,11 @@ function render(){
  const withDay=known.filter(i=>i.dd!==null),dayAll=withDay.length?withDay.reduce((a,i)=>a+i.dd,0):null;
  const dayLabel='Heute'+(withDay.length<pos.length?` (${withDay.length} von ${pos.length})`:'');
  // Fehlt nur ein Teil der Kurse, steht die Teilsumme da und ist als solche beschriftet
- const partial=known.length>0&&!full,missing=items.filter(i=>!i.ok),older=known.filter(i=>i.old);
+ const partial=known.length>0&&!full,missing=items.filter(i=>!i.ok&&!i.split),unsplit=items.filter(i=>i.split),older=known.filter(i=>i.old);
  $('tlabel').textContent=partial?`Teilwert: ${known.length} von ${pos.length} Positionen`:'Depotwert';
  setHTML($('total'),known.length?eur(value):'–');
  setHTML($('pl'),!known.length?'':hide?gainShort(value,cost):gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">${dayLabel} ${dayAll>=0?'+':''}${eur(dayAll)}</span>`));
- const pn=[partial?'Nicht enthalten, weil der Kurs fehlt: '+names(missing):'',older.length&&older.length<known.length?'Mit älterem Kurs: '+names(older):''].filter(Boolean);
+ const pn=[partial&&missing.length?'Nicht enthalten, weil der Kurs fehlt: '+names(missing):'',partial&&unsplit.length?'Nicht enthalten, bis der Split bestätigt ist: '+names(unsplit):'',older.length&&older.length<known.length?'Mit älterem Kurs: '+names(older):''].filter(Boolean);
  setHTML($('pnote'),'<small>'+pn.join('<br>')+'</small>');$('pnote').hidden=!pn.length;
  showTarget();
  const wrows=[];
@@ -1144,16 +1269,23 @@ function render(){
   }});
  }
  syncRows($('wlist'),wrows,'Noch nichts auf der Watchlist.');
- $('rz').hidden=$('salebox').hidden=!sales.length;
- if(sales.length)setHTML($('rz'),'<small>Realisiert</small> '+realized(sales));
- syncRows($('slist'),[...sales].sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id).map(x=>({
-  p:x,key:'v'+x.id,asks:true,
-  sub:`<span style="white-space:nowrap">${x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})} Stück am ${deDate(x.d)}</span><br><span style="white-space:nowrap">Kauf ${eur(x.buy)}, Verkauf ${eur(x.price)}</span>`,
-  right:realized([x]),onDel:()=>undoSale(x.id),
-  onPick:()=>{viewed={sym:x.sym,name:x.name};openChart(x.sym);subscribe()}
- })),'Noch keine Verkäufe.');
+ $('rz').hidden=$('salebox').hidden=!sales.length&&!divs.length;
+ const line=t=>`<span style="white-space:nowrap">${t}</span>`;
+ const parts=[sales.length?'<small>Realisiert</small> '+realized(sales):'',divs.length?'<small>Dividenden</small> '+plus(sumDivs(divs)):''].filter(Boolean);
+ // Die Summe nur, wenn der Depotwert vollständig ist
+ if(parts.length)setHTML($('rz'),parts.map(line).join(' · ')+((full||!pos.length)&&!hide?'<br><small>Gesamtgewinn</small> '+plus(value-cost+soldGain(sales)+sumDivs(divs)):''));
+ const show=x=>()=>{viewed={sym:x.sym,name:x.name};openChart(x.sym);subscribe()};
+ syncRows($('slist'),[
+  ...sales.map(x=>({
+   p:x,key:'v'+x.id,asks:true,
+   sub:line(`${x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})} Stück am ${deDate(x.d)}`)+'<br>'+line(`Kauf ${eur(x.buy)}, Verkauf ${eur(x.price)}`)+(feeOf(x)?'<br>'+line('Gebühr '+eur(feeOf(x))):''),
+   right:realized([x]),onDel:()=>undoSale(x.id),onPick:show(x)
+  })),
+  ...divs.map(x=>({p:x,key:'d'+x.id,asks:true,sub:line('Dividende am '+deDate(x.d)),right:plus(x.amount),onDel:()=>removeDiv(x.id),onPick:show(x)}))
+ ].sort((a,b)=>a.p.d<b.p.d?1:a.p.d>b.p.d?-1:b.p.id-a.p.id),'Noch keine Verkäufe.');
  updateActs();
  updatePosInfo();
+ showSplits();
 }
 
 TFS.forEach((t,i)=>{
@@ -1187,18 +1319,29 @@ async function askNum(label,raw){
  return c==='a'?a:c==='b'?b:null;
 }
 const NUM_HINT='z. B. 1250,50 oder 1.250,50';
-async function addPos(symRaw,qtyRaw,buyRaw){
+// Gebühr ist freiwillig: leer = 0, null bei Abbruch der Rückfrage
+const feeOk=raw=>!raw.trim()||readNum(raw)[0]>=0;
+const askFee=raw=>raw.trim()?askNum('Gebühr',raw):0;
+async function addPos(symRaw,qtyRaw,buyRaw,feeRaw){
  const p={sym:symRaw.trim().toUpperCase().replace(/^\$/,'').replace('-','.')},ok=v=>readNum(v)[0]>0;
- if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!ok(qtyRaw)||!ok(buyRaw)){alert('Bitte Kürzel und positive Zahlen eingeben, '+NUM_HINT);return false}
+ if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)||!ok(qtyRaw)||!ok(buyRaw)||!feeOk(feeRaw)){alert('Bitte Kürzel und positive Zahlen eingeben, '+NUM_HINT);return false}
  p.qty=await askNum('Stückzahl',qtyRaw);
  if(p.qty===null)return false;
  p.buy=await askNum('Kaufkurs',buyRaw);
  if(p.buy===null)return false;
+ const fee=await askFee(feeRaw);
+ if(fee===null)return false;
+ p.buy+=fee/p.qty;
  const name=(viewed?.sym===p.sym&&viewed.name)||await lookup(p.sym);
  if(name===null){alert('Alpaca kennt den Ticker '+p.sym+' nicht.');return false}
  p.name=name;
+ if(!await splitsSettled(p.sym))return false;
  refresh();
  const old=pos.find(x=>x.sym===p.sym);
+ // Nachkauf: der Bestand behält seinen Split-Stand. Neue Position: Splits vor heute stecken schon in den Angaben.
+ const sd=old?old.sd:nyToday();
+ if(sd)p.sd=sd;
+ if(old?.sf)p.sf=old.sf;
  p.target=old?.target;p.pct=old?.pct;
  // Nachkauf: Stückzahl addieren, Kaufkurs nach Stückzahl gewichtet mitteln
  if(old){const qty=old.qty+p.qty;p.buy=(old.qty*old.buy+p.qty*p.buy)/qty;p.qty=Math.round(qty*1e6)/1e6;p.name=p.name||old.name}
@@ -1212,16 +1355,29 @@ const deDate=d=>d.split('-').reverse().join('.');
 const today=()=>new Date(local(Date.now()/1e3)*1e3).toISOString().slice(0,10);
 // Verkauf: die Stückzahl sinkt; Ø Kaufkurs und Kursziel bleiben (Durchschnittsmethode, passend zum Nachkauf).
 // Der Verkauf wird mit dem Ø Kaufkurs von jetzt festgehalten, damit spätere Käufe und Korrekturen den Gewinn nicht verändern.
-async function sellPos(s,qtyRaw,priceRaw,d){
+async function sellPos(s,qtyRaw,priceRaw,feeRaw,d){
  const ok=v=>readNum(v)[0]>0;
- if(!ok(qtyRaw)||!ok(priceRaw)){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
+ if(!ok(qtyRaw)||!ok(priceRaw)||!feeOk(feeRaw)){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
  if(!isDate(d)||d>today()){alert('Bitte ein gültiges Verkaufsdatum eingeben, das nicht in der Zukunft liegt.');return false}
- const q=await askNum('Stückzahl',qtyRaw);
+ if(!await splitsSettled(s))return false;
+ let q=await askNum('Stückzahl',qtyRaw);
  if(q===null)return false;
- const price=await askNum('Verkaufskurs',priceRaw);
+ let price=await askNum('Verkaufskurs',priceRaw);
+ if(price===null)return false;
+ const fee=await askFee(feeRaw);
+ if(fee===null)return false;
+ // Nachgetragener Verkauf von vor einem Split: Bestand und Verkauf müssen in denselben Aktien rechnen
+ const sp=splitsOf(s,d);
+ if(sp.length){
+  const f=factor(sp),c=await ask('Verkauf vor dem Split','Nach dem '+deDate(d)+' gab es einen Aktiensplit '+ratioTxt(f)+'. Gelten Stückzahl und Verkaufskurs noch für die alten Aktien?','Ja, umrechnen',SPLIT_NO,'Abbrechen');
+  if(c==='c')return false;
+  if(c==='a'){const g=q*price;q=round6(q*f);price=g/q}
+ }
  refresh();
  let p=pos.find(x=>x.sym===s);
- if(price===null||!p)return false;
+ if(!p)return false;
+ // Ein Abgleich kann inzwischen einen Stand gebracht haben, dessen Split noch offen ist
+ if(openSplit(p)){alert(CHANGED);return false}
  const rest=Math.round((p.qty-q)*1e6)/1e6;
  if(rest<0){alert('So viele Stücke hast du nicht. Vorhanden: '+p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+'.');return false}
  if(!rest&&!confirm('Alle Stücke von '+(p.name||p.sym)+' verkaufen? Die Position wird mit ihrem Kursziel gelöscht.'))return false;
@@ -1229,7 +1385,7 @@ async function sellPos(s,qtyRaw,priceRaw,d){
  const had=held(p);
  refresh();p=pos.find(x=>x.sym===s);
  if(held(p)!==had){alert(CHANGED);return false}
- sales=[...sales,{id:sales.reduce((m,x)=>Math.max(m,x.id+1),Date.now()),d,sym:p.sym,name:p.name||'',qty:rest?q:p.qty,price,buy:p.buy}];
+ sales=[...sales,{id:sales.reduce((m,x)=>Math.max(m,x.id+1),Date.now()),d,sym:p.sym,name:p.name||'',qty:rest?q:p.qty,price,buy:p.buy,...(fee&&{more:[fee]})}];
  if(rest)p.qty=rest;
  else{pos=pos.filter(x=>x!==p);viewed={sym:p.sym,name:p.name}}
  if(!savePos())return false;
@@ -1240,19 +1396,42 @@ async function sellPos(s,qtyRaw,priceRaw,d){
 async function undoSale(id){
  const x=sales.find(v=>v.id===id);
  if(!x)return;
- const c=await ask('Verkauf löschen?',x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück '+(x.name||x.sym)+' vom '+deDate(x.d)+'. Sollen die Stücke wieder in deinen Bestand?','Löschen und Stücke zurückbuchen','Nur den Eintrag löschen','Abbrechen');
+ if(!await splitsSettled(x.sym))return;
+ // Die Verkaufsnummer ist der Zeitpunkt der Eingabe. Splits danach kennt der Eintrag nicht, zurückgebucht werden heutige Aktien.
+ const sp=splitsOf(x.sym,nyDate(x.id)),back=sp.length?splitUp(x,factor(sp)):x;
+ const c=await ask('Verkauf löschen?',x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück '+(x.name||x.sym)+' vom '+deDate(x.d)+'. Sollen die Stücke wieder in deinen Bestand?'+(sp.length?' Nach dem Split sind es '+back.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück.':''),'Löschen und Stücke zurückbuchen','Nur den Eintrag löschen','Abbrechen');
  refresh();
  if(c==='c'||!sales.some(v=>v.id===id))return;
+ if(c==='a'&&pos.some(p=>p.sym===x.sym&&openSplit(p)))return alert(CHANGED);
  sales=sales.filter(v=>v.id!==id);
  if(c==='a'){
   const p=pos.find(v=>v.sym===x.sym);
   if(p){
-   const qty=p.qty+x.qty;
-   if(p.buy!==x.buy)p.buy=(p.qty*p.buy+x.qty*x.buy)/qty;
+   const qty=p.qty+back.qty;
+   if(p.buy!==back.buy)p.buy=(p.qty*p.buy+back.qty*back.buy)/qty;
    p.qty=Math.round(qty*1e6)/1e6;
-  }else pos=[...pos,{sym:x.sym,name:x.name,qty:x.qty,buy:x.buy}];
+  }else pos=[...pos,{sym:x.sym,name:x.name,qty:back.qty,buy:back.buy,sd:nextDay(nyToday())}];
  }
  if(savePos()){render();loadPrices();subscribe()}
+}
+async function addDiv(s,raw,d){
+ if(!(readNum(raw)[0]>0)){alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);return false}
+ if(!isDate(d)||d>today()){alert('Bitte ein gültiges Datum eingeben, das nicht in der Zukunft liegt.');return false}
+ const amount=await askNum('Dividende',raw);
+ if(amount===null)return false;
+ refresh();
+ const name=[...pos,...sales,...divs].find(x=>x.sym===s)?.name||'';
+ divs=[...divs,{id:divs.reduce((m,x)=>Math.max(m,x.id+1),Date.now()),d,sym:s,name,amount}];
+ if(!savePos())return false;
+ render();
+ return true;
+}
+function removeDiv(id){
+ const x=divs.find(v=>v.id===id);
+ if(!x||!confirm('Dividende von '+(x.name||x.sym)+' vom '+deDate(x.d)+' löschen?'))return;
+ refresh();
+ divs=divs.filter(v=>v.id!==id);
+ if(savePos())render();
 }
 const CHANGED='Diese Position wurde inzwischen in einem anderen Tab oder auf einem anderen Gerät geändert. Bitte prüfe die Angaben und speichere noch einmal.';
 let editFrom='';
@@ -1265,6 +1444,8 @@ function fillEdit(){
 // Unveränderte Felder behalten den gespeicherten Wert: so geht beim gerundet angezeigten Kaufkurs nichts verloren
 // und ein inzwischen abgeglichener Stand wird nicht mit alten Angaben überschrieben
 async function editPos(s,f){
+ // Die Zahlen im Formular stammen von vor der Klärung: neu anzeigen statt mit altem Stand speichern
+ if(openSplit(pos.find(x=>x.sym===s)||{})){if(await splitsSettled(s)){fillEdit();$('eform').hidden=false}return false}
  const val=(label,i)=>i.value===i.defaultValue?undefined:askNum(label,i.value);
  const q=await val('Stückzahl',f.qty);
  if(q===null)return false;
@@ -1293,7 +1474,7 @@ async function addWatch(raw){
  render();loadPrices();subscribe();
  return true;
 }
-$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value)){f.reset();closeAdd()}};
+$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value,f.fee.value)){f.reset();closeAdd()}};
 $('goal').onsubmit=async e=>{
  e.preventDefault();
  const s=sym,raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),pct=e.target.elements.unit.value==='pct';
@@ -1333,14 +1514,16 @@ $('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
 $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
-const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(open)f.elements.qty.focus()};
+const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(open)f.elements[0].focus()};
 $('actPos').onclick=()=>toggleForm('qform');
 $('actSell').onclick=()=>{const f=$('sform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('sform')};
 $('actEdit').onclick=()=>{fillEdit();toggleForm('eform')};
-$('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value,f.elements.price.value,f.elements.date.value)){f.reset();f.hidden=true}};
+$('actDiv').onclick=()=>{const f=$('dform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('dform')};
+$('dform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addDiv(sym,f.elements.amount.value,f.elements.date.value)){f.reset();f.hidden=true}};
+$('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value,f.elements.price.value,f.elements.fee.value,f.elements.date.value)){f.reset();f.hidden=true}};
 $('eform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editPos(sym,f.elements))f.hidden=true};
 $('actWatch').onclick=()=>addWatch(sym);
-$('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value)){f.reset();f.hidden=true}};
+$('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value,f.fee.value)){f.reset();f.hidden=true}};
 $('lform').onsubmit=e=>{
  e.preventDefault();
  const v=e.target.elements.lkey.value.trim();
@@ -1363,10 +1546,10 @@ let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=read('acct'),idTok=null
 // lost = lokale Einträge gingen verloren, Fehlendes ist also keine Löschung
 let syncSt=read('sync'),syncing=false,again=false,syncTimer=0;
 const saveSync=()=>save('sync',syncSt);
-// Positionen und Verkäufe gemeinsam speichern. Klappt das nicht, gilt wieder der gespeicherte Stand.
+// Positionen, Verkäufe und Dividenden gemeinsam speichern. Klappt das nicht, gilt wieder der gespeicherte Stand.
 function store(){
- if(put({pos:JSON.stringify(pos),sales:JSON.stringify(sales)}))return true;
- pos=read('pos');sales=read('sales');
+ if(put({pos:JSON.stringify(pos),sales:JSON.stringify(sales),divs:JSON.stringify(divs)}))return true;
+ pos=read('pos');sales=read('sales');divs=read('divs');
  return false;
 }
 const notSaved=()=>alert('Nicht gespeichert. '+FULL+' Deine Eingabe wurde nicht übernommen.');
@@ -1418,32 +1601,40 @@ async function doc(method,query,body,sub){
 function cleanPos(a){
  const seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
  return(Array.isArray(a)?a:[]).filter(p=>p&&typeof p.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)&&num(p.qty)&&num(p.buy)&&!seen.has(p.sym)&&seen.add(p.sym))
-  .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct})}));
+  .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct}),...(isDate(p.sd)&&{sd:p.sd}),...(num(p.sf)&&p.sf!==1&&{sf:p.sf})}));
 }
 // Verkäufe stehen im Feld pos als letzter Eintrag {sales:[…]} hinter den Positionen: So passen sie zu den Firestore-Regeln, Bestand und
 // Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs].
+// Dividenden stehen daneben im Feld div als [id, Datum, Kürzel, Name, Betrag], auch wenn es keine gibt: Fehlt das Feld, schrieb eine ältere Version.
 // Was eine neuere App-Version zusätzlich ablegt, bleibt erhalten: weitere Werte je Verkauf in more, weitere Felder und Einträge in rest.
-const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...(rest?.items||[]),{...rest?.fields,sales:packSales(x.sales)}]);
+const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...(rest?.items||[]),{...rest?.fields,sales:packSales(x.sales),div:packDivs(x.divs||[])}]);
 const packSales=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.qty,x.price,x.buy,...(x.more||[])]);
+const packDivs=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.amount]);
+function cleanDivs(a){
+ const seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
+ return(Array.isArray(a)?a:[]).filter(x=>x&&num(x.id)&&isDate(x.d)&&typeof x.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x.sym)&&num(x.amount)&&!seen.has(x.id)&&seen.add(x.id))
+  .map(x=>({id:x.id,d:x.d,sym:x.sym,name:typeof x.name==='string'?x.name:'',amount:x.amount}));
+}
 function cleanSales(a){
  const seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
  return(Array.isArray(a)?a:[]).filter(x=>x&&num(x.id)&&isDate(x.d)&&typeof x.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x.sym)&&num(x.qty)&&num(x.price)&&num(x.buy)&&!seen.has(x.id)&&seen.add(x.id))
   .map(x=>({id:x.id,d:x.d,sym:x.sym,name:typeof x.name==='string'?x.name:'',qty:x.qty,price:x.price,buy:x.buy,...(Array.isArray(x.more)&&x.more.length&&{more:x.more})}));
 }
 // Stand aus dem Konto lesen. sales null = kein Eintrag vorhanden, der Stand stammt also von einer älteren App-Version, die keine Verkäufe kennt;
-// bad = enthält unlesbare Einträge. Ergebnis null, wenn gar nichts lesbar ist.
+// ebenso divs null bei den Dividenden; bad = enthält unlesbare Einträge. Ergebnis null, wenn gar nichts lesbar ist.
 function readStand(raw){
  let a;try{a=JSON.parse(raw)}catch{}
  if(!Array.isArray(a))return null;
  const e=a.find(x=>x&&Array.isArray(x.sales)),items=a.filter(x=>isObj(x)&&x!==e&&!('sym' in x)),list=a.filter(x=>x!==e&&!items.includes(x)),pos=cleanPos(list);
  const sales=e?cleanSales(e.sales.map(x=>Array.isArray(x)?{id:x[0],d:x[1],sym:x[2],name:x[3],qty:x[4],price:x[5],buy:x[6],more:x.slice(7)}:null)):null;
- const{sales:_,...fields}=e||{};
- return{pos,sales,rest:{items,fields},bad:pos.length<list.length||!!e&&sales.length<e.sales.length};
+ const{sales:_,div,...fields}=e||{},divs=Array.isArray(div)?cleanDivs(div.map(x=>Array.isArray(x)?{id:x[0],d:x[1],sym:x[2],name:x[3],amount:x[4]}:null)):null;
+ return{pos,sales,divs,rest:{items,fields},bad:pos.length<list.length||!!e&&sales.length<e.sales.length||!!divs&&divs.length<div.length};
 }
 const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slice(4)]).sort((x,y)=>x[0]-y[0]));
-const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
-const printOf=x=>fingerprint(x.pos)+salesPrint(x.sales||[]);
-const countTxt=(a,v)=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v.length?' und '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'');
+const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0,p.sd||'',p.sf||1]).sort((x,y)=>x[0]<y[0]?-1:1));
+const divKey=x=>JSON.stringify(packDivs([{...x,name:''}]));
+const printOf=x=>fingerprint(x.pos)+salesPrint(x.sales||[])+(x.divs||[]).map(divKey).sort().join('');
+const countTxt=({pos:a,sales:v,divs:w})=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v?.length?', '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'')+(w?.length?', '+w.length+(w.length===1?' Dividende':' Dividenden'):'');
 // Rückfragen erscheinen nacheinander. v = Stand, zu dem eine Frage des Abgleichs gehört: Ändern sich die Daten vorher, entfällt sie (Ergebnis null)
 let askTail=Promise.resolve(),askOpen=null,stand=0;
 function ask(title,text,a,b,c,v){
@@ -1458,8 +1649,26 @@ function ask(title,text,a,b,c,v){
 }
 function dropAsk(){stand++;if(askOpen?.sync)askOpen.end(null)}
 // ---------- Zwei Stände zusammenführen, je Aktie ----------
-const held=p=>p?p.qty+'|'+p.buy:'';
-const goalOf=p=>p?.pct?'p'+p.pct:p?.target?'t'+p.target:'';
+// Gerundet verglichen, damit Rechenreste einer Umrechnung nicht als Änderung zählen
+const held=p=>p?+p.qty.toPrecision(9)+'|'+ +p.buy.toPrecision(9):'';
+const goalOf=p=>p?.pct?'p'+p.pct:p?.target?'t'+ +p.target.toPrecision(9):'';
+// Split-Stand beider Seiten angleichen, bevor verglichen wird: Wer einen Split noch nicht umgerechnet hat, wird mit dem Faktor der anderen
+// Seite umgerechnet. So gilt eine reine Umrechnung nicht als Kauf, und Käufe auf der anderen Seite gehen nicht verloren.
+function alignSplits(pb,pm,pt){
+ // Eine ältere App-Version lässt sd weg. Der Stand stammt trotzdem vom letzten gemeinsamen ab und behält dessen Split-Stand.
+ const inherit=(p,...from)=>{const o=p&&!p.sd&&from.find(x=>x?.sd&&(x===pb||held(x)===held(p)));return o?{...p,sd:o.sd,sf:o.sf}:p};
+ pt=inherit(pt,pb,pm);
+ const all=[pm,pt].filter(Boolean),top=all.reduce((a,p)=>!a||(p.sd||'')>(a.sd||'')?p:a,null);
+ const up=p=>{
+  if(!p||(p.sd||'')>=(top?.sd||''))return p;
+  const q={...p},f=(top.sf||1)/(p.sf||1);
+  if(f!==1)rescale(q,f);
+  return{...q,sd:top.sd,sf:top.sf};
+ };
+ // Ein Gerät hat umgerechnet, das andere denselben Split als erledigt bestätigt: Nur der Nutzer weiß, was stimmt
+ const clash=!!pm&&!!pt&&pm.sd===pt.sd&&(pm.sf||1)!==(pt.sf||1);
+ return{raw:[pm,pt],b:up(pb),m:up(pm),t:up(pt),clash,safe:!clash&&all.every(p=>p.sd===top.sd||(p.sf||1)!==(top.sf||1))};
+}
 const saleKey=x=>JSON.stringify(packSales([{...x,name:''}]));
 // Welche Seite gilt: m = dieses Gerät, t = Konto, ? = beide haben Verschiedenes geändert
 const side=(b,m,t)=>m===t||t===b?'m':m===b?'t':'?';
@@ -1469,7 +1678,7 @@ let answers=new Map();
 function mergeStand(b,m,t,strict){
  const out={pos:[],sales:[],asks:[]},of=(x,s)=>x?x.sales.filter(v=>v.sym===s):[];
  for(const s of new Set([...m.pos,...t.pos,...m.sales,...t.sales].map(x=>x.sym))){
-  const [pb,pm,pt]=[b,m,t].map(x=>x?.pos.find(p=>p.sym===s)),[sb,sm,st]=[b,m,t].map(x=>of(x,s)),[kb,km,kt]=[sb,sm,st].map(a=>new Set(a.map(saleKey)));
+  const al=alignSplits(...[b,m,t].map(x=>x?.pos.find(p=>p.sym===s))),{b:pb,m:pm,t:pt}=al,[sb,sm,st]=[b,m,t].map(x=>of(x,s)),[kb,km,kt]=[sb,sm,st].map(a=>new Set(a.map(saleKey)));
   const newM=sm.some(x=>!kb.has(saleKey(x))&&!kt.has(saleKey(x))),newT=st.some(x=>!kb.has(saleKey(x))&&!km.has(saleKey(x)));
   let h,g;
   if(b){
@@ -1479,25 +1688,32 @@ function mergeStand(b,m,t,strict){
    g=side(goalOf(pb),goalOf(pm),goalOf(pt));
   }else{
    const same=held(pm)===held(pt);
-   h=same?(newM&&newT?'?':'m'):pm&&pt||strict||newM||newT?'?':pm?'m':'t';
+   // Kennt eine Seite die Aktie gar nicht (etwa ein neues Gerät), gibt es nichts zu entscheiden
+   const noM=!pm&&!sm.length,noT=!pt&&!st.length;
+   h=same?(newM&&newT?'?':'m'):!strict&&(noM||noT)?(noM?'t':'m'):pm&&pt||strict||newM||newT?'?':pm?'m':'t';
    g=!goalOf(pt)?'m':!goalOf(pm)?'t':side(null,goalOf(pm),goalOf(pt));
   }
   if(!pm||!pt)g=pm?'m':'t';
+  if(al.clash)h='?';
   // Beide Änderungen verrechnen: bei Käufen und Verkäufen kommt der richtige Bestand heraus
   let both=null;
-  if(h==='?'&&b){
+  if(h==='?'&&b&&al.safe){
    const n=p=>p?p.qty:0,c=p=>p?p.qty*p.buy:0,qty=Math.round((n(pm)+n(pt)-n(pb))*1e6)/1e6,cost=c(pm)+c(pt)-c(pb);
    if(qty===0)both={qty};else if(qty>0&&cost>0)both={qty,buy:cost/qty};
   }
   let c=null;
   if(h==='?'||g==='?'){
-   const key=JSON.stringify([held(pb),held(pm),held(pt),goalOf(pm),goalOf(pt),[...km],[...kt]]),a=answers.get(s);
-   if(a?.key!==key){out.asks.push({s,key,name:pm?.name||pt?.name||sm[0]?.name||st[0]?.name||'',pm,pt,sm,st,both,goal:g==='?',only:h!=='?'});continue}
+   const key=JSON.stringify([held(pb),held(pm),held(pt),goalOf(pm),goalOf(pt),al.raw.map(p=>[held(p),p?.sd]),[...km],[...kt]]),a=answers.get(s);
+   if(a?.key!==key){out.asks.push({s,key,name:pm?.name||pt?.name||sm[0]?.name||st[0]?.name||'',pm:al.raw[0],pt:al.raw[1],sm,st,both,goal:g==='?',only:h!=='?'});continue}
    c=a.c;
   }
-  let p=h==='?'?(c==='a'?pt:c==='b'?pm:both.qty?both:null):h==='m'?pm:pt;
-  const gp=(g==='?'?c==='a':g==='t')?pt:pm;
-  if(p)out.pos.push({sym:s,name:pm?.name||pt?.name||'',qty:p.qty,buy:p.buy,...(gp?.target&&{target:gp.target}),...(gp?.pct&&{pct:gp.pct})});
+  // Bei einer bewussten Wahl gilt die Seite so, wie sie angezeigt wurde, samt noch offenem Split
+  const own=h==='?'&&c!=='c',p=own?al.raw[c==='a'?1:0]:h==='?'?(both.qty?{...both,sd:(pm||pt).sd,sf:(pm||pt).sf}:null):h==='m'?pm:pt;
+  let gp=(g==='?'||al.clash?c==='a':g==='t')?pt:pm;
+  // Kursziel in die Aktien der gewählten Seite umrechnen
+  const n=c==='a'?pt:pm;
+  if(own&&p&&gp?.target&&!al.clash)gp={...gp,target:gp.target*((n.sf||1)/(p.sf||1))};
+  if(p)out.pos.push({sym:s,name:pm?.name||pt?.name||'',qty:p.qty,buy:p.buy,...(gp?.target&&{target:gp.target}),...(gp?.pct&&{pct:gp.pct}),...(p.sd&&{sd:p.sd}),...(p.sf&&p.sf!==1&&{sf:p.sf})});
   // Verkäufe: Neues von beiden Seiten behalten, Gelöschtes weglassen
   if(h==='?'&&c!=='c')out.sales.push(...(c==='a'?st:sm));
   else out.sales.push(...sm.filter(x=>kt.has(saleKey(x))||!kb.has(saleKey(x))),...st.filter(x=>!km.has(saleKey(x))&&!kb.has(saleKey(x))));
@@ -1505,6 +1721,10 @@ function mergeStand(b,m,t,strict){
  // Zwei Geräte können zufällig dieselbe Nummer vergeben haben
  const ids=new Set();
  out.sales=out.sales.map(x=>{let id=x.id;while(ids.has(id))id++;ids.add(id);return id===x.id?x:{...x,id}});
+ // Dividenden hängen nicht am Bestand und lassen sich ohne Rückfrage vereinen
+ const [db,dm,dt]=[b,m,t].map(x=>x?.divs||[]),[kb,km,kt]=[db,dm,dt].map(a=>new Set(a.map(divKey))),dids=new Set();
+ out.divs=[...dm.filter(x=>kt.has(divKey(x))||!kb.has(divKey(x))),...dt.filter(x=>!km.has(divKey(x))&&!kb.has(divKey(x)))]
+  .map(x=>{let id=x.id;while(dids.has(id))id++;dids.add(id);return id===x.id?x:{...x,id}});
  return out;
 }
 function askStocks(who,asks,v){
@@ -1520,20 +1740,20 @@ function askStocks(who,asks,v){
  };
 }
 async function upload(cur,rest){
- const who=acct,sent=packStand({pos,sales});
+ const who=acct,sent=packStand({pos,sales,divs});
  syncSt={...syncSt,sent};saveSync();
- const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packStand({pos,sales},rest)}}});
+ const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packStand({pos,sales,divs},rest)}}});
  refresh();
  if(acct!==who)return;
  if(syncSt.sent!==sent){again=true;return}
- const dirty=printOf({pos,sales})!==printOf(readStand(sent));
+ const dirty=printOf({pos,sales,divs})!==printOf(readStand(sent));
  syncSt={uid:who.uid,t:r.updateTime,dirty,base:sent};saveSync();
  if(dirty)again=true;
 }
 // Zusammengeführten Stand auf diesem Gerät übernehmen
 function takeStand(x){
- if(printOf(x)===printOf({pos,sales}))return;
- pos=x.pos;sales=x.sales;
+ if(printOf(x)===printOf({pos,sales,divs}))return;
+ pos=x.pos;sales=x.sales;divs=x.divs;
  if(!store()){render();throw Error(FULL)}
  drawHist(false);
  if(view==='chart')showInput();
@@ -1548,12 +1768,12 @@ async function syncOnce(){
  if(acct!==who)return;
  // Ein anderer Tab hat inzwischen abgeglichen: Die gelesene Antwort ist veraltet
  if(syncSt.t!==t0){again=true;return}
- const foreign=syncSt.uid&&syncSt.uid!==who.uid,mine={pos,sales},v=stand;
+ const foreign=syncSt.uid&&syncSt.uid!==who.uid,mine={pos,sales,divs},v=stand,any=pos.length+sales.length+divs.length;
  const keepEx=()=>{ex.uid=null;saveEx()};
- const clear=()=>{pos=[];sales=[];if(!store())throw Error(FULL);syncSt={uid:null,t:null,dirty:false};saveSync();render();subscribe()};
+ const clear=()=>{pos=[];sales=[];divs=[];if(!store())throw Error(FULL);syncSt={uid:null,t:null,dirty:false};saveSync();render();subscribe()};
  if(!d){
-  if(foreign&&pos.length+sales.length)return async()=>{
-   const c=await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos,sales)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten','',v);
+  if(foreign&&any)return async()=>{
+   const c=await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(mine)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten','',v);
    if(!c||acct!==who)return;
    if(c==='b')return clear();
    keepEx();syncSt={uid:null,t:null,dirty:true};saveSync();
@@ -1565,18 +1785,25 @@ async function syncOnce(){
  if(!theirs)throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.');
  const old=!theirs.sales;
  if(theirs.bad){keepCopy('konto',raw);showWarn()}
- if(foreign&&pos.length+sales.length&&printOf(mine)!==printOf(theirs))return async()=>{
-  const c=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(theirs.pos,theirs.sales||[])+'. Auf diesem Gerät, aus einem anderen Konto: '+countTxt(pos,sales)+'. Bei den ersten beiden Antworten wird der andere Stand überschrieben.','Stand aus dem Konto','Stand von diesem Gerät','Beide zusammenführen',v);
+ if(foreign&&any&&printOf(mine)!==printOf(theirs))return async()=>{
+  const c=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(theirs)+'. Auf diesem Gerät, aus einem anderen Konto: '+countTxt(mine)+'. Bei den ersten beiden Antworten wird der andere Stand überschrieben.','Stand aus dem Konto','Stand von diesem Gerät','Beide zusammenführen',v);
   if(!c||acct!==who)return;
   if(c==='a')return clear();
   keepEx();
-  syncSt=c==='b'?{uid:who.uid,t:null,dirty:true,base:packStand({pos:theirs.pos,sales:theirs.sales||[]})}:{uid:null,t:null,dirty:true};
+  syncSt=c==='b'?{uid:who.uid,t:null,dirty:true,base:packStand({...theirs,sales:theirs.sales||[]})}:{uid:null,t:null,dirty:true};
   saveSync();
  };
  const known=syncSt.uid===who.uid&&!syncSt.lost&&!theirs.bad;
  let base=known?readStand(syncSt.base):null;
  if(base&&!base.sales)base.sales=[];
  if(old)theirs.sales=base?base.sales:known?sales:[];
+ // Eine Version ohne Dividenden hat geschrieben und dabei womöglich auch Gebühren verworfen: beides aus dem letzten gemeinsamen Stand ergänzen
+ const noDivs=!theirs.divs;
+ if(noDivs){
+  const from=base||(known?mine:null),plain=x=>saleKey({...x,more:undefined}),had=new Map((from?.sales||[]).filter(x=>x.more).map(x=>[plain(x),x.more]));
+  theirs.divs=from?.divs||[];
+  theirs.sales=theirs.sales.map(x=>!x.more&&had.has(plain(x))?{...x,more:had.get(plain(x))}:x);
+ }
  // Eigener Upload, dessen Antwort nicht ankam
  const sent=theirs.bad||syncSt.uid!==who.uid?null:readStand(syncSt.sent);
  if(sent&&printOf(sent)===printOf(theirs))base=theirs;
@@ -1587,7 +1814,7 @@ async function syncOnce(){
  // Reihenfolge wichtig: erst der Bestand, dann der gemeinsame Stand. Andersherum sähe ein Abbruch dazwischen wie eine Löschung aus.
  takeStand(m);
  answers.clear();
- const up=theirs.bad||old&&sales.length>0||printOf(m)!==printOf(theirs);
+ const up=theirs.bad||old&&sales.length>0||noDivs&&(divs.length>0||sales.some(x=>x.more))||printOf(m)!==printOf(theirs);
  if(up||syncSt.t!==t||syncSt.dirty||!syncSt.base||syncSt.sent||syncSt.uid!==who.uid){syncSt={uid:who.uid,t,dirty:up,base:packStand(theirs)};saveSync()}
  if(up)return upload(t,theirs.rest);
 }
@@ -1850,7 +2077,7 @@ $('bksave').onclick=saveBackup;
 $('bkload').onclick=()=>$('bkfile').click();
 $('bkfile').onchange=e=>{const f=e.target.files[0];if(f)restoreBackup(f).finally(()=>{e.target.value=''})};
 showAcct();
-function start(){loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
+function start(){splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
 if(!keys)setView('settings');
 const EYE={

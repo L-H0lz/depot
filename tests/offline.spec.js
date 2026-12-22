@@ -120,7 +120,7 @@ test('Offline: letzte Kurse mit Uhrzeit, danach sofort wieder aktuelle',async({d
  const page=await device({serviceWorkers:'allow',storage:{pos:[AAPL]}}),total=page.locator('#total'),status=page.locator('#status');
  await expect(total).toHaveText('1.000,00 €');
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>{}));
- await expect.poll(()=>local(page,'prices')).toMatchObject({AAPL:[200,190,expect.any(Number)]});
+ await expect.poll(()=>local(page,'prices')).toMatchObject({AAPL:[200,190,expect.any(Number),expect.any(String)]});
  const hist=await local(page,'hist');
  page.net.offline=true;await page.context().setOffline(true);
  await page.reload();

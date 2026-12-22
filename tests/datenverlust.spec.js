@@ -74,6 +74,8 @@ test.describe('Speicherfehler',()=>{
 
  test('Bei vollem Speicher bleibt das Formular offen und der Fehler sichtbar',async({device})=>{
   const a=await device({storage:{pos:[AAPL]}});
+  // Der erste Verlaufspunkt muss gespeichert sein, sonst meldet die App zusätzlich den Depotverlauf
+  await expect.poll(async()=>(await local(a,'hist'))?.length).toBe(1);
   await expect.poll(()=>local(a,'assets')).not.toBeNull();
   await fill(a);
   await addPosition(a,'MSFT','2','150');
@@ -285,7 +287,7 @@ test.describe('Zwei Geräte',()=>{
 
  test('Zusätzliche Angaben einer neueren App-Version bleiben im Konto erhalten',async({device})=>{
   const {a,b,uid}=await pair(device,{pos:[AAPL]});
-  const extra=[AAPL,{neu:1},{div:[[7,'x']],sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100,2.5]]}];
+  const extra=[AAPL,{neu:1},{sonst:[[7,'x']],sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100,2.5]],div:[]}];
   await firestore('admin','PATCH',docPath(uid),{body:{fields:{pos:{stringValue:JSON.stringify(extra)}}}});
   await addPosition(a,'MSFT','2','150');
   await online(a);await synced(a);
