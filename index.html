@@ -82,8 +82,11 @@ textarea{resize:vertical;font-size:.8rem}
 #histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
 #results p{margin:4px 0}
-#acts{display:flex;gap:6px;margin:6px 0 8px}
-#acts button{flex:1}
+#acts,#acts2{display:flex;gap:6px;margin:6px 0 8px}
+#acts button,#acts2 button{flex:1}
+#sform,#eform{margin-bottom:8px;align-items:end}
+#eform label{display:grid;gap:2px;min-width:0}
+#sform small,#eform>small{grid-column:1/-1}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
@@ -166,7 +169,10 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="chartview" hidden>
 <div id="titlerow"><h2 id="title">Chart</h2><button id="eyebtn2" type="button"></button></div>
 <div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
+<div id="acts2" hidden><button id="actSell" type="button">Verkauf erfassen</button><button id="actEdit" type="button">Position bearbeiten</button></div>
 <form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
+<form id="sform" hidden style="grid-template-columns:1fr auto"><input name="qty" placeholder="Verkaufte Stückzahl" aria-label="Verkaufte Stückzahl" inputmode="decimal" autocomplete="off" required><button>Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
+<form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
 <div id="posinfo" hidden></div>
@@ -186,7 +192,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
 <input name="buy" placeholder="Kaufkurs je Aktie in €" inputmode="decimal" required>
 <button>Position speichern</button>
-<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Zum Korrigieren die Position erst mit ✕ löschen.</small>
+<small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Zum Korrigieren oder Verkaufen die Position in der Liste antippen.</small>
 </form>
 <button id="cancel" type="button">Abbrechen</button>
 </div>
@@ -531,18 +537,20 @@ function record(v,c){
  save('hist',hist);drawHist(false);histChanged();
 }
 // Lücken (App war zu) schließen: 10-Minuten-Kurse der Positionen holen und den Depotwert nachrechnen.
-// Nur dort, wo der Einstand an beiden Rändern der Lücke gleich ist (Bestand unverändert). Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
+// Nur dort, wo der Einstand an beiden Rändern der Lücke dem heutigen entspricht (Bestand seither unverändert): Lücken von vor einem Kauf,
+// Verkauf oder einer Korrektur bleiben offen. Annahmen: heutige Stückzahlen und heutiger Wechselkurs.
 async function backfill(){
  if(!keys||!rate||!pos.length)return;
- const now=Date.now(),cutoff=now-14*864e5,cost=pos.reduce((a,p)=>a+p.qty*p.buy,0),checked=load('gapsok',0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
+ // Bestand festhalten: er kann sich ändern, während die Kurse geladen werden
+ const held=pos.map(p=>({...p})),now=Date.now(),cutoff=now-14*864e5,cost=held.reduce((a,p)=>a+p.qty*p.buy,0),checked=load('gapsok',0),eq=(x,y)=>Math.abs(x-y)<.02,gaps=[];
  for(let i=0;i<hist.length;i++){
   const a=hist[i],b=hist[i+1];
   if(a.t<cutoff||b&&b.t<=checked)continue;
-  if(b){if(b.t-a.t>SLOT*1.5&&eq(a.c,b.c))gaps.push([a.t,b.t,a.c])}
+  if(b){if(b.t-a.t>SLOT*1.5&&eq(a.c,b.c)&&eq(a.c,cost))gaps.push([a.t,b.t,a.c])}
   else if(now-a.t>SLOT*1.5&&eq(a.c,cost))gaps.push([a.t,now,a.c]);
  }
  if(!gaps.length)return;
- const syms=pos.map(p=>p.sym),from=Math.min(...gaps.map(g=>g[0]))-2*864e5,bars={};
+ const syms=held.map(p=>p.sym),from=Math.min(...gaps.map(g=>g[0]))-2*864e5,bars={};
  try{
   let tok='';
   for(let n=0;n<6;n++){
@@ -560,7 +568,7 @@ async function backfill(){
   for(const k of syms){const arr=bars[k]||[];while(at[k]<arr.length&&arr[at[k]][0]<=T){last[k]=arr[at[k]][1];at[k]++}}
   const g=gaps.find(x=>T>x[0]+SLOT/2&&T<x[1]-SLOT/2);
   if(!g||!syms.every(k=>last[k]!==undefined))continue;
-  const v=pos.reduce((a,p)=>a+p.qty*last[p.sym]*rate,0);
+  const v=held.reduce((a,p)=>a+p.qty*last[p.sym]*rate,0);
   add.push({t:T,v:Math.round(v*100)/100,c:Math.round(g[2]*100)/100});
  }
  if(!add.length)return;
@@ -694,13 +702,22 @@ function setView(v){
 }
 function openChart(s){
  if(view!=='chart')backTo=view;else saveView();
- sym=s;shown=null;$('qform').hidden=true;
+ sym=s;shown=null;showForm(null);
  setView('chart');render();loadBars(true);
  try{if(history.state?.v!=='chart')history.pushState({v:'chart'},'')}catch{}
 }
 function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
+// In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf und Bearbeiten offen
+const FORMS=['qform','sform','eform'];
+function showForm(id){for(const f of FORMS)$(f).hidden=f!==id}
 function updateActs(){
- $('goal').hidden=hide||!sym||!pos.some(p=>p.sym===sym);
+ const has=!!sym&&pos.some(p=>p.sym===sym);
+ $('goal').hidden=hide||!has;
+ $('acts2').hidden=!has;
+ // Bearbeiten zeigt den Kaufkurs im Klartext und ist deshalb bei ausgeblendeten Beträgen nicht verfügbar
+ $('actEdit').hidden=hide;
+ if(!has)$('sform').hidden=true;
+ if(!has||hide)$('eform').hidden=true;
  $('acts').hidden=!sym;
  if(!sym)return;
  $('actPos').textContent=pos.some(p=>p.sym===sym)?'Nachkauf erfassen':'Position anlegen';
@@ -850,6 +867,42 @@ async function addPos(symRaw,qtyRaw,buyRaw){
  render();loadPrices();subscribe();
  return true;
 }
+const plainNum=(v,d)=>v.toLocaleString('de-DE',{useGrouping:false,maximumFractionDigits:d});
+// Teilverkauf: nur die Stückzahl sinkt; Ø Kaufkurs und Kursziel bleiben (Durchschnittsmethode, passend zum Nachkauf)
+async function sellPos(s,qtyRaw){
+ const q=await askNum('Stückzahl',qtyRaw),p=pos.find(x=>x.sym===s);
+ if(q===null||!p)return false;
+ if(!(q>0)){alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);return false}
+ const rest=Math.round((p.qty-q)*1e6)/1e6;
+ if(rest<0){alert('So viele Stücke hast du nicht. Vorhanden: '+p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+'.');return false}
+ if(rest)p.qty=rest;
+ else{
+  if(!confirm('Alle Stücke von '+(p.name||p.sym)+' verkaufen? Die Position wird mit ihrem Kursziel gelöscht.'))return false;
+  pos=pos.filter(x=>x!==p);viewed={sym:p.sym,name:p.name};
+ }
+ savePos();render();subscribe();
+ return true;
+}
+function fillEdit(){
+ const p=pos.find(x=>x.sym===sym),f=$('eform').elements;
+ if(!p)return;
+ f.qty.defaultValue=plainNum(p.qty,6);f.buy.defaultValue=plainNum(p.buy,4);$('eform').reset();
+}
+// Unveränderte Felder behalten den gespeicherten Wert: so geht beim gerundet angezeigten Kaufkurs nichts verloren
+// und ein inzwischen abgeglichener Stand wird nicht mit alten Angaben überschrieben
+async function editPos(s,f){
+ const val=(label,i)=>i.value===i.defaultValue?undefined:askNum(label,i.value);
+ const q=await val('Stückzahl',f.qty);
+ if(q===null)return false;
+ const b=await val('Kaufkurs',f.buy),p=pos.find(x=>x.sym===s);
+ if(b===null||!p)return false;
+ const qty=q??p.qty,buy=b??p.buy;
+ if(!(qty>0&&isFinite(qty))||!(buy>0&&isFinite(buy))){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
+ if(qty===p.qty&&buy===p.buy)return true;
+ p.qty=qty;p.buy=buy;
+ savePos();render();
+ return true;
+}
 async function addWatch(raw){
  const s=raw.trim().toUpperCase().replace(/^\$/,'').replace('-','.');
  if(!/^[A-Z]{1,5}(\.[A-Z])?$/.test(s)){alert('Bitte einen US-Ticker eingeben, z. B. TSLA');return false}
@@ -898,7 +951,12 @@ $('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
 $('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
 $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
-$('actPos').onclick=()=>{const f=$('qform');f.hidden=!f.hidden;if(!f.hidden)f.elements.qty.focus()};
+const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(open)f.elements.qty.focus()};
+$('actPos').onclick=()=>toggleForm('qform');
+$('actSell').onclick=()=>{$('sform').reset();toggleForm('sform')};
+$('actEdit').onclick=()=>{fillEdit();toggleForm('eform')};
+$('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value)){f.reset();f.hidden=true}};
+$('eform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editPos(sym,f.elements))f.hidden=true};
 $('actWatch').onclick=()=>addWatch(sym);
 $('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value)){f.reset();f.hidden=true}};
 $('lform').onsubmit=e=>{
