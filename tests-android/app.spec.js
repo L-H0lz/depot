@@ -2,17 +2,18 @@
 // Aufruf: npm run test:android -- mit laufendem Gerät und APK unter android/app/build/outputs/apk/debug/
 const {test,expect,_android}=require('@playwright/test');
 const fs=require('fs'),path=require('path');
-const {simulate,KEYS,stored,local,addPosition,openPosition}=require('../tests/helpers');
+const {skipSignin,simulate,KEYS,stored,local,addPosition,openPosition}=require('../tests/helpers');
 const PKG='io.github.lh0lz.depot',APK=path.join(__dirname,'../android/app/build/outputs/apk/debug/app-debug.apk');
 const SHOTS=path.join(__dirname,'../test-results/bilder');
 let dev;
 const sh=async c=>(await dev.shell(c)).toString().trim();
 const shot=async name=>{fs.mkdirSync(SHOTS,{recursive:true});await dev.screenshot({path:path.join(SHOTS,name+'.png')})};
-async function open(){
+async function open({signin}={}){
  await sh(`am force-stop ${PKG}`);
  await sh(`am start -W -n ${PKG}/.MainActivity`);
  const page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
  await page.waitForLoadState();
+ if(!signin)await skipSignin(page);
  return page;
 }
 test.beforeAll(async()=>{
@@ -255,4 +256,34 @@ test('Querformat: nichts wird abgeschnitten, Eingaben bleiben erhalten',async()=
   await expect(page.locator('#q')).toHaveValue('Probe');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }finally{await sh('settings put system user_rotation 0')}
+});
+test('Beim Öffnen erscheint das Anmelde-Fenster, nach der Anmeldung nicht mehr',async()=>{
+ await sh(`pm clear ${PKG}`);
+ const accounts=new Map(),problems=[];
+ let page=await open({signin:true});
+ await expect(page.locator('#signin')).toBeVisible();
+ await shot('anmeldung');
+ await simulate(page.context(),page,{accounts,problems});
+ await page.locator('#login [name=email]').click();
+ await page.waitForTimeout(2000);
+ await shot('anmeldung-tastatur');
+ await page.locator('#login [name=email]').fill('fenster@example.com');
+ await page.locator('#login [name=pw]').fill('geheim-123');
+ await page.getByRole('button',{name:'Neues Konto anlegen'}).click();
+ await expect(page.locator('#signin')).toBeHidden();
+ await expect(page.locator('#acctstate')).toContainText('Abgeglichen um');
+ await page.waitForTimeout(6000);
+ page=await open({signin:true});
+ await expect(page.locator('#acctmail')).toContainText('fenster@example.com');
+ await expect(page.locator('#signin')).toBeHidden();
+ expect(problems).toEqual([]);
+ await sh(`pm clear ${PKG}`);
+});
+test('Anmelde-Fenster: Zurück-Taste führt ohne Konto weiter',async()=>{
+ await sh(`pm clear ${PKG}`);
+ const page=await open({signin:true});
+ await expect(page.locator('#signin')).toBeVisible();
+ await back();
+ await expect(page.locator('#signin')).toBeHidden();
+ expect(await front()).toBe(true);
 });

@@ -73,6 +73,12 @@ textarea{resize:vertical;font-size:.8rem}
 #modal,#ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card,#ask .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
 #modal h2,#ask h2{margin:0 0 4px}
+/* Anmeldung beim Öffnen der Handy-App; top statt inset, das ältere Android-Fassungen nicht kennen */
+#signin{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;overflow:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + 32px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+#signin .card{max-width:420px;margin:auto;display:grid;gap:8px}
+#signin h2{font-size:1.5rem;margin:0}
+#signin .card>p{margin:0 0 8px}
+#signskip{justify-self:center}
 #top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 #q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
 #totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -221,6 +227,14 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Eine Gebühr zählt zum Kaufkurs. Zum Korrigieren oder Verkaufen die Position in der Liste antippen.</small>
 </form>
 <button id="cancel" type="button">Abbrechen</button>
+</div>
+</div>
+<div id="signin" hidden>
+<div class="card" role="dialog" aria-modal="true" aria-labelledby="signt">
+<h2 id="signt">Willkommen bei Depot</h2>
+<p>Melde dich an oder lege ein Konto an. Dann hast du deine Positionen auf allen Geräten.</p>
+<div id="signbox"></div>
+<button id="signskip" type="button" class="link">Ohne Konto weiter</button>
 </div>
 </div>
 <div id="ask" hidden>
@@ -1597,6 +1611,7 @@ handy.onBack(()=>{
   if($('askc').hidden||$('askc').textContent!=='Abbrechen')return false;
   $('askc').click();return true;
  }
+ if(!$('signin').hidden){closeSignin();return true}
  if(!$('modal').hidden){closeAdd();return true}
  if($('q').value){$('q').value='';$('results').innerHTML='';return true}
  if(view==='chart'&&FORMS.some(f=>!$(f).hidden)){showForm(null);return true}
@@ -2035,15 +2050,24 @@ function showAcct(state){
  $('acct').hidden=!fb||!acct;
  $('acctmail').textContent=acct?'Angemeldet als '+acct.email:'';
  $('acctstate').textContent=acctState;
+ if(acct)closeSignin();
  // Eine Kursquelle, die die Anmeldung im Konto braucht, startet oder endet mit ihr
  if(started!==null&&started!==ready())start();
 }
 function signOut(){acct=null;idTok=null;idExp=0;save('acct',null);showAcct('')}
+// Anmelde-Fenster der Handy-App: zeigt dasselbe Formular wie die Einstellungen und gibt es beim Schließen dorthin zurück
+function openSignin(){$('signbox').append($('login'),$('acctmsg'));$('signin').hidden=false}
+function closeSignin(){
+ if($('signin').hidden)return;
+ $('signin').hidden=true;
+ $('acct').before($('login'));$('acct').after($('acctmsg'));
+}
+$('signskip').onclick=()=>{note('');closeSignin()};
 let acctBusy=false,deleting=false;
 async function busy(fn){
  if(acctBusy)return;
  acctBusy=true;note('Einen Moment …');
- const bs=document.querySelectorAll('#settingsview button');bs.forEach(b=>b.disabled=true);
+ const bs=document.querySelectorAll('#settingsview button,#signin button');bs.forEach(b=>b.disabled=true);
  try{note(await fn()||'')}catch(e){note(e.message)}
  bs.forEach(b=>b.disabled=false);acctBusy=false;
 }
@@ -2181,6 +2205,7 @@ showAcct();
 function start(){started=ready();runs++;splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
 
 if(!ready())setView('settings');
+if(handy.app&&fb&&!acct)openSignin();
 const EYE={
  on:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  off:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9.1 9.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'};

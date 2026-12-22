@@ -181,6 +181,7 @@ async function openPhone(phone){
  await page.waitForLoadState();
  return page;
 }
+const skipSignin=page=>page.addLocatorHandler(page.locator('#signskip'),b=>b.click());
 const test=base.test.extend({
  phone:[async({},use)=>{
   if(!process.env.ANDROID)return use(null);
@@ -192,17 +193,19 @@ const test=base.test.extend({
  // Öffnet die App auf einem neuen „Gerät“ (eigener Browserspeicher).
  // serviceWorkers:'allow' nur für Tests, die den Offline-Start selbst prüfen.
  // native:true öffnet sie wie in der Handy-App, siehe fakePhone.
+ // signin:true lässt dort das Anmelde-Fenster stehen, sonst tippt der Test auf „Ohne Konto weiter“, sobald es im Weg ist.
  // source: Funktion createSource einer anderen Kursquelle. Alpaca ist dann gesperrt: Jeder Abruf dorthin lässt den Test fehlschlagen.
  // storage: Anfangsbestand im localStorage, z. B. {pos:[…]}; keys:null = noch kein Alpaca-Zugang
  device:async({browser,phone},use)=>{
   const accounts=new Map(),contexts=[],problems=[];
   let free=!!phone;
-  await use(async({storage={},source,keys=source?null:KEYS,market:m=market(),serviceWorkers='block',native}={})=>{
+  await use(async({storage={},source,keys=source?null:KEYS,market:m=market(),serviceWorkers='block',native,signin}={})=>{
    const app=free&&await openPhone(phone);free=false;
    const context=app?app.context():await browser.newContext({serviceWorkers});
    if(!app)contexts.push(context);
    if(native)await context.addInitScript(fakePhone,native===true?{}:native);
    const page=app||await context.newPage();
+   if(!signin)await skipSignin(page);
    await simulate(context,page,{accounts,problems,source,market:m});
    await(app?page.reload():page.goto('/index.html'));
    if(keys||Object.keys(storage).length){
@@ -239,4 +242,4 @@ async function download(page,button){
  return{name:d.suggestedFilename(),text:fs.readFileSync(await d.path(),'utf8')};
 }
 
-module.exports={download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};
+module.exports={skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};
