@@ -380,7 +380,7 @@ const ratioTxt=f=>f>=1?plainNum(f,4)+':1':'1:'+plainNum(1/f,4);
 // Kurse aus der Zeit vor dem Ex-Tag auf heutige Aktien umrechnen (letzter Kurs vor Handelsbeginn, Vortagesschluss)
 const adjusted=(s,px,t)=>splits.list.length&&t?px/factor(splitsOf(s,nyDate(t))):px;
 // Gespeicherte Kurse gelten für die Aktien am Tag der Speicherung
-for(const [s,x] of Object.entries(load('prices',{})))if(price[s]&&isDate(x[3])){
+for(const [s,x] of Object.entries(load('prices',{})))if(price[s]&&typeof x[3]==='string'){
  const f=factor(splitsOf(s,x[3]));
  price[s]/=f;if(prev[s])prev[s]/=f;
 }
