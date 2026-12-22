@@ -111,12 +111,16 @@ async function connect(){
      let r=e.getBoundingClientRect();
      if(r.top<60||r.bottom>innerHeight-10){e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}
      const x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);
-     return{x:Math.round((x+screenX)*devicePixelRatio),y:Math.round((y+screenY)*devicePixelRatio),free:!!top&&(e.contains(top)||top.contains(e))};
+     return{scroll:Math.round(scrollY),x:Math.round((x+screenX)*devicePixelRatio),y:Math.round((y+screenY)*devicePixelRatio),free:!!top&&(e.contains(top)||top.contains(e))};
     },sel);
     const a=await spot();await sleep(250);at=await spot();
     expect(at,sel).toBeTruthy();expect(at.free,sel+' ist verdeckt').toBe(true);expect(at).toEqual(a);
    }).toPass({timeout:2e4});
+   await run(()=>{window.hit=null;addEventListener('touchstart',e=>{window.hit=e.target},{capture:true,once:true})});
    await sh(`input tap ${at.x} ${at.y}`);
+   // Trifft der Finger etwas anderes, hat sich die Seite dazwischen verschoben
+   const got=await run(s=>{const e=document.querySelector(s),h=window.hit;return!h||!e||e.contains(h)||h.contains(e)?'':`${h.tagName}#${h.id} statt ${s}, scrollY ${scrollY}, screenY ${screenY}, innerHeight ${innerHeight}`},sel);
+   if(got)console.log('Fingertipp traf '+got+' '+JSON.stringify(at));
   },
   close(){stop=true;ws.close()}
  };
@@ -157,6 +161,7 @@ test.beforeAll(async()=>{
 test.beforeEach(()=>sh(`pm clear ${PKG}`));
 test.afterEach(async({},info)=>{
  if(info.status!==info.expectedStatus)await shot('fehler-'+info.title.slice(0,20).replace(/\W+/g,'-')).catch(()=>{});
+ if(info.status!==info.expectedStatus)console.log(await sh(`logcat -d -v time | grep -iE "lh0lz|AndroidRuntime|webview|chromium|am_|ActivityManager" | tail -60`).catch(String));
  if(page)page.close();
  page=null;
 });
