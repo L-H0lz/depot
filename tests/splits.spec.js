@@ -113,6 +113,28 @@ test('Nachgetragener Verkauf von vor dem Split wird umgerechnet',async({device})
  expect((await local(page,'sales'))[0]).toMatchObject({qty:30,price:110,buy:100});
 });
 
+test('Dividenden und Gebühren sind Gesamtbeträge und bleiben beim Split gleich',async({device})=>{
+ const sale={id:Date.now()-10*864e5,d:ny(-10),sym:'AAPL',name:'Apple Inc.',qty:4,price:1100,buy:1000,more:[25]},div={id:7,d:ny(-8),sym:'AAPL',name:'Apple Inc.',amount:30};
+ const page=await device({storage:{pos:[AAPL],sales:[sale],divs:[div]},market:market([split(1,10)])});
+ await expect(box(page)).toBeVisible();
+ await expect(page.locator('#rz')).toContainText('+375,00 €');
+ // Vor der Bestätigung ist der Depotwert unvollständig, also auch kein Gesamtgewinn
+ await expect(page.locator('#rz')).not.toContainText('Gesamtgewinn');
+ await yes(page).click();
+ // Kursgewinn 2.000 €, realisiert 375 €, Dividende 30 €
+ await expect(page.locator('#rz')).toContainText('+2.405,00 €');
+ expect(await local(page,'sales')).toEqual([sale]);
+ expect(await local(page,'divs')).toEqual([div]);
+ // Nachgetragener Verkauf von vor dem Split: Stücke und Kurs werden umgerechnet, die Gebühr nicht
+ await openPosition(page,'AAPL');
+ await page.getByRole('button',{name:'Verkauf erfassen'}).click();
+ for(const [n,v] of [['qty','3'],['price','1100'],['fee','10'],['date',ny(-5)]])await page.locator(`#sform [name=${n}]`).fill(v);
+ await page.locator('#sform button').click();
+ await page.locator('#aska').click();
+ await expect(page.locator('#sform')).toBeHidden();
+ expect((await local(page,'sales'))[1]).toMatchObject({qty:30,price:110,buy:100,more:[10]});
+});
+
 for(const [name,pos,qty] of [['zum Bestand',[DONE],140],['nach Komplettverkauf',[],40]]){
  test('Zurückgebuchter alter Verkauf wird umgerechnet, '+name,async({device})=>{
   const sale={id:Date.now()-10*864e5,d:ny(-10),sym:'AAPL',name:'Apple Inc.',qty:4,price:1100,buy:1000};

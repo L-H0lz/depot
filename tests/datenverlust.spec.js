@@ -287,7 +287,7 @@ test.describe('Zwei Geräte',()=>{
 
  test('Zusätzliche Angaben einer neueren App-Version bleiben im Konto erhalten',async({device})=>{
   const {a,b,uid}=await pair(device,{pos:[AAPL]});
-  const extra=[AAPL,{neu:1},{div:[[7,'x']],sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100,2.5]]}];
+  const extra=[AAPL,{neu:1},{sonst:[[7,'x']],sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100,2.5]],div:[]}];
   await firestore('admin','PATCH',docPath(uid),{body:{fields:{pos:{stringValue:JSON.stringify(extra)}}}});
   await addPosition(a,'MSFT','2','150');
   await online(a);await synced(a);
