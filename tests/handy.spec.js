@@ -91,21 +91,24 @@ test('Abgebrochenes oder fehlgeschlagenes Speichern wird nie als Erfolg gemeldet
 });
 
 // Live-Verbindungen, die seit dem Start der Seite geöffnet wurden
-async function reconnects(page,minutes){
- return page.evaluate(m=>{
+async function reconnects(page,minutes,how){
+ return page.evaluate(([m,how])=>{
   let n=0;const Real=WebSocket,now=Date.now;
   window.WebSocket=class extends Real{constructor(...a){super(...a);n++}};
-  const show=h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))};
+  const show=h=>{
+   if(how!=='browser')h?phone.pause():phone.resume();
+   if(how==='android')return;
+   Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'))};
   show(true);Date.now=()=>now()+m*6e4;show(false);
   Date.now=now;window.WebSocket=Real;
   return n;
- },minutes);
+ },[minutes,how]);
 }
 test('Nach längerer Zeit im Hintergrund baut die App die Live-Verbindung neu auf, die Website nicht',async({device})=>{
- for(const [native,minutes,count] of [[true,5,1],[true,.1,0],[false,5,0]]){
+ for(const [native,minutes,count,how] of [[true,5,1,'browser'],[true,5,1,'android'],[true,5,1,'beide'],[true,.1,0,'beide'],[false,5,0,'browser']]){
   const page=await device({native,storage:{pos:POS}});
   await expect.poll(()=>page.evaluate(()=>liveOk)).toBe(true);
-  expect(await reconnects(page,minutes)).toBe(count);
+  expect(await reconnects(page,minutes,how)).toBe(count);
  }
 });
 
