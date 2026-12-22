@@ -13,6 +13,10 @@ async function open(){
  await sh(`am start -W -n ${PKG}/.MainActivity`);
  const page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
  await page.waitForLoadState();
+ // Direkt nach dem Hochfahren braucht der Emulator für den ersten Start manchmal viele Sekunden
+ const t=Date.now();
+ await expect.poll(()=>page.evaluate(()=>window.depotReady===true),{timeout:6e4,message:'App ist vollständig gestartet'}).toBe(true);
+ if(Date.now()-t>2000)console.log('Start der App dauerte nach dem Laden noch '+(Date.now()-t)+' ms');
  return page;
 }
 test.beforeAll(async()=>{
