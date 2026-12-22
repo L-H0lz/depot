@@ -1,0 +1,46 @@
+# Automatische Tests
+
+Laufen bei jedem Pull Request und nach jedem Merge auf `main` (`.github/workflows/tests.yml`). Alpaca, Wechselkurs und Anmeldung sind nachgebaut, Firestore läuft als lokaler Emulator mit den echten Regeln aus `firestore.rules`. Es werden keine echten Schlüssel oder Konten benutzt, und jeder unbekannte Internetabruf der App lässt den Test fehlschlagen.
+
+## Ausführen
+
+Nötig sind Node 22 und Java 21.
+
+```
+npm ci
+npx playwright install chromium   # einmalig
+npm test                          # alles
+npm run test:app                  # nur App und Zahleneingabe, ohne Java
+```
+
+Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Regeln muss der Emulator laufen:
+`npx firebase emulators:exec --only firestore --project demo-depot "npx playwright test sync.spec"`
+
+## Dateien
+
+| Datei | Prüft |
+| --- | --- |
+| `app.spec.js` | Hauptabläufe: Position anlegen, nachkaufen, bearbeiten, verkaufen, Watchlist, Kurse |
+| `zahlen.spec.js` | Zahleneingabe in deutscher Schreibweise |
+| `sync.spec.js` | Konto und Abgleich zwischen Geräten |
+| `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
+| `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
+
+## Neuen Test hinzufügen
+
+Eine passende Datei ergänzen oder `tests/<thema>.spec.js` anlegen; sie wird automatisch gefunden.
+
+```js
+const {test,expect,local}=require('./helpers');
+
+test('Beschreibung auf Deutsch',async({device})=>{
+ const page=await device({storage:{pos:[{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80}]}});
+ await expect(page.locator('#total')).toHaveText('1.000,00 €');
+});
+```
+
+- `device()` öffnet die App auf einem neuen Gerät; ein zweiter Aufruf ist ein zweites Gerät mit denselben Konten. `storage` füllt den Speicher vorab.
+- `page.net.offline=true` trennt die nachgebauten Dienste, `page.push('AAPL',220)` schickt einen Live-Kurs, `page.market` enthält die Kurse, `page.dialogs` die Meldungen der App.
+- Ruft die App einen neuen Dienst auf, muss er in `helpers.js` nachgebaut werden.
+- Service Worker sind gesperrt, damit sie keine Abrufe abfangen. Tests für den Offline-Start nutzen `device({serviceWorkers:'allow'})`.
+- Ändert ein Pull Request ein Verhalten absichtlich, wird der betroffene Test im selben Pull Request angepasst.
