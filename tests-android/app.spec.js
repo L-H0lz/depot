@@ -116,7 +116,16 @@ test('Links nach außen öffnen sich nicht in der App',async()=>{
 // Alle Teile zusammen: Kurse, Eingabe, Konto, Neustart und Zurück-Taste in der gebauten App. Dienste nachgebaut, Firestore im Emulator.
 test('Ganzer Ablauf: Kurse, Position, Konto, Neustart, Verkauf',async()=>{
  await sh(`pm clear ${PKG}`);
- const accounts=new Map(),problems=[],start=async()=>{const page=await open();await simulate(page.context(),page,{accounts,problems});await page.reload();return page};
+ const accounts=new Map(),problems=[],start=async()=>{
+  // Ohne Internet starten, bis die Dienste nachgebaut sind: Das echte Firebase würde das Testkonto abweisen und abmelden
+  await sh('svc wifi disable');await sh('svc data disable');
+  const page=await open();
+  await simulate(page.context(),page,{accounts,problems});
+  await sh('svc wifi enable');await sh('svc data enable');
+  await expect.poll(()=>page.evaluate(()=>navigator.onLine),{timeout:3e4}).toBe(true);
+  await page.reload();
+  return page;
+ };
  let page=await start();
  const f=page.locator('#keys');
  await f.locator('[name=key]').fill(KEYS.key);
@@ -173,4 +182,51 @@ test('Echte Dienste lassen die App zu',async()=>{
  expect(r.wechselkurs).toBe(200);
  expect(r.firestore).toBeGreaterThanOrEqual(400);
  expect(r.live).toBe('verbunden');
+});
+test('Eingaben bleiben bei offener Tastatur erreichbar, Komma lässt sich tippen',async()=>{
+ await sh('settings put secure show_ime_with_hard_keyboard 1');
+ const page=await open(),keyboard=async()=>(await sh('dumpsys input_method | grep -m1 mInputShown')).includes('mInputShown=true');
+ await page.locator('#homebtn').click();
+ await page.locator('#addbtn').click();
+ const qty=page.locator('#add [name=qty]');
+ await qty.tap();
+ await expect.poll(keyboard,{timeout:2e4}).toBe(true);
+ await sh('input text 2,5');
+ await expect(qty).toHaveValue('2,5');
+ await shot('eingabe-mit-tastatur');
+ const cancel=page.locator('#cancel');
+ await cancel.scrollIntoViewIfNeeded();
+ const m=await cancel.evaluate(e=>({bottom:e.getBoundingClientRect().bottom,view:visualViewport.height,offset:visualViewport.offsetTop}));
+ console.log('Tastatur '+JSON.stringify(m));
+ expect(m.bottom).toBeLessThanOrEqual(m.view+m.offset+1);
+ await cancel.tap();
+ await expect(page.locator('#modal')).toBeHidden();
+});
+test('Rückkehr aus dem Hintergrund: Stand bleibt, Live-Verbindung wird nach einer Minute erneuert',async()=>{
+ const page=await open();
+ await page.evaluate(()=>{window.count=0;connect=()=>{count++};stream={alive:()=>true,close(){},update(){}};setView('watch')});
+ const away=async minutes=>{
+  await sh('input keyevent 3');
+  await expect.poll(()=>page.evaluate(()=>document.hidden),{timeout:2e4}).toBe(true);
+  if(minutes)await page.evaluate(m=>{hiddenAt-=m*6e4},minutes);
+  await sh(`am start -W -n ${PKG}/.MainActivity`);
+  await expect.poll(()=>page.evaluate(()=>document.hidden),{timeout:2e4}).toBe(false);
+  return page.evaluate(()=>count);
+ };
+ expect(await away(0)).toBe(0);
+ expect(await away(2)).toBe(1);
+ await expect(page.locator('#watchview')).toBeVisible();
+});
+test('Querformat: nichts wird abgeschnitten, Eingaben bleiben erhalten',async()=>{
+ const page=await open();
+ await page.locator('#q').fill('Probe');
+ await sh('settings put system accelerometer_rotation 0');
+ await sh('settings put system user_rotation 1');
+ try{
+  await expect.poll(()=>page.evaluate(()=>innerWidth>innerHeight),{timeout:2e4}).toBe(true);
+  await page.waitForTimeout(1000);
+  await shot('querformat');
+  await expect(page.locator('#q')).toHaveValue('Probe');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }finally{await sh('settings put system user_rotation 0')}
 });

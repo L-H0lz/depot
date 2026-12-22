@@ -35,6 +35,8 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
+      # Hilfs-App, mit der Playwright Android-Dialoge außerhalb der App bedient
+      - run: npx playwright install android
       - run: npm run app:sync
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: android
