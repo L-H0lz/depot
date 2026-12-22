@@ -31,6 +31,8 @@ test('Läuft auch ohne die Funktionen, die in Chromium 66 fehlen',async({device}
  });
  await page.reload();
  await expect(page.locator('#total')).toHaveText('1.000,00 €');
+ // Knöpfe als Raster kennt Chromium erst ab 83: das Symbol säße links statt in der Mitte
+ expect(await page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>getComputedStyle(b).display.includes('grid')).map(b=>b.id))).toEqual([]);
  await openPosition(page,'AAPL');
  await expect(page.locator('#chartview')).toBeVisible();
  await page.locator('#setbtn').click();
