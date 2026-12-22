@@ -24,7 +24,7 @@ test('Neues Konto übernimmt Positionen, Verkäufe und Watchlist; ein zweites Ge
  const a=await device({storage:{pos:[AAPL],sales:[sale],watch:[{sym:'MSFT',name:'Microsoft Corporation'}]}});
  const uid=await register(a);
  // So kommt es durch die echten Regeln aus firestore.rules im Emulator an
- expect(await stored(uid)).toEqual([AAPL,{sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100]]}]);
+ expect(await stored(uid)).toEqual([AAPL,{sales:[[1,'2026-01-05','TSLA','Tesla, Inc.',1,120,100]],div:[]}]);
  expect(await stored(uid,'watch')).toEqual([{sym:'MSFT',name:'Microsoft Corporation'}]);
 
  const b=await device();
