@@ -4,6 +4,6 @@
   "webDir": "www",
   "backgroundColor": "#000000",
   "plugins": {
-    "SystemBars": { "style": "DARK" }
+    "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" }
   }
 }
