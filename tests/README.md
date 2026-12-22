@@ -10,7 +10,7 @@ Nötig sind Node 22 und Java 21.
 npm ci
 npx playwright install chromium   # einmalig
 npm test                          # alles
-npm run test:app                  # nur App und Zahleneingabe, ohne Java
+npm run test:app                  # nur App, Zahleneingabe und Offline-Start, ohne Java
 ```
 
 Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Regeln muss der Emulator laufen:
@@ -23,6 +23,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `app.spec.js` | Hauptabläufe: Position anlegen, nachkaufen, bearbeiten, verkaufen, Watchlist, Kurse |
 | `zahlen.spec.js` | Zahleneingabe in deutscher Schreibweise |
 | `sync.spec.js` | Konto und Abgleich zwischen Geräten |
+| `offline.spec.js` | Start ohne Internet, Ankunft neuer Versionen (`sw.js`) und gespeicherte Kurse |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
 
