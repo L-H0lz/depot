@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Depot</string>
+    <string name="title_activity_main">Depot</string>
+    <string name="package_name">io.github.lh0lz.depot</string>
+    <string name="custom_url_scheme">io.github.lh0lz.depot</string>
+</resources>

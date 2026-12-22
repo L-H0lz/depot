@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.lh0lz.depot",
+  "appName": "Depot",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "plugins": {
+    "SystemBars": { "style": "DARK" }
+  }
+}
