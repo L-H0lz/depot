@@ -270,6 +270,7 @@ function showStatus(){
  const all=allSyms(),n=all.filter(x=>liveSyms.has(x)).length,at=Math.max(0,...all.map(x=>priceAt[x]||0));
  let t;
  if(!keys)t='Noch nicht verbunden';
+ else if(navigator.onLine===false)t='Keine Internetverbindung.';
  else if(priceErr)t='Kursabruf gestört: '+priceErr;
  else if(!liveOk||wsNote)t=(wsNote||'Live-Stream wird verbunden …')+(priceOk?' Kurse kommen alle 30 Sekunden.':'');
  else if(!all.length)t='Live-Stream verbunden';
@@ -294,6 +295,19 @@ function sessionDay(){
 const isOld=(s,day=sessionDay())=>!!priceAt[s]&&nyTime(priceAt[s]).d<day;
 // Kurs in den letzten Minuten von Alpaca bestätigt (auch wenn der letzte Handel länger her ist)
 const isSeen=s=>Date.now()-(seenAt[s]||0)<3e5;
+// Letzte Kurse als {Kürzel: [Kurs, Vortagesschluss, Zeitpunkt]} auf dem Gerät, damit die App ohne Internet nicht leer startet.
+// seenAt bleibt beim Laden leer: Gespeicherte Kurse gelten nicht als bestätigt und kommen so nie in den Depotverlauf.
+function savePrices(){
+ const o={};
+ for(const s of allSyms())if(price[s]&&priceAt[s])o[s]=[price[s],prev[s]||0,priceAt[s]];
+ try{localStorage.setItem('prices',JSON.stringify(o))}catch{}
+}
+for(const [s,x] of Object.entries(load('prices',{}))){
+ if(!Array.isArray(x)||!(x[0]>0)||!(x[2]>0&&x[2]<Date.now()+6e4))continue;
+ price[s]=x[0];priceAt[s]=x[2];
+ // Der Vortagesschluss passt nur zu einem Kurs desselben Handelstags
+ if(x[1]>0&&!isOld(s))prev[s]=x[1];
+}
 const oldTxt=s=>'<br><small>Kurs vom '+dayTxt(priceAt[s])+'</small>';
 const noPrice=()=>'–'+(rate&&priceOk?'<br><small>Kein Kurs verfügbar</small>':'');
 // Die EZB legt den Wechselkurs an Werktagen fest; über Feiertage sind bis zu vier Tage Abstand normal
@@ -553,14 +567,21 @@ function zoom(f){
 $('zin').onclick=()=>zoom(.7);
 $('zout').onclick=()=>zoom(1/.7);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){saveView();saveHView();return}
+ if(document.hidden){saveView();saveHView();savePrices();return}
  // Zurück in der App: sofort frische Kurse und eine lebende Verbindung
  loadPrices();loadClock();sync();
  if(Date.now()-rateTry>36e5)loadRate();
  if(view==='chart')loadBars(false);
  if(!ws||ws.readyState>1)connect();
 });
-addEventListener('pagehide',()=>{saveView();saveHView()});
+addEventListener('pagehide',()=>{saveView();saveHView();savePrices()});
+addEventListener('offline',showStatus);
+// Internet wieder da: nicht erst auf den nächsten Takt warten
+addEventListener('online',()=>{
+ showStatus();loadPrices();loadClock();loadRate();sync();
+ if(view==='chart')loadBars(false);
+ if(!liveOk)connect();
+});
 
 let barsKey='';
 async function loadBars(fit,full){
@@ -628,6 +649,7 @@ async function loadPrices(){
   if(x.prevDailyBar)prev[k]=adjusted(k,x.prevDailyBar.c,x.prevDailyBar.t);
  }
  if(!err&&syms.every(s=>rejected.has(s)))err='Alpaca lehnt die Abfrage ab';
+ if(Object.keys(m).length)savePrices();
  priceErr=err;
  if(!err){priceOk=Date.now();notice=''}
  render();
@@ -1577,6 +1599,8 @@ setInterval(loadRate,36e5);
 setInterval(showMarket,6e4);
 setInterval(()=>{if(!document.hidden)sync()},6e4);
 setInterval(loadClock,3e5);
+// Offline-Start: sw.js selbst nie aus dem Browser-Cache prüfen, damit auch dessen Änderungen sofort ankommen
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 </script>
 </body>
 </html>
