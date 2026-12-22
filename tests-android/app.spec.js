@@ -106,8 +106,19 @@ test('Sicherung speichern und wieder einlesen',async()=>{
  await page.reload();
  if(await page.locator('#settingsview').isHidden())await page.locator('#setbtn').click();
  await page.locator('#bkload').click();
- await dev.wait({text:name});
+ await page.waitForTimeout(4000);
  await shot('datei-waehlen');
+ console.log('Dateiauswahl: '+await sh('dumpsys activity activities | grep -m1 topResumedActivity')+' | '+await sh('logcat -d -t 300 | grep -iE "Capacitor|AndroidRuntime|chooser" | tail -12'));
+ // Je nach Android-Fassung öffnet sich „Zuletzt verwendet“ statt des Ordners, in dem die Sicherung liegt
+ if(!await dev.wait({text:name},{timeout:8e3}).then(()=>true,()=>false)){
+  await dev.tap({desc:'Show roots'});
+  await page.waitForTimeout(1500);
+  await shot('datei-ordner');
+  await dev.tap({text:'Downloads'});
+  await page.waitForTimeout(2000);
+  await shot('datei-downloads');
+  await dev.wait({text:name});
+ }
  await dev.tap({text:name});
  await expect(page.locator('#askx')).toContainText('1 Position (AAPL)');
  await page.locator('#aska').click();
