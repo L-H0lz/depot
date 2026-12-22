@@ -8,6 +8,8 @@ Installieren und aktualisieren auf dem Handy: <https://l-h0lz.github.io/depot/ap
 2. Rechts auf **Run workflow** klicken, `main` lassen, noch einmal **Run workflow**. Ohne Haken bei „Veröffentlichen“ wird nur gebaut und der Schlüssel geprüft.
 3. Nach einigen Minuten steht die neue APK unter dem Link oben bereit.
 
+Vor der Veröffentlichung installiert der Bau genau diese APK in einem Emulator: neu, als Update über die bisherige Version (alle Daten müssen bleiben) und gegen eine APK mit fremdem Schlüssel. Schlägt etwas fehl, erscheint keine neue Version. Die Tests stehen in `tests-apk/`.
+
 Die Versionsnummer steigt mit jedem Lauf von selbst (Laufnummer des Workflows). Deshalb `android.yml` nicht umbenennen.
 Repository und Downloads sind öffentlich. In der APK steckt nur, was auch die Webseite enthält, keine persönlichen Daten und kein Alpaca-Schlüssel.
 
