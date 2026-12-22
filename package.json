@@ -1,0 +1,14 @@
+{
+  "name": "depot-tests",
+  "private": true,
+  "description": "Nur für die automatischen Tests. Die App selbst braucht keine Pakete.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-depot \"playwright test\"",
+    "test:app": "playwright test app.spec zahlen.spec"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "firebase-tools": "^14.27.0",
+    "http-server": "^14.1.1"
+  }
+}
