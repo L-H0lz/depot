@@ -14,6 +14,9 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # avdmanager und emulator suchen sonst an verschiedenen Orten
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,14 +42,17 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install platform-tools emulator "system-images;android-36;google_apis;x86_64" >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n test -k "system-images;android-36;google_apis;x86_64" -d pixel_6
       - name: Emulator starten
         timeout-minutes: 10
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          EMU=$!
           for i in $(seq 100); do
             [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            kill -0 $EMU || { cat emulator.log; exit 1; }
             [ $((i%6)) = 0 ] && { date +%T; timeout 10 adb devices; tail -3 emulator.log; }
             sleep 5
           done
@@ -55,6 +61,13 @@ jobs:
       - name: App im Emulator testen
         timeout-minutes: 15
         run: npm run test:android
+      - name: Bilder verkleinert ins Protokoll schreiben
+        if: always()
+        run: |
+          for f in test-results/bilder/*.png; do
+            [ -f "$f" ] || continue
+            echo "BILD $(basename "$f" .png) $(convert "$f" -resize 360x -quality 60 jpg:- | base64 -w0)"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
