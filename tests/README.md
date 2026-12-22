@@ -28,6 +28,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `offline.spec.js` | Start ohne Internet, Ankunft neuer Versionen (`sw.js`) und gespeicherte Kurse |
 | `datenverlust.spec.js` | Mehrere Tabs und Geräte, voller Speicher, beschädigte Einträge |
 | `sicherung.spec.js` | Datensicherung: Datei speichern, prüfen und wiederherstellen |
+| `handy.spec.js` | Handy-App: Zurück-Taste, Dateien speichern, Rückkehr aus dem Hintergrund (Handy-Seite nachgebaut) |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
 
@@ -46,6 +47,7 @@ test('Beschreibung auf Deutsch',async({device})=>{
 
 - `device()` öffnet die App auf einem neuen Gerät; ein zweiter Aufruf ist ein zweites Gerät mit denselben Konten. `storage` füllt den Speicher vorab.
 - `page.net.offline=true` trennt die nachgebauten Dienste, `page.push('AAPL',220)` schickt einen Live-Kurs, `page.market` enthält die Kurse, `page.dialogs` die Meldungen der App.
+- `device({native:true})` öffnet die App wie in der Handy-App; `page.evaluate(()=>phone.back())` drückt die Zurück-Taste.
 - Ruft die App einen neuen Dienst auf, muss er in `helpers.js` nachgebaut werden.
 - Service Worker sind gesperrt, damit sie keine Abrufe abfangen. Tests für den Offline-Start nutzen `device({serviceWorkers:'allow'})`.
 - Ändert ein Pull Request ein Verhalten absichtlich, wird der betroffene Test im selben Pull Request angepasst.

@@ -98,15 +98,37 @@ function identity(url,body,accounts){
  }
 }
 
+// Nachgebaute Handy-Seite: läuft in der Seite vor den Skripten der App und stellt bereit, was Capacitor dort einsetzt.
+// phone.calls = Aufrufe an das Handy, phone.back() = Zurück-Taste, phone.pick/phone.fail steuern den Speicherdialog
+function fakePhone(opt){
+ const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),...opt};
+ let name;
+ window.Capacitor={
+  isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},
+  addListener:(p,e,f)=>{on[p+'.'+e]=f;return{remove(){}}},
+  nativePromise:async(p,m,a)=>{
+   phone.calls.push(p+'.'+m);
+   switch(p+'.'+m){
+    case 'Datei.pick':name=a.name;return{picked:phone.pick};
+    case 'Datei.write':if(phone.fail)throw Error('Speicher voll');phone.files[name]=a.text;return;
+    case 'App.minimizeApp':return;
+   }
+   throw Error('Unbekannter Aufruf an das Handy: '+p+'.'+m);
+  }
+ };
+}
+
 const test=base.test.extend({
  // Öffnet die App auf einem neuen „Gerät“ (eigener Browserspeicher).
  // serviceWorkers:'allow' nur für Tests, die den Offline-Start selbst prüfen.
+ // native:true öffnet sie wie in der Handy-App, siehe fakePhone.
  // storage: Anfangsbestand im localStorage, z. B. {pos:[…]}; keys:null = noch kein Alpaca-Zugang
  device:async({browser},use)=>{
   const accounts=new Map(),contexts=[],problems=[];
-  await use(async({storage={},keys=KEYS,market:m=market(),serviceWorkers='block'}={})=>{
+  await use(async({storage={},keys=KEYS,market:m=market(),serviceWorkers='block',native}={})=>{
    const context=await browser.newContext({serviceWorkers});
    contexts.push(context);
+   if(native)await context.addInitScript(fakePhone,native===true?{}:native);
    const net={offline:false};
    await context.route(u=>u.hostname!=='127.0.0.1',async route=>{
     const req=route.request(),url=new URL(req.url()),h=url.hostname;
