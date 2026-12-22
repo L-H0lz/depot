@@ -1,4 +1,4 @@
-const {test,expect,FIRESTORE,stored,local,addPosition,openPosition}=require('./helpers');
+const {test,expect,FIRESTORE,firestore,docPath,stored,local,addPosition,openPosition}=require('./helpers');
 // Tage nach New Yorker Datum, relativ zu heute, damit die Tests an jedem Tag gelten
 const ny=(n=0)=>new Date(Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'America/New_York'}))+n*864e5).toISOString().slice(0,10);
 const split=(old_rate,new_rate,ex_date=ny(-1),symbol='AAPL')=>({symbol,old_rate,new_rate,ex_date});
@@ -128,6 +128,15 @@ for(const [name,pos,qty] of [['zum Bestand',[DONE],140],['nach Komplettverkauf',
  });
 }
 
+test('Zwei Tabs: im einen bestätigt, im anderen erledigt',async({device})=>{
+ const page=await device({storage:{pos:[AAPL]},market:market([split(1,10)])}),tab=await page.context().newPage();
+ await tab.goto('/index.html');
+ await expect(box(tab)).toBeVisible();
+ await yes(page).click();
+ await expect(box(tab)).toBeHidden();
+ await expect(tab.locator('#total')).toHaveText('12.000,00 €');
+});
+
 test.describe('Konto',()=>{
  test.beforeAll(()=>{if(!FIRESTORE)throw Error('Firestore-Emulator läuft nicht: bitte mit „npm test“ starten')});
  const synced=page=>expect(page.locator('#acctstate')).toContainText('Abgeglichen um');
@@ -138,6 +147,91 @@ test.describe('Konto',()=>{
   await page.getByRole('button',{name:button,exact:true}).click();
   await synced(page);
  }
+ // Gemeinsamer Stand 10 Stück zu 1.000 €. a ist ohne Verbindung, während b etwas ändert.
+ async function pair(device,storage={pos:[AAPL]}){
+  const m=()=>market([split(1,10)]),a=await device({storage,market:m()});
+  await login(a,'Neues Konto anlegen');
+  const {uid}=await local(a,'acct'),b=await device({market:m()});
+  await login(b,'Anmelden');
+  await expect(box(b)).toBeVisible();
+  a.net.offline=true;
+  return{a,b,uid};
+ }
+ const online=async p=>{p.net.offline=false;await p.locator('#syncnow').click()};
+ const uploaded=p=>expect.poll(async()=>(await local(p,'sync')).dirty).toBe(false);
+ // Ein Kauf von 5 alten Aktien zu 1.300 €, bevor dieses Gerät vom Split wusste
+ const oldBuy=page=>page.evaluate(()=>{const p=pos[0];p.buy=(p.qty*p.buy+5*1300)/(p.qty+5);p.qty+=5;savePos();render()});
+
+ test('Kauf auf dem einen, Umrechnung auf dem anderen Gerät: beides gilt',async({device})=>{
+  const {a,b,uid}=await pair(device);
+  await oldBuy(a);
+  await yes(b).click();await uploaded(b);
+  await online(a);
+  await expect.poll(async()=>(await first(a)).qty).toBe(150);
+  await expect(a.locator('#ask')).toBeHidden();
+  await expect.poll(async()=>(await stored(uid))[0].qty).toBe(150);
+  const x=await first(a);
+  expect(x.buy).toBeCloseTo(110);expect(x.sd).toBe(ny());
+ });
+
+ test('Kauf auf beiden Geräten, nur eines hat umgerechnet: beide Änderungen verrechnen richtig',async({device})=>{
+  const {a,b}=await pair(device);
+  await oldBuy(a);
+  await yes(b).click();
+  await b.evaluate(()=>{const p=pos[0];p.qty+=20;savePos();render()});await uploaded(b);
+  await online(a);
+  await a.getByRole('button',{name:/^Beide Änderungen: 170 Stück/}).click();
+  await expect.poll(async()=>(await first(a)).qty).toBe(170);
+  expect((await first(a)).sd).toBe(ny());
+ });
+
+ test('Kursziel auf dem anderen Gerät wird mit umgerechnet',async({device})=>{
+  const {a,b,uid}=await pair(device);
+  await a.evaluate(()=>{pos[0].target=2000;savePos();render()});
+  await yes(b).click();await uploaded(b);
+  await online(a);
+  await expect.poll(async()=>(await stored(uid))[0].target).toBe(200);
+  expect(await first(a)).toMatchObject({qty:100,buy:100,target:200});
+ });
+
+ test('Umgerechnet gegen schon enthalten: der Nutzer entscheidet',async({device})=>{
+  const {a,b,uid}=await pair(device);
+  await no(a).click();
+  await yes(b).click();await uploaded(b);
+  await online(a);
+  await expect(a.locator('#askt')).toContainText('Welcher Stand gilt?');
+  await expect(a.locator('#askc')).toBeHidden();
+  await a.locator('#aska').click();
+  await expect.poll(async()=>(await first(a)).qty).toBe(100);
+  await expect.poll(async()=>(await stored(uid))[0].qty).toBe(100);
+ });
+
+ test('Älterer Stand bewusst gewählt: der Split wird danach erneut angeboten',async({device})=>{
+  const {a,b}=await pair(device);
+  await oldBuy(a);
+  await yes(b).click();
+  await b.evaluate(()=>{const p=pos[0];p.qty+=20;savePos();render()});await uploaded(b);
+  await online(a);
+  await a.getByRole('button',{name:'Stand von diesem Gerät'}).click();
+  await expect(box(a)).toContainText('150 Stück');
+  await yes(a).click();
+  expect((await first(a)).qty).toBe(150);
+ });
+
+ test('Ältere App-Version lässt den Split-Stand weg: er wird ergänzt, nicht noch einmal gefragt',async({device})=>{
+  const a=await device({storage:{pos:[AAPL]},market:market([split(1,10)])});
+  await login(a,'Neues Konto anlegen');
+  const {uid}=await local(a,'acct');
+  await yes(a).click();
+  await expect.poll(async()=>(await stored(uid))[0].sd).toBe(ny());
+  await uploaded(a);
+  await firestore('admin','PATCH',docPath(uid),{body:{fields:{pos:{stringValue:JSON.stringify([{sym:'AAPL',name:'Apple Inc.',qty:110,buy:100},{sales:[]}])}}}});
+  await a.locator('#syncnow').click();
+  await expect.poll(async()=>(await first(a)).qty).toBe(110);
+  await expect(box(a)).toBeHidden();
+  await expect.poll(async()=>(await stored(uid))[0].sd).toBe(ny());
+ });
+
  for(const both of [false,true])test(both?'Zwei Geräte bestätigen gleichzeitig: trotzdem nur eine Umrechnung':'Ein Gerät bestätigt, das andere fragt nicht mehr',async({device})=>{
   const m=()=>market([split(1,10)]);
   const a=await device({storage:{pos:[AAPL]},market:m()});
