@@ -2,6 +2,7 @@
 // Aufruf: npm run test:android -- mit laufendem Gerät und APK unter android/app/build/outputs/apk/debug/
 const {test,expect,_android}=require('@playwright/test');
 const fs=require('fs'),path=require('path');
+const {simulate,KEYS,stored,local,addPosition,openPosition}=require('../tests/helpers');
 const PKG='io.github.lh0lz.depot',APK=path.join(__dirname,'../android/app/build/outputs/apk/debug/app-debug.apk');
 const SHOTS=path.join(__dirname,'../test-results/bilder');
 let dev;
@@ -111,4 +112,65 @@ test('Links nach außen öffnen sich nicht in der App',async()=>{
  await page.evaluate(()=>{const a=document.createElement('a');a.href='https://www.tradingview.com/';a.target='_blank';document.body.append(a);a.click()});
  await expect.poll(front).toBe(false);
  expect(await page.evaluate(()=>location.href)).toContain('https://localhost');
+});
+// Alle Teile zusammen: Kurse, Eingabe, Konto, Neustart und Zurück-Taste in der gebauten App. Dienste nachgebaut, Firestore im Emulator.
+test('Ganzer Ablauf: Kurse, Position, Konto, Neustart, Verkauf',async()=>{
+ await sh(`pm clear ${PKG}`);
+ const accounts=new Map(),problems=[],start=async()=>{const page=await open();await simulate(page.context(),page,{accounts,problems});await page.reload();return page};
+ let page=await start();
+ const f=page.locator('#keys');
+ await f.locator('[name=key]').fill(KEYS.key);
+ await f.locator('[name=secret]').fill(KEYS.secret);
+ await f.getByRole('button',{name:'Zugang speichern'}).click();
+ await expect(page.locator('#homeview')).toBeVisible();
+ await addPosition(page,'AAPL','2,5','80');
+ // 2,5 Stück zu 200 $ und Kurs 0,5 sind 250 €
+ await expect(page.locator('#total')).toContainText('250,00');
+ await page.locator('#setbtn').click();
+ await page.locator('#login [name=email]').fill('test@example.com');
+ await page.locator('#login [name=pw]').fill('geheim-123');
+ await page.getByRole('button',{name:'Neues Konto anlegen'}).click();
+ await expect(page.locator('#acctstate')).toContainText('Abgeglichen um');
+ await shot('konto');
+ const uid=(await local(page,'acct')).uid;
+ expect((await stored(uid)).filter(p=>p.sym).map(p=>[p.sym,p.qty])).toEqual([['AAPL',2.5]]);
+ await page.waitForTimeout(6000);
+
+ page=await start();
+ await expect(page.locator('#total')).toContainText('250,00');
+ await shot('depot');
+ await openPosition(page,'AAPL');
+ await expect(page.locator('#chartview')).toBeVisible();
+ await page.waitForTimeout(1500);
+ await shot('aktie');
+ await page.locator('#actSell').click();
+ const s=page.locator('#sform');
+ await s.locator('[name=qty]').fill('1,5');
+ await s.locator('[name=price]').fill('100');
+ await s.locator('button').last().click();
+ await expect.poll(async()=>(await stored(uid)).filter(p=>p.sym).map(p=>p.qty)).toEqual([1]);
+ await expect(async()=>{if(await page.locator('#homeview').isHidden())await back();await page.waitForTimeout(800);expect(await page.locator('#homeview').isVisible()).toBe(true)}).toPass({timeout:3e4});
+ await expect(page.locator('#total')).toContainText('100,00');
+ await shot('nach-verkauf');
+ expect(problems).toEqual([]);
+});
+// Nur mit LIVE=1: Darf die App (Herkunft https://localhost) die echten Dienste ansprechen? Ohne Schlüssel, daher ist 401 oder 403 in Ordnung.
+test('Echte Dienste lassen die App zu',async()=>{
+ test.skip(!process.env.LIVE,'nur mit LIVE=1');
+ const page=await open();
+ const r=await page.evaluate(async()=>{
+  const out={},H={'APCA-API-KEY-ID':'x','APCA-API-SECRET-KEY':'x'};
+  const get=async(n,u,headers)=>{try{out[n]=(await fetch(u,{headers})).status}catch(e){out[n]=String(e)}};
+  await get('kurse','https://data.alpaca.markets/v2/stocks/snapshots?symbols=AAPL',H);
+  await get('aktien','https://paper-api.alpaca.markets/v2/clock',H);
+  await get('wechselkurs','https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');
+  await get('firestore','https://firestore.googleapis.com/v1/projects/depot-3e6b7/databases/(default)/documents/users/x',{Authorization:'Bearer x'});
+  out.live=await new Promise(ok=>{const w=new WebSocket('wss://stream.data.alpaca.markets/v2/iex');w.onmessage=()=>{ok('verbunden');w.close()};w.onerror=()=>ok('Fehler');setTimeout(()=>ok('Zeit abgelaufen'),15e3)});
+  return out;
+ });
+ console.log('Echte Dienste: '+JSON.stringify(r));
+ for(const k of ['kurse','aktien'])expect([401,403]).toContain(r[k]);
+ expect(r.wechselkurs).toBe(200);
+ expect(r.firestore).toBeGreaterThanOrEqual(400);
+ expect(r.live).toBe('verbunden');
 });

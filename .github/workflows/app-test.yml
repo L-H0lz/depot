@@ -60,6 +60,9 @@ jobs:
           timeout 60 adb shell settings put global window_animation_scale 0
       - name: App im Emulator testen
         timeout-minutes: 15
+        env:
+          # Die echten Dienste nur außerhalb von Pull Requests prüfen, damit deren Ausfall keine Änderung aufhält
+          LIVE: ${{ github.event_name != 'pull_request' && '1' || '' }}
         run: npm run test:android
       - name: Bilder verkleinert ins Protokoll schreiben
         if: always()

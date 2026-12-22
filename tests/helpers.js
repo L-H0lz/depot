@@ -127,6 +127,47 @@ function fakePhone(opt){
  };
 }
 
+// Baut für eine Seite alle Dienste nach. Auch für die echte App im Emulator (tests-android), dort danach neu laden.
+async function simulate(context,page,{accounts=new Map(),problems=[],source,market:m=market()}={}){
+ const net={offline:false};
+ await context.route(u=>u.hostname!=='127.0.0.1'&&u.hostname!=='localhost',async route=>{
+  const req=route.request(),url=new URL(req.url()),h=url.hostname;
+  let res;
+  if(net.offline)return route.abort('internetdisconnected');
+  if(!source&&(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets'))res=alpaca(url,req.headers(),m);
+  else if(h==='api.frankfurter.dev')res=[200,{date:new Date().toISOString().slice(0,10),rates:{EUR:m.rate}}];
+  else if(h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com')res=identity(url,req.postData(),accounts);
+  else if(h==='firestore.googleapis.com'){
+   if(!FIRESTORE)throw Error('Firestore-Emulator läuft nicht: bitte mit „npm test“ starten');
+   res=await forward(url,req);
+  }
+  if(!res){problems.push('Nicht nachgebauter Abruf: '+req.method()+' '+url.origin+url.pathname);return route.abort()}
+  return route.fulfill({status:res[0],json:res[1],headers:CORS});
+ });
+ if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname==='/index.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
+ // Live-Kurse: bestätigt Anmeldung und Aktien und bleibt danach still. page.push(kurs) schickt einen Kurs.
+ let socket,trades=new Set();
+ await context.routeWebSocket(/.*/,ws=>{
+  if(source||new URL(ws.url()).hostname!=='stream.data.alpaca.markets'){problems.push('Nicht nachgebaute Live-Verbindung: '+ws.url());return ws.close()}
+  socket=ws;
+  trades=new Set();
+  ws.onMessage(t=>{
+   const j=JSON.parse(t);
+   if(j.action==='auth')return ws.send(JSON.stringify([{T:'success',msg:'authenticated'}]));
+   for(const s of j.trades||[])j.action==='subscribe'?trades.add(s):trades.delete(s);
+   ws.send(JSON.stringify([{T:'subscription',trades:[...trades]}]));
+  });
+ });
+ page.on('pageerror',e=>problems.push('Fehler in der App: '+(e.stack||e)));
+ // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
+ page.dialogs=[];page.accept=true;
+ page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
+ page.net=net;
+ page.market=m;
+ page.push=(sym,price)=>socket.send(JSON.stringify([{T:'t',S:sym,p:price,s:100,t:new Date().toISOString()}]));
+ return problems;
+}
+
 const test=base.test.extend({
  // Öffnet die App auf einem neuen „Gerät“ (eigener Browserspeicher).
  // serviceWorkers:'allow' nur für Tests, die den Offline-Start selbst prüfen.
@@ -139,43 +180,8 @@ const test=base.test.extend({
    const context=await browser.newContext({serviceWorkers});
    contexts.push(context);
    if(native)await context.addInitScript(fakePhone,native===true?{}:native);
-   const net={offline:false};
-   await context.route(u=>u.hostname!=='127.0.0.1',async route=>{
-    const req=route.request(),url=new URL(req.url()),h=url.hostname;
-    let res;
-    if(net.offline)return route.abort('internetdisconnected');
-    if(!source&&(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets'))res=alpaca(url,req.headers(),m);
-    else if(h==='api.frankfurter.dev')res=[200,{date:new Date().toISOString().slice(0,10),rates:{EUR:m.rate}}];
-    else if(h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com')res=identity(url,req.postData(),accounts);
-    else if(h==='firestore.googleapis.com'){
-     if(!FIRESTORE)throw Error('Firestore-Emulator läuft nicht: bitte mit „npm test“ starten');
-     res=await forward(url,req);
-    }
-    if(!res){problems.push('Nicht nachgebauter Abruf: '+req.method()+' '+url.origin+url.pathname);return route.abort()}
-    return route.fulfill({status:res[0],json:res[1],headers:CORS});
-   });
-   if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname==='/index.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
-   // Live-Kurse: bestätigt Anmeldung und Aktien und bleibt danach still. page.push(kurs) schickt einen Kurs.
-   let socket,trades=new Set();
-   await context.routeWebSocket(/.*/,ws=>{
-    if(source||new URL(ws.url()).hostname!=='stream.data.alpaca.markets'){problems.push('Nicht nachgebaute Live-Verbindung: '+ws.url());return ws.close()}
-    socket=ws;
-    trades=new Set();
-    ws.onMessage(t=>{
-     const j=JSON.parse(t);
-     if(j.action==='auth')return ws.send(JSON.stringify([{T:'success',msg:'authenticated'}]));
-     for(const s of j.trades||[])j.action==='subscribe'?trades.add(s):trades.delete(s);
-     ws.send(JSON.stringify([{T:'subscription',trades:[...trades]}]));
-    });
-   });
    const page=await context.newPage();
-   page.on('pageerror',e=>problems.push('Fehler in der App: '+(e.stack||e)));
-   // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
-   page.dialogs=[];page.accept=true;
-   page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
-   page.net=net;
-   page.market=m;
-   page.push=(sym,price)=>socket.send(JSON.stringify([{T:'t',S:sym,p:price,s:100,t:new Date().toISOString()}]));
+   await simulate(context,page,{accounts,problems,source,market:m});
    await page.goto('/index.html');
    if(keys||Object.keys(storage).length){
     await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{...(keys&&{keys}),...storage});
@@ -199,4 +205,4 @@ async function addPosition(page,sym,qty,buy){
 }
 const openPosition=(page,sym)=>page.locator('#list .row',{hasText:sym}).locator('.pick').click();
 
-module.exports={test,expect,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};
+module.exports={test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};
