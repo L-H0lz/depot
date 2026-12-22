@@ -32,6 +32,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `sicherung.spec.js` | Datensicherung: Datei speichern, prüfen und wiederherstellen |
 | `handy.spec.js` | Handy-App: Zurück-Taste, Dateien speichern, Rückkehr aus dem Hintergrund (Handy-Seite nachgebaut) |
 | `ansichten.spec.js` | Sortierung, Charts, Watchlist, Logos, Passwort vergessen, Abmelden |
+| `alte-browser.spec.js` | Schreibweisen und Funktionen für alte Browser (ab Chromium 66), Meldung bei gescheitertem Start |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
 
