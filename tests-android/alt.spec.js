@@ -49,7 +49,7 @@ async function connect(){
  await expect(async()=>{
   const pid=await sh(`pidof ${PKG}`);
   expect(pid).toMatch(/^\d+$/);
-  port=execFileSync('adb',['forward','tcp:0','localabstract:webview_devtools_remote_'+pid],{timeout:1e4}).toString().trim();
+  port=execFileSync(process.env.ANDROID_HOME?path.join(process.env.ANDROID_HOME,'platform-tools/adb'):'adb',['forward','tcp:0','localabstract:webview_devtools_remote_'+pid],{timeout:1e4}).toString().trim();
   const list=await (await fetch(`http://127.0.0.1:${port}/json`,{signal:AbortSignal.timeout(5e3)})).json();
   target=list.find(t=>t.type==='page'&&t.url.startsWith('https://localhost'));
   expect(target).toBeTruthy();
