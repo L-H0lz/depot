@@ -4,7 +4,7 @@
   "description": "Nur für die automatischen Tests. Die App selbst braucht keine Pakete.",
   "scripts": {
     "test": "firebase emulators:exec --only firestore --project demo-depot \"playwright test\"",
-    "test:app": "playwright test app.spec zahlen.spec"
+    "test:app": "playwright test app.spec zahlen.spec offline.spec"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
