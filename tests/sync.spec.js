@@ -60,19 +60,27 @@ test('Ohne Verbindung bleibt die Änderung auf dem Gerät und wird später hochg
  await expect.poll(async()=>symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
 });
 
-test('Beim ersten Anmelden mit abweichendem Bestand wird gefragt, nichts still überschrieben',async({device})=>{
+test('Beim ersten Anmelden kommen verschiedene Aktien zusammen',async({device})=>{
  const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
  const b=await device({storage:{pos:[MSFT]}});
- await login(b);
- await expect(b.locator('#askt')).toHaveText('Welcher Stand gilt?');
- expect(symbols(await stored(uid))).toEqual(['AAPL']);
- expect(symbols(await local(b,'pos'))).toEqual(['MSFT']);
- await b.getByRole('button',{name:'Stand aus dem Konto'}).click();
- await synced(b);
- expect(symbols(await local(b,'pos'))).toEqual(['AAPL']);
+ await login(b);await synced(b);
+ expect(symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
+ expect(symbols(await local(b,'pos'))).toEqual(['AAPL','MSFT']);
 });
 
-test('Gleichzeitige Änderungen auf zwei Geräten überschreiben sich nicht still',async({device})=>{
+test('Beim ersten Anmelden mit anderem Bestand derselben Aktie wird gefragt, nichts still überschrieben',async({device})=>{
+ const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
+ const b=await device({storage:{pos:[{...AAPL,qty:7}]}});
+ await login(b);
+ await expect(b.locator('#askt')).toHaveText('Apple Inc.: Welcher Stand gilt?');
+ expect((await stored(uid))[0].qty).toBe(10);
+ expect((await local(b,'pos'))[0].qty).toBe(7);
+ await b.getByRole('button',{name:'Stand aus dem Konto'}).click();
+ await synced(b);
+ expect(await local(b,'pos')).toEqual([AAPL]);
+});
+
+test('Gleichzeitige Änderungen auf zwei Geräten werden zusammengeführt',async({device})=>{
  const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
  const b=await device();
  await login(b);await synced(b);
@@ -87,9 +95,9 @@ test('Gleichzeitige Änderungen auf zwei Geräten überschreiben sich nicht stil
  a.net.offline=false;
  await a.locator('#setbtn').click();
  await a.locator('#syncnow').click();
- await expect(a.locator('#askt')).toHaveText('Welcher Stand gilt?');
- expect(symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
- expect(symbols(await local(a,'pos'))).toEqual(['AAPL','TSLA']);
+ await synced(a);
+ await expect.poll(async()=>symbols(await stored(uid))).toEqual(['AAPL','MSFT','TSLA']);
+ expect(symbols(await local(a,'pos'))).toEqual(['AAPL','MSFT','TSLA']);
 });
 
 test('Falsches Passwort wird gemeldet',async({device})=>{
