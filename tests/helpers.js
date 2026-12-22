@@ -168,21 +168,41 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
  return problems;
 }
 
+// Mit ANDROID=1 laufen dieselben Tests in der gebauten App auf einem Android-Gerät (tests-android/alle.config.js).
+// Das erste device() eines Tests ist dann das Handy, jedes weitere ein Browser.
+const PKG='io.github.lh0lz.depot';
+async function openPhone(phone){
+ await phone.shell('am force-stop '+PKG);
+ await phone.shell('pm clear '+PKG);
+ await phone.shell('am start -W -n '+PKG+'/.MainActivity');
+ const page=await (await phone.webView({pkg:PKG},{timeout:6e4})).page();
+ await page.waitForLoadState();
+ return page;
+}
 const test=base.test.extend({
+ phone:[async({},use)=>{
+  if(!process.env.ANDROID)return use(null);
+  const [d]=await base._android.devices();
+  if(!d)throw Error('Kein Android-Gerät gefunden (adb devices)');
+  await use(d);
+  await d.close();
+ },{scope:'worker'}],
  // Öffnet die App auf einem neuen „Gerät“ (eigener Browserspeicher).
  // serviceWorkers:'allow' nur für Tests, die den Offline-Start selbst prüfen.
  // native:true öffnet sie wie in der Handy-App, siehe fakePhone.
  // source: Funktion createSource einer anderen Kursquelle. Alpaca ist dann gesperrt: Jeder Abruf dorthin lässt den Test fehlschlagen.
  // storage: Anfangsbestand im localStorage, z. B. {pos:[…]}; keys:null = noch kein Alpaca-Zugang
- device:async({browser},use)=>{
+ device:async({browser,phone},use)=>{
   const accounts=new Map(),contexts=[],problems=[];
+  let free=!!phone;
   await use(async({storage={},source,keys=source?null:KEYS,market:m=market(),serviceWorkers='block',native}={})=>{
-   const context=await browser.newContext({serviceWorkers});
-   contexts.push(context);
+   const app=free&&await openPhone(phone);free=false;
+   const context=app?app.context():await browser.newContext({serviceWorkers});
+   if(!app)contexts.push(context);
    if(native)await context.addInitScript(fakePhone,native===true?{}:native);
-   const page=await context.newPage();
+   const page=app||await context.newPage();
    await simulate(context,page,{accounts,problems,source,market:m});
-   await page.goto('/index.html');
+   await(app?page.reload():page.goto('/index.html'));
    if(keys||Object.keys(storage).length){
     await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{...(keys&&{keys}),...storage});
     await page.reload();
@@ -204,5 +224,17 @@ async function addPosition(page,sym,qty,buy){
  await f.getByRole('button',{name:'Position speichern'}).click();
 }
 const openPosition=(page,sym)=>page.locator('#list .row',{hasText:sym}).locator('.pick').click();
+// Klickt button und liefert die Datei, die dabei gespeichert wird. In der echten App ersetzt dies den Speicherdialog von Android,
+// den tests-android/app.spec.js mit dem Gerät prüft.
+async function download(page,button){
+ if(await page.evaluate(()=>!!window.Capacitor)){
+  await page.evaluate(()=>{window.saved=null;handy.saveFile=async(name,text)=>{saved={name,text};return'gespeichert'}});
+  await button.click();
+  await expect.poll(()=>page.evaluate(()=>!!saved)).toBe(true);
+  return page.evaluate(()=>saved);
+ }
+ const [d]=await Promise.all([page.waitForEvent('download'),button.click()]);
+ return{name:d.suggestedFilename(),text:fs.readFileSync(await d.path(),'utf8')};
+}
 
-module.exports={test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};
+module.exports={download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};

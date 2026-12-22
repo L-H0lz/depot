@@ -12,8 +12,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   emulator:
+    name: ${{ matrix.suite == 'grundlagen' && 'emulator' || 'alle Funktionen' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull Requests: nur was allein die echte App zeigt. Auf main und von Hand gestartet: zusätzlich alle Tests der Web-App in der App
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["grundlagen"]' || '["grundlagen","funktionen"]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       # avdmanager und emulator suchen sonst an verschiedenen Orten
       ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -48,7 +54,7 @@ jobs:
         timeout-minutes: 10
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -timezone Europe/Berlin -prop persist.sys.locale=de-DE > emulator.log 2>&1 &
           EMU=$!
           for i in $(seq 100); do
             [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
@@ -58,7 +64,16 @@ jobs:
           done
           [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]
           timeout 60 adb shell settings put global window_animation_scale 0
+      - name: Alle Funktionen in der App testen
+        if: matrix.suite == 'funktionen'
+        timeout-minutes: 40
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          npx playwright install --with-deps chromium
+          npm run test:android-alle
       - name: App im Emulator testen
+        if: matrix.suite == 'grundlagen'
         timeout-minutes: 15
         env:
           # Die echten Dienste nur außerhalb von Pull Requests prüfen, damit deren Ausfall keine Änderung aufhält
@@ -75,7 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: app-test
+          name: app-test-${{ matrix.suite }}
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             test-results/
