@@ -85,8 +85,8 @@ textarea{resize:vertical;font-size:.8rem}
 #acts,#acts2{display:flex;gap:6px;margin:6px 0 8px}
 #acts button,#acts2 button{flex:1}
 #sform,#eform{margin-bottom:8px;align-items:end}
-#eform label{display:grid;gap:2px;min-width:0}
-#sform small,#eform>small{grid-column:1/-1}
+#sform label,#eform label{display:grid;gap:2px;min-width:0}
+#sform>small,#eform>small{grid-column:1/-1}
 summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 </style>
 </head>
@@ -102,6 +102,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <small>Depotwert</small>
 <div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
 <p id="pl"></p>
+<p id="rz" hidden></p>
 <p><small id="status">Noch nicht verbunden</small></p>
 <p><small id="market"></small></p>
 
@@ -118,6 +119,11 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="list"></div>
 <button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </details>
+<details id="salebox" hidden>
+<summary>Verkäufe</summary>
+<div id="slist"></div>
+<p><small>Realisierter Gewinn = Verkaufskurs minus Ø Kaufkurs beim Verkauf, ohne Gebühren und Steuern. Das Finanzamt rechnet anders (zuerst gekaufte Stücke zuerst).</small></p>
+</details>
 </div>
 <div id="settingsview" hidden>
 <h2>Einstellungen</h2>
@@ -133,7 +139,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
-<small>Im Konto gespeichert werden deine Positionen, die Watchlist und der Depotverlauf. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
+<small>Im Konto gespeichert werden deine Positionen und Verkäufe, die Watchlist und der Depotverlauf. Alpaca- und Logo-Schlüssel bleiben auf diesem Gerät.</small>
 </form>
 <div id="acct" hidden>
 <p id="acctmail"></p>
@@ -171,7 +177,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 <div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
 <div id="acts2" hidden><button id="actSell" type="button">Verkauf erfassen</button><button id="actEdit" type="button">Position bearbeiten</button></div>
 <form id="qform" hidden style="grid-template-columns:1fr 1fr auto;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><button>Speichern</button></form>
-<form id="sform" hidden style="grid-template-columns:1fr auto"><input name="qty" placeholder="Verkaufte Stückzahl" aria-label="Verkaufte Stückzahl" inputmode="decimal" autocomplete="off" required><button>Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
+<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button>Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
 <form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
@@ -212,7 +218,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{setStatus('Speichern nicht möglich (privater Modus?)')}};
 // [Anzeige, Alpaca-Wert, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=load('pos',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
+let pos=load('pos',[]),sales=load('sales',[]),watch=load('watch',[]),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
 let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',null)?.list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',null),ws,seq=0;
 
@@ -331,18 +337,19 @@ function goalText(p){
 }
 // Positionsansicht: übersichtliche Kennzahlen zur Position inkl. Abstand zum Kursziel
 function updatePosInfo(){
- const p=pos.find(x=>x.sym===sym),box=$('posinfo');
- box.hidden=!p;
- if(!p)return;
- const px=price[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
+ const p=pos.find(x=>x.sym===sym),box=$('posinfo'),sold=sales.filter(x=>x.sym===sym);
  const row=(l,r)=>`<span>${l}</span><b>${r}</b>`;
+ const soldRows=sold.length?row('Verkaufte Stücke',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6}))+row('Realisierter Gewinn',realized(sold)):'';
+ box.hidden=!p&&!sold.length;
+ if(!p){setHTML(box,soldRows);return}
+ const px=price[p.sym],ok=!!(rate&&px),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
  let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
  if(goal&&!hide){
   h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
   if(ok){const c=px*rate,d=goal-c;h+=row('Noch bis zum Ziel',d>0?`+${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'erreicht ✓')}
   else h+=row('Noch bis zum Ziel','–');
  }
- setHTML(box,h);
+ setHTML(box,h+soldRows);
 }
 // Firmenlogo über Logo.dev (Ticker-Endpunkt); fehlt ein Logo, wird nichts angezeigt
 const logoFail=new Set();
@@ -355,7 +362,7 @@ function logoImg(sym){
  return im;
 }
 function setTitle(){
- const n=[...pos,...watch,...(viewed?[viewed]:[])].find(p=>p.sym===sym)?.name;
+ const n=[...pos,...watch,...(viewed?[viewed]:[]),...sales].find(p=>p.sym===sym)?.name;
  $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
  const im=sym?logoImg(sym):null;
  if(im)$('title').append(im);
@@ -515,6 +522,12 @@ function subscribe(){
 function gain(value,cost){
  const d=value-cost;
  return `<span class="${d<0?'down':'up'}">${d>=0?'+':''}${eur(d)} (${(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</span>`;
+}
+// Realisierter Gewinn aus Verkäufen, je Verkauf gegen den damaligen Ø Kaufkurs
+const sumQty=a=>a.reduce((n,x)=>n+x.qty,0);
+function realized(a){
+ const v=a.reduce((n,x)=>n+x.qty*x.price,0),c=a.reduce((n,x)=>n+x.qty*x.buy,0);
+ return hide?gainShort(v,c):gain(v,c);
 }
 // Depotverlauf: Wert und Einstand werden festgehalten, solange die App offen ist
 const pctAxis=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
@@ -757,8 +770,8 @@ function syncRows(box,rows,empty){
  if(!rows.length){have.clear();setHTML(box,'<small>'+empty+'</small>');return}
  if(!have.size)box.innerHTML='';
  box._h=null;
- rows.forEach(({p,sub,right,onDel},i)=>{
-  const id=p.sym+'|'+(p.name||'')+'|'+logoKey;
+ rows.forEach(({p,sub,right,onDel,key,onPick,asks},i)=>{
+  const id=(key||p.sym)+'|'+(p.name||'')+'|'+logoKey;
   let row=have.get(id);
   if(!row){
    have.set(id,row=mkRow());
@@ -770,8 +783,8 @@ function syncRows(box,rows,empty){
   keep.add(id);
   setHTML(row.querySelector('.sb'),sub);
   setHTML(row.querySelector('.rt'),right);
-  row.querySelector('.pick').onclick=()=>openChart(p.sym);
-  row.querySelector('.del').onclick=()=>{if(confirm((p.name||p.sym)+' löschen?'))onDel()};
+  row.querySelector('.pick').onclick=onPick||(()=>openChart(p.sym));
+  row.querySelector('.del').onclick=()=>{if(asks||confirm((p.name||p.sym)+' löschen?'))onDel()};
   if(box.children[i]!==row)box.insertBefore(row,box.children[i]||null);
  });
  for(const [id,row] of have)if(!keep.has(id)){row.remove();have.delete(id)}
@@ -814,6 +827,14 @@ function render(){
   }});
  }
  syncRows($('wlist'),wrows,'Noch nichts auf der Watchlist.');
+ $('rz').hidden=$('salebox').hidden=!sales.length;
+ if(sales.length)setHTML($('rz'),'<small>Realisiert</small> '+realized(sales));
+ syncRows($('slist'),[...sales].sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.id-a.id).map(x=>({
+  p:x,key:'v'+x.id,asks:true,
+  sub:`<span style="white-space:nowrap">${x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})} Stück am ${deDate(x.d)}</span><br><span style="white-space:nowrap">Kauf ${eur(x.buy)}, Verkauf ${eur(x.price)}</span>`,
+  right:realized([x]),onDel:()=>undoSale(x.id),
+  onPick:()=>{viewed={sym:x.sym,name:x.name};openChart(x.sym);subscribe()}
+ })),'Noch keine Verkäufe.');
  updateActs();
  updatePosInfo();
 }
@@ -868,20 +889,43 @@ async function addPos(symRaw,qtyRaw,buyRaw){
  return true;
 }
 const plainNum=(v,d)=>v.toLocaleString('de-DE',{useGrouping:false,maximumFractionDigits:d});
-// Teilverkauf: nur die Stückzahl sinkt; Ø Kaufkurs und Kursziel bleiben (Durchschnittsmethode, passend zum Nachkauf)
-async function sellPos(s,qtyRaw){
- const q=await askNum('Stückzahl',qtyRaw),p=pos.find(x=>x.sym===s);
- if(q===null||!p)return false;
- if(!(q>0)){alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);return false}
+const deDate=d=>d.split('-').reverse().join('.');
+const today=()=>new Date(local(Date.now()/1e3)*1e3).toISOString().slice(0,10);
+// Verkauf: die Stückzahl sinkt; Ø Kaufkurs und Kursziel bleiben (Durchschnittsmethode, passend zum Nachkauf).
+// Der Verkauf wird mit dem Ø Kaufkurs von jetzt festgehalten, damit spätere Käufe und Korrekturen den Gewinn nicht verändern.
+async function sellPos(s,qtyRaw,priceRaw,d){
+ const ok=v=>readNum(v)[0]>0;
+ if(!ok(qtyRaw)||!ok(priceRaw)){alert('Bitte positive Zahlen eingeben, '+NUM_HINT);return false}
+ if(!isDate(d)||d>today()){alert('Bitte ein gültiges Verkaufsdatum eingeben, das nicht in der Zukunft liegt.');return false}
+ const q=await askNum('Stückzahl',qtyRaw);
+ if(q===null)return false;
+ const price=await askNum('Verkaufskurs',priceRaw),p=pos.find(x=>x.sym===s);
+ if(price===null||!p)return false;
  const rest=Math.round((p.qty-q)*1e6)/1e6;
  if(rest<0){alert('So viele Stücke hast du nicht. Vorhanden: '+p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+'.');return false}
+ if(!rest&&!confirm('Alle Stücke von '+(p.name||p.sym)+' verkaufen? Die Position wird mit ihrem Kursziel gelöscht.'))return false;
+ sales=[...sales,{id:sales.reduce((m,x)=>Math.max(m,x.id+1),Date.now()),d,sym:p.sym,name:p.name||'',qty:rest?q:p.qty,price,buy:p.buy}];
  if(rest)p.qty=rest;
- else{
-  if(!confirm('Alle Stücke von '+(p.name||p.sym)+' verkaufen? Die Position wird mit ihrem Kursziel gelöscht.'))return false;
-  pos=pos.filter(x=>x!==p);viewed={sym:p.sym,name:p.name};
- }
+ else{pos=pos.filter(x=>x!==p);viewed={sym:p.sym,name:p.name}}
  savePos();render();subscribe();
  return true;
+}
+// Vertippter Verkauf: Eintrag löschen und auf Wunsch die Stücke zum damaligen Ø Kaufkurs zurückbuchen
+async function undoSale(id){
+ const x=sales.find(v=>v.id===id);
+ if(!x)return;
+ const c=await ask('Verkauf löschen?',x.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück '+(x.name||x.sym)+' vom '+deDate(x.d)+'. Sollen die Stücke wieder in deinen Bestand?','Löschen und Stücke zurückbuchen','Nur den Eintrag löschen','Abbrechen');
+ if(c==='c'||!sales.some(v=>v.id===id))return;
+ sales=sales.filter(v=>v.id!==id);
+ if(c==='a'){
+  const p=pos.find(v=>v.sym===x.sym);
+  if(p){
+   const qty=p.qty+x.qty;
+   if(p.buy!==x.buy)p.buy=(p.qty*p.buy+x.qty*x.buy)/qty;
+   p.qty=Math.round(qty*1e6)/1e6;
+  }else pos=[...pos,{sym:x.sym,name:x.name,qty:x.qty,buy:x.buy}];
+ }
+ savePos();render();loadPrices();subscribe();
 }
 function fillEdit(){
  const p=pos.find(x=>x.sym===sym),f=$('eform').elements;
@@ -953,9 +997,9 @@ $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
 const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(open)f.elements.qty.focus()};
 $('actPos').onclick=()=>toggleForm('qform');
-$('actSell').onclick=()=>{$('sform').reset();toggleForm('sform')};
+$('actSell').onclick=()=>{const f=$('sform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('sform')};
 $('actEdit').onclick=()=>{fillEdit();toggleForm('eform')};
-$('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value)){f.reset();f.hidden=true}};
+$('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value,f.elements.price.value,f.elements.date.value)){f.reset();f.hidden=true}};
 $('eform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editPos(sym,f.elements))f.hidden=true};
 $('actWatch').onclick=()=>addWatch(sym);
 $('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value)){f.reset();f.hidden=true}};
@@ -979,7 +1023,7 @@ let fb=FB_DEFAULT.apiKey?FB_DEFAULT:load('fb',null),acct=load('acct',null),idTok
 let syncSt=load('sync',{uid:null,t:null,dirty:false}),gen=0,syncing=false,again=false,syncTimer=0;
 const saveSync=()=>save('sync',syncSt);
 function savePos(){
- save('pos',pos);gen++;
+ save('pos',pos);save('sales',sales);gen++;
  syncSt.dirty=true;saveSync();
  syncSoon();
 }
@@ -1021,8 +1065,21 @@ function cleanPos(a){
  return(Array.isArray(a)?a:[]).filter(p=>p&&typeof p.sym==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(p.sym)&&num(p.qty)&&num(p.buy)&&!seen.has(p.sym)&&seen.add(p.sym))
   .map(p=>({sym:p.sym,name:typeof p.name==='string'?p.name:'',qty:p.qty,buy:p.buy,...(num(p.target)&&{target:p.target}),...(num(p.pct)&&{pct:p.pct})}));
 }
+const isDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
+// Verkäufe stehen im Feld pos als letzter Eintrag {sales:[…]} hinter den Positionen: So passen sie zu den Firestore-Regeln, Bestand und
+// Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs]
+const packPos=()=>JSON.stringify([...cleanPos(pos),{sales:packSales(sales)}]);
+const packSales=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.qty,x.price,x.buy]);
+// null = kein Eintrag vorhanden, der Stand stammt also von einer älteren App-Version, die keine Verkäufe kennt
+function readSales(a){
+ const e=Array.isArray(a)&&a.find(x=>x&&Array.isArray(x.sales)),seen=new Set(),num=x=>typeof x==='number'&&x>0&&isFinite(x);
+ if(!e)return null;
+ return e.sales.filter(x=>Array.isArray(x)&&num(x[0])&&isDate(x[1])&&typeof x[2]==='string'&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(x[2])&&num(x[4])&&num(x[5])&&num(x[6])&&!seen.has(x[0])&&seen.add(x[0]))
+  .map(x=>({id:x[0],d:x[1],sym:x[2],name:typeof x[3]==='string'?x[3]:'',qty:x[4],price:x[5],buy:x[6]}));
+}
+const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slice(4)]).sort((x,y)=>x[0]-y[0]));
 const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0]).sort((x,y)=>x[0]<y[0]?-1:1));
-const countTxt=a=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'');
+const countTxt=(a,v)=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+(v.length?' und '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'');
 function ask(title,text,a,b,c){
  $('askt').textContent=title;$('askx').textContent=text;$('aska').textContent=a;$('askb').textContent=b;$('askc').textContent=c||'';$('askc').hidden=!c;
  $('ask').hidden=false;$('aska').focus();
@@ -1030,14 +1087,17 @@ function ask(title,text,a,b,c){
 }
 async function upload(cur){
  const g=gen,who=acct;
- const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:JSON.stringify(cleanPos(pos))}}});
+ const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packPos()}}});
  if(acct!==who)return;
  syncSt={uid:who.uid,t:r.updateTime,dirty:gen!==g};saveSync();
  if(syncSt.dirty)again=true;
 }
-function takeRemote(list,t){
- pos=list;save('pos',pos);
- syncSt={uid:acct.uid,t,dirty:false};saveSync();
+function takeRemote(list,t,sold,old){
+ pos=list;save('pos',pos);sales=sold;save('sales',sales);
+ // Eine ältere App-Version hat die Verkäufe im Konto weggelassen: gleich wieder hochladen
+ const up=old&&sales.length>0;
+ syncSt={uid:acct.uid,t,dirty:up};saveSync();
+ if(up)again=true;
  if(view==='chart')showInput();
  render();loadPrices();subscribe();fillNames();
 }
@@ -1048,21 +1108,26 @@ async function syncOnce(){
  if(acct!==who)return;
  if(gen!==g){again=true;return}
  const foreign=syncSt.uid&&syncSt.uid!==who.uid,first=syncSt.uid!==who.uid;
+ const mine=pos.length+sales.length;
  if(!d){
-  if(foreign&&pos.length&&await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten')==='b'){pos=[];gen++;save('pos',pos);render();subscribe()}
-  else if(foreign&&pos.length){ex.uid=null;saveEx()}
+  if(foreign&&mine&&await ask('Positionen übernehmen?','Auf diesem Gerät liegen noch '+countTxt(pos,sales)+' aus einem anderen Konto. Sollen sie in das neue Konto?','In dieses Konto übernehmen','Mit leerem Konto starten')==='b'){pos=[];sales=[];gen++;save('pos',pos);save('sales',sales);render();subscribe()}
+  else if(foreign&&mine){ex.uid=null;saveEx()}
   return upload(null);
  }
- let list;try{list=cleanPos(JSON.parse(d.fields.pos.stringValue))}catch{throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.')}
- const t=d.updateTime;
+ let list,sold;try{const j=JSON.parse(d.fields.pos.stringValue);list=cleanPos(j);sold=readSales(j)}catch{throw Error('Die Daten im Konto sind nicht lesbar. Es wurde nichts geändert.')}
+ const t=d.updateTime,old=!sold;
  if(!first&&t===syncSt.t)return syncSt.dirty?upload(t):undefined;
- if(fingerprint(list)===fingerprint(pos)){syncSt={uid:who.uid,t,dirty:false};saveSync();return}
- if(first?!pos.length:!syncSt.dirty)return takeRemote(list,t);
- if(first&&!foreign&&!list.length)return upload(t);
- const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list)+'. Auf diesem Gerät: '+countTxt(pos)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
+ if(old)sold=first?[]:sales;
+ if(fingerprint(list)===fingerprint(pos)&&salesPrint(sold)===salesPrint(sales)){
+  if(old&&sales.length)return upload(t);
+  syncSt={uid:who.uid,t,dirty:false};saveSync();return;
+ }
+ if(first?!mine:!syncSt.dirty)return takeRemote(list,t,sold,old);
+ if(first&&!foreign&&!list.length&&!sold.length)return upload(t);
+ const pickd=await ask('Welcher Stand gilt?','Im Konto: '+countTxt(list,sold)+'. Auf diesem Gerät: '+countTxt(pos,sales)+'. Der andere Stand wird überschrieben.','Stand aus dem Konto','Stand von diesem Gerät');
  if(acct!==who)return;
  if(pickd==='b'&&foreign){ex.uid=null;saveEx()}
- return pickd==='a'?takeRemote(list,t):upload(t);
+ return pickd==='a'?takeRemote(list,t,sold,old):upload(t);
 }
 // ---------- Watchlist und Depotverlauf im Konto: werden zusammengeführt, ohne nachzufragen ----------
 // ex: uid = Konto, zu dem beide gehören; w = Watchlist beim letzten Abgleich (erkennt, was seither gelöscht wurde); h = letzter Abgleich des Verlaufs
