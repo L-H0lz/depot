@@ -35,6 +35,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `ansichten.spec.js` | Sortierung, Charts, Watchlist, Logos, Passwort vergessen, Abmelden |
 | `alte-browser.spec.js` | Schreibweisen und Funktionen für alte Browser (ab Chromium 66), Meldung bei gescheitertem Start |
 | `simulation.spec.js` | Simulation: Rechenkern gegen bekannte Ergebnisse, Anzeige, Bereich „Analysen“, eigene Werte im Konto und in der Sicherung |
+| `pruefung.spec.js` | Prüfung der Simulation an alten Kursen (`pruefung/`) |
 | `kurse.js` | Erfundene Tageskurse für die Simulation |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
