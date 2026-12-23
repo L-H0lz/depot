@@ -229,6 +229,7 @@ test('Eingaben bleiben bei offener Tastatur erreichbar, Komma lässt sich tippen
  await expect.poll(keyboard,{timeout:2e4}).toBe(true);
  await sh('input text 2,5');
  await expect(qty).toHaveValue('2,5');
+ await expect(page.locator('#nav')).toBeHidden();
  await shot('eingabe-mit-tastatur');
  const cancel=page.locator('#cancel');
  await cancel.scrollIntoViewIfNeeded();
@@ -237,6 +238,7 @@ test('Eingaben bleiben bei offener Tastatur erreichbar, Komma lässt sich tippen
  expect(m.bottom).toBeLessThanOrEqual(m.view+m.offset+1);
  await cancel.click();
  await expect(page.locator('#modal')).toBeHidden();
+ await expect(page.locator('#nav')).toBeVisible();
 });
 test('Rückkehr aus dem Hintergrund: Stand bleibt, Live-Verbindung wird nach einer Minute erneuert',async()=>{
  const page=await open();

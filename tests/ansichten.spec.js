@@ -132,6 +132,8 @@ test('Leiste unten: jeder Bereich ist erreichbar und markiert, nichts ragt seitl
   await expect(page.locator('#'+box)).toBeVisible();
   await expect(nav).toHaveText(name);
   await fits();
+  // Auf dem Handy öffnet das Suchfeld die Tastatur, die Leiste erscheint erst nach dem Schließen wieder
+  if(id==='searchbtn')await page.locator('#q').blur();
  }
  // Eine Aktie aus der Watchlist gehört weiter zur Watchlist, der Pfeil führt dorthin zurück
  await page.locator('#watchbtn').click();
@@ -152,6 +154,7 @@ test('Statuszeile: im Normalfall kurz, eine Störung steht offen da',async({devi
 });
 
 test('Leiste unten verschwindet bei offener Tastatur und kommt danach wieder',async({device})=>{
+ test.skip(!!process.env.ANDROID,'Die Tastatur ist hier nachgestellt, die echte prüft tests-android/app.spec.js');
  const page=await device({storage:{pos:[AAPL]}}),nav=page.locator('#nav'),height=h=>page.setViewportSize({width:390,height:h});
  await page.evaluate(()=>{window.ontouchstart=null});
  await page.locator('#searchbtn').click();
