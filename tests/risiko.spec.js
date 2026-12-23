@@ -1,0 +1,153 @@
+// Risikoprofil je Aktie und fürs Depot
+const {test,expect,local,openPosition}=require('./helpers');
+const {world,tradingDays,Kennzahlen}=require('./kurse');
+const Simulation=require('../simulation-4.js');
+const last=a=>a[a.length-1],one=x=>x.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1}),de=d=>d.split('-').reverse().join('.');
+const flat=rows=>rows.map(([d])=>[d,1]);
+
+test.describe('Formeln',()=>{
+ test('SPY gegen sich selbst ergibt ein Beta von genau 1',()=>{
+  const w=world();
+  for(const span of ['1y','5y','max']){
+   const r=Kennzahlen.stockRisk({total:w.index,index:w.index,fx:w.fx,span});
+   expect(r.beta).toBe(1);
+   expect(r.vol).toBe(r.market);
+  }
+  expect(Kennzahlen.depotRisk({assets:[{sym:'SPY',weight:5,total:w.index}],index:w.index,fx:w.fx,span:'5y'}).beta).toBe(1);
+ });
+ test('Schwankung und Beta, von Hand nachgerechnet',()=>{
+  // Der Markt steigt und fällt abwechselnd um 1 % (logarithmisch), die Aktie immer doppelt so stark.
+  // 100 Renditen mit Mittelwert 0: Varianz = 100 × 0,01² ÷ 99, im Jahr × 252
+  const days=tradingDays(101),rows=k=>days.map((d,i)=>[d,100*Math.exp(i%2?k:0)]),index=rows(.01),total=rows(.02),want=Math.sqrt(100*1e-4/99*252);
+  const r=Kennzahlen.stockRisk({total,index,fx:flat(index),span:'max'});
+  expect(r.market).toBeCloseTo(want,12);
+  expect(r.vol).toBeCloseTo(2*want,12);
+  expect(r.beta).toBeCloseTo(2,12);
+  expect(r).toMatchObject({days:100,few:true,from:days[1],to:days[100]});
+  // Zwei Hälften, die sich genau entgegengesetzt bewegen: Das Depot schwankt nicht, obwohl jede Aktie schwankt. Beta = (2 − 2) ÷ 2
+  const d=Kennzahlen.depotRisk({assets:[{sym:'A',weight:3,total},{sym:'B',weight:3,total:rows(-.02)}],index,fx:flat(index),span:'max'});
+  expect(d.vol).toBeCloseTo(0,12);
+  expect(d.beta).toBeCloseTo(0,12);
+ });
+ test('Größter Rückgang und Abstand zum Höchststand',()=>{
+  const t=['a','b','c','d','e','f'],rows=[100,120,90,130,65,117].map((v,i)=>[t[i],v]);
+  // 120 → 90 sind −25 %, 130 → 65 sind −50 %, heute 117 von 130 = −10 %
+  const r=Kennzahlen.drawdown(rows);
+  expect(r).toMatchObject({value:-.5,from:'d',to:'e',peak:'d',since:'a'});
+  expect(r.now).toBeCloseTo(-.1,12);
+  expect(Kennzahlen.drawdown([['a',1],['b',2]])).toMatchObject({value:0,now:0});
+ });
+ test('Der Dollar zählt bei Schwankung und Rückgang mit, beim Beta nicht',()=>{
+  const w=world(),half=w.fx.map(([d],i)=>[d,i<700?1:.5]),a=Kennzahlen.stockRisk({total:w.total,index:w.index,fx:flat(w.fx),span:'max'}),b=Kennzahlen.stockRisk({total:w.total,index:w.index,fx:half,span:'max'});
+  expect(b.beta).toBe(a.beta);
+  expect(b.vol).toBeGreaterThan(a.vol);
+  expect(b.drop.value).toBeLessThan(-.5);
+ });
+ test('Zeiträume: 252 Handelstage, fünf Jahre, alles. Der Rückgang gilt immer für alles',()=>{
+  const w=world({n:2000}),f=span=>Kennzahlen.stockRisk({total:w.total,index:w.index,fx:w.fx,span}),y=f('1y'),five=f('5y'),max=f('max');
+  expect([y.days,max.days]).toEqual([252,1999]);
+  expect(five.from>(+five.to.slice(0,4)-5)+five.to.slice(4)).toBe(true);
+  expect(five.days).toBeGreaterThan(1290);
+  expect(y.drop).toEqual(max.drop);expect(five.drop).toEqual(max.drop);
+  // Bei fünf Jahren dieselben Werte wie in der Simulation
+  const s=Simulation.run({assets:[{sym:'A',weight:1,total:w.total.slice(-five.days-1),price:w.price.slice(-five.days-1)}],index:w.index.slice(-five.days-1),fx:w.fx,rf:.03,erp:.04,paths:100}).assets[0];
+  expect(five.vol).toBeCloseTo(s.long,12);
+  expect(five.beta).toBeCloseTo(s.measured,12);
+ });
+ test('Unter 60 Handelstagen nichts, unter 250 vorläufig',()=>{
+  const w=world(),f=n=>Kennzahlen.stockRisk({total:w.total.slice(-n-1),index:w.index,fx:w.fx,span:'5y'});
+  expect(f(59)).toBeNull();
+  expect(f(60).few).toBe(true);
+  expect(f(249).few).toBe(true);
+  expect(f(250).few).toBe(false);
+ });
+ test('Depot: Streuung senkt die Schwankung, Beta ist der gewichtete Durchschnitt',()=>{
+  const a=world({own:.02}),b=world({own:.02,seed:9,beta:.5}),index=a.index,fx=a.fx,one=t=>Kennzahlen.stockRisk({total:t,index,fx,span:'5y'});
+  const r=Kennzahlen.depotRisk({assets:[{sym:'A',weight:3,total:a.total},{sym:'B',weight:1,total:b.total}],index,fx,span:'5y'}),x=one(a.total),y=one(b.total);
+  expect(r.vol).toBeLessThan(.75*x.vol+.25*y.vol);
+  expect(r.beta).toBeCloseTo(.75*x.beta+.25*y.beta,10);
+  expect(r.short).toBeNull();
+  const young=Kennzahlen.depotRisk({assets:[{sym:'A',weight:3,total:a.total},{sym:'B',weight:1,total:b.total.slice(-400)}],index,fx,span:'5y'});
+  expect(young.days).toBe(399);
+  expect(young.short).toEqual({sym:'B',from:b.total[b.total.length-400][0]});
+  expect(Kennzahlen.depotRisk({assets:[{sym:'A',weight:3,total:a.total},{sym:'B',weight:1,total:b.total.slice(-400)}],index,fx,span:'1y'}).short).toBeNull();
+ });
+});
+
+const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:5,buy:100};
+function market(o={}){
+ const w=world({own:.013}),b=world({own:.02,seed:9,beta:.6});
+ return{rate:.5,fx:w.fx,stocks:{AAPL:{name:'Apple Inc.',price:200,prev:190},MSFT:{name:'Microsoft Corporation',price:400,prev:410}},
+  daily:{AAPL:{total:w.total,price:w.price},MSFT:{total:b.total,price:b.price},SPY:{total:w.index,price:w.index}},...o};
+}
+const value=(page,box,name)=>page.locator(box+' .metric',{hasText:name}).locator('b');
+
+test('Aktie: aufklappen, Werte, Zeitraum, nächste Aktie',async({device})=>{
+ const m=market(),page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
+ await openPosition(page,'AAPL');
+ await expect(page.locator('#riskprof')).toBeVisible();
+ await expect(page.locator('#srspan')).toBeHidden();
+ await page.locator('#riskprof summary').click();
+ const want=(s,span)=>Kennzahlen.stockRisk({total:m.daily[s].total,index:m.daily.SPY.total,fx:m.fx,span}),a=want('AAPL','5y');
+ await expect(value(page,'#srout','Schwankung')).toHaveText(one(a.vol*100)+' %');
+ await expect(value(page,'#srout','Beta')).toHaveText(one(a.beta));
+ await expect(value(page,'#srout','Rückgang')).toHaveText('−'+one(-a.drop.value*100)+' %');
+ await expect(page.locator('#srout')).toContainText('Der S&P 500 lag im selben Zeitraum bei '+one(a.market*100)+' %.');
+ await expect(page.locator('#srout')).toContainText('Vom Höchststand am '+de(a.drop.from)+' bis zum Tiefpunkt am '+de(a.drop.to)+'.');
+ await expect(page.locator('#srout')).toContainText('fiel diese Aktie im Schnitt um etwa '+Math.round(a.beta*10)+' %');
+ await page.locator('#srspan button',{hasText:'1 Jahr'}).click();
+ await expect(value(page,'#srout','Schwankung')).toHaveText(one(want('AAPL','1y').vol*100)+' %');
+ await expect(value(page,'#srout','Rückgang')).toHaveText('−'+one(-a.drop.value*100)+' %');
+ expect(await local(page,'riskspan')).toBe('1y');
+ await page.locator('#homebtn').click();
+ await openPosition(page,'MSFT');
+ await expect(value(page,'#srout','Schwankung')).toHaveText(one(want('MSFT','1y').vol*100)+' %');
+ // Keine Wertung und keine Eurobeträge
+ expect(await page.locator('#srout').innerText()).not.toMatch(/€|gut|schlecht|riskant/i);
+});
+
+test('Depot in „Analysen“: Werte, ausgeklammerte Aktien und Bestandsänderung',async({device})=>{
+ const m=market(),page=await device({market:m,storage:{pos:[AAPL,MSFT]}}),index=m.daily.SPY.total;
+ await page.locator('#toolbtn').click();
+ await expect(page.locator('#toolrisk')).toContainText('Berechnet für dein heutiges Depot, nicht für deinen tatsächlichen Verlauf.');
+ const r=Kennzahlen.depotRisk({assets:[{sym:'AAPL',weight:1000,total:m.daily.AAPL.total},{sym:'MSFT',weight:1000,total:m.daily.MSFT.total}],index,fx:m.fx,span:'5y'});
+ await expect(value(page,'#drout','Schwankung')).toHaveText(one(r.vol*100)+' %');
+ await expect(value(page,'#drout','Beta')).toHaveText(one(r.beta));
+ await expect(value(page,'#drout','Rückgang')).toHaveText('−'+one(-r.drop.value*100)+' %');
+ await page.locator('#homebtn').click();await page.locator('#eyebtn').click();await page.locator('#toolbtn').click();
+ expect(await page.locator('#toolrisk').innerText()).not.toContain('€');
+ await page.evaluate(()=>{pos=[pos[0]];render()});
+ const x=Kennzahlen.stockRisk({total:m.daily.AAPL.total,index,fx:m.fx,span:'5y'});
+ await expect(value(page,'#drout','Schwankung')).toHaveText(one(x.vol*100)+' %');
+});
+
+test('Junge Aktien und offene Splits werden mit Namen ausgeklammert',async({device})=>{
+ const m=market();m.daily.MSFT.total=m.daily.MSFT.total.slice(-200);
+ const page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
+ await page.locator('#toolbtn').click();
+ await expect(page.locator('#drout')).toContainText('Nicht enthalten: Microsoft Corporation (weniger als 250 Handelstage).');
+ await page.locator('#homebtn').click();await openPosition(page,'MSFT');await page.locator('#riskprof summary').click();
+ await expect(page.locator('#srout')).toContainText('Vorläufig: Es gibt erst 199');
+ const s=await device({market:market({splits:[{symbol:'AAPL',old_rate:1,new_rate:2,ex_date:last(tradingDays(3))}]}),storage:{pos:[{...AAPL,sd:'2026-01-01'},MSFT]}});
+ await expect(s.locator('#splitbox')).toBeVisible();
+ await s.locator('#toolbtn').click();
+ await expect(s.locator('#drout')).toContainText('Nicht enthalten: Apple Inc. (aktueller Kurs fehlt oder ein Split ist offen).');
+});
+
+test('Fehlende Daten werden angezeigt und nicht ständig neu angefragt',async({device})=>{
+ const m=market();m.daily.AAPL={total:m.daily.AAPL.total.slice(-40),price:[]};m.daily.SPY={total:[],price:[]};
+ const page=await device({market:m,storage:{pos:[AAPL]}});
+ await openPosition(page,'AAPL');await page.locator('#riskprof summary').click();
+ await expect(page.locator('#srmsg')).toHaveText('Die Kurse des S&P 500 zum Vergleich fehlen gerade.');
+ let n=0;page.on('request',r=>{if(r.url().includes('1Day'))n++});
+ await page.evaluate(()=>{for(let i=0;i<5;i++)render()});
+ await expect(page.locator('#srmsg')).toHaveText('Die Kurse des S&P 500 zum Vergleich fehlen gerade.');
+ expect(n).toBe(0);
+ const full=market();full.daily.AAPL.total=full.daily.AAPL.total.slice(-40);
+ const p2=await device({market:full,storage:{pos:[AAPL]}});
+ await openPosition(p2,'AAPL');await p2.locator('#riskprof summary').click();
+ await expect(p2.locator('#srmsg')).toContainText('noch zu wenige Kurse');
+ const p3=await device({storage:{pos:[]}});
+ await p3.locator('#toolbtn').click();
+ await expect(p3.locator('#drmsg')).toHaveText('Lege zuerst eine Position an.');
+});

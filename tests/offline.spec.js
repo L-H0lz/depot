@@ -95,7 +95,7 @@ test('Im Cache liegen nur Dateien der App und keine Schlüssel',async({site})=>{
  await site.install(1);
  await site.expectVersion(1,async page=>{
   const c=await cached(page);
-  expect(Object.keys(c).map(u=>u.replace(site.url,'')).sort()).toEqual(['',LIB,'start-1.js','handy-2.js','simulation-3.js','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].sort());
+  expect(Object.keys(c).map(u=>u.replace(site.url,'')).sort()).toEqual(['',LIB,'start-1.js','handy-2.js','simulation-4.js','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].sort());
   expect(JSON.stringify(c)).not.toContain('GEHEIM');
  });
 });

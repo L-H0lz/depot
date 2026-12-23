@@ -1,7 +1,6 @@
 // Marktvergleich im Depotverlauf und der gemeinsame Kursspeicher
-const {test,expect,local,appHtml}=require('./helpers');
-const {world}=require('./kurse');
-const code=appHtml().match(/<script id="kennzahlen">([\s\S]*?)<\/script>/)[1],Kennzahlen=(()=>{const module={exports:{}};new Function('module',code)(module);return module.exports})();
+const {test,expect,local}=require('./helpers');
+const {world,Kennzahlen}=require('./kurse');
 const last=a=>a[a.length-1],num=x=>Number(x.replace('−','-').replace(',','.').replace(/[^\d.-]/g,''));
 
 test.describe('Formeln',()=>{

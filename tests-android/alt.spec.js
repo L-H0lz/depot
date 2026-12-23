@@ -321,7 +321,11 @@ test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
  await p.run((keys,pos)=>{localStorage.setItem('keys',JSON.stringify(keys));localStorage.setItem('pos',JSON.stringify(pos))},KEYS,[{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:120}]);
  await p.reload();await skip(p);
  await p.has('#total','000,00');
+ // Marktvergleich: ohne Verlauf nur der Hinweis, die Kurse dafür sind aber geladen
+ await p.tap('#hm button:nth-child(3)');await p.has('#hnote','mindestens zwei Börsentage');
  await p.tap('#toolbtn');await p.see('#toolsview');
+ await p.has('#drout','Größter Rückgang');
+ await shot('alt-risikoprofil');
  await p.tap('#toollist button');
  await p.see('#simout');
  await p.has('#siminfo','Kursziel');

@@ -1,6 +1,6 @@
 // Prüfung der Simulation an alten Kursen (pruefung/), hier mit erfundenen Kursen
 const {test,expect}=require('./helpers');
-const Simulation=require('../simulation-3.js'),Pruefung=require('../pruefung/pruefung-2.js'),{world}=require('./kurse');
+const Simulation=require('../simulation-4.js'),Pruefung=require('../pruefung/pruefung-2.js'),{world}=require('./kurse');
 
 test('Bei Kursen ohne Überraschungen liegen etwa 90 % in der Spanne',()=>{
  test.setTimeout(6e4);
