@@ -145,9 +145,8 @@ const value=(page,box,name)=>page.locator(box+' .metric',{hasText:name}).locator
 test('Aktie: aufklappen, Werte, Zeitraum, nächste Aktie',async({device})=>{
  const m=market(),page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
  await openPosition(page,'AAPL');
- await expect(page.locator('#riskprof')).toBeVisible();
  await expect(page.locator('#srspan')).toBeHidden();
- await page.locator('#riskprof summary').click();
+ await page.locator('#riskbtn').click();
  const want=(s,span)=>Kennzahlen.stockRisk({total:m.daily[s].total,index:m.daily.SPY.total,fx:m.fx,span}),a=want('AAPL','5y');
  await expect(value(page,'#srout','Schwankung')).toHaveText(one(a.vol*100)+' %');
  await expect(value(page,'#srout','Beta')).toHaveText(one(a.beta));
@@ -161,6 +160,7 @@ test('Aktie: aufklappen, Werte, Zeitraum, nächste Aktie',async({device})=>{
  expect(await local(page,'riskspan')).toBe('1y');
  await page.locator('#homebtn').click();
  await openPosition(page,'MSFT');
+ await page.locator('#riskbtn').click();
  await expect(value(page,'#srout','Schwankung')).toHaveText(one(want('MSFT','1y').vol*100)+' %');
  // Keine Wertung und keine Eurobeträge
  expect(await page.locator('#srout').innerText()).not.toMatch(/€|gut|schlecht|riskant/i);
@@ -185,19 +185,19 @@ test('Junge Aktien und offene Splits werden mit Namen ausgeklammert',async({devi
  const m=market();m.daily.MSFT.total=m.daily.MSFT.total.slice(-200);
  const page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
  await page.locator('#toolbtn').click();
- await expect(page.locator('#drout')).toContainText('Nicht enthalten: Microsoft Corporation (weniger als 250 Handelstage).');
- await page.locator('#homebtn').click();await openPosition(page,'MSFT');await page.locator('#riskprof summary').click();
+ await expect(page.locator('#drleft')).toHaveText('Nicht enthalten: Microsoft Corporation (weniger als 250 Handelstage).');
+ await page.locator('#homebtn').click();await openPosition(page,'MSFT');await page.locator('#riskbtn').click();
  await expect(page.locator('#srout')).toContainText('Vorläufig: Es gibt erst 199');
  const s=await device({market:market({splits:[{symbol:'AAPL',old_rate:1,new_rate:2,ex_date:last(tradingDays(3))}]}),storage:{pos:[{...AAPL,sd:'2026-01-01'},MSFT]}});
  await expect(s.locator('#splitbox')).toBeVisible();
  await s.locator('#toolbtn').click();
- await expect(s.locator('#drout')).toContainText('Nicht enthalten: Apple Inc. (aktueller Kurs fehlt oder ein Split ist offen).');
+ await expect(s.locator('#drleft')).toHaveText('Nicht enthalten: Apple Inc. (aktueller Kurs fehlt oder ein Split ist offen).');
 });
 
 test('Fehlende Daten werden angezeigt und nicht ständig neu angefragt',async({device})=>{
  const m=market();m.daily.AAPL={total:m.daily.AAPL.total.slice(-40),price:[]};m.daily.SPY={total:[],price:[]};
  const page=await device({market:m,storage:{pos:[AAPL]}});
- await openPosition(page,'AAPL');await page.locator('#riskprof summary').click();
+ await openPosition(page,'AAPL');await page.locator('#riskbtn').click();
  await expect(page.locator('#srmsg')).toHaveText('Die Kurse des S&P 500 zum Vergleich fehlen gerade.');
  let n=0;page.on('request',r=>{if(r.url().includes('1Day'))n++});
  await page.evaluate(()=>{for(let i=0;i<5;i++)render()});
@@ -205,7 +205,7 @@ test('Fehlende Daten werden angezeigt und nicht ständig neu angefragt',async({d
  expect(n).toBe(0);
  const full=market();full.daily.AAPL.total=full.daily.AAPL.total.slice(-40);
  const p2=await device({market:full,storage:{pos:[AAPL]}});
- await openPosition(p2,'AAPL');await p2.locator('#riskprof summary').click();
+ await openPosition(p2,'AAPL');await p2.locator('#riskbtn').click();
  await expect(p2.locator('#srmsg')).toContainText('noch zu wenige Kurse');
  const p3=await device({storage:{pos:[]}});
  await p3.locator('#toolbtn').click();
@@ -228,7 +228,7 @@ test('Klumpenrisiko: Kernaussage, Paare, Balken, Details und Zeitraum',async({de
  await expect(page.locator('#clall')).toBeHidden();
  await box.locator('summary').click();
  await expect(page.locator('#clall')).toContainText('AAPL und TSLA');
- await page.locator('#clspan button',{hasText:'1 Jahr'}).click();
+ await page.locator('#drspan button',{hasText:'1 Jahr'}).click();
  await expect(page.locator('#clnote')).toContainText('252 gemeinsamen Handelstagen');
  await expect(page.locator('#drspan button',{hasText:'1 Jahr'})).toHaveAttribute('aria-pressed','true');
  expect(await box.innerText()).not.toContain('€');
@@ -237,7 +237,7 @@ test('Klumpenrisiko: Kernaussage, Paare, Balken, Details und Zeitraum',async({de
 test('Klumpenrisiko erst ab zwei Positionen, sonst mit Hinweis',async({device})=>{
  const one=await device({market:market(),storage:{pos:[AAPL]}});
  await one.locator('#toolbtn').click();
- await expect(one.locator('#drout')).toBeVisible();
+ await expect(one.locator('#drbars .hb')).toHaveCount(2);
  await expect(one.locator('#toolcluster')).toBeHidden();
  const m=market();m.daily.MSFT.total=m.daily.MSFT.total.slice(-100);
  const page=await device({market:m,storage:{pos:[AAPL,MSFT]}});

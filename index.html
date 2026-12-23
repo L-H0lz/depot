@@ -19,14 +19,13 @@
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#a3b1bc;--line:#23282d;--edge:#59646d;--soft:#1c2227;--nav:64px;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-html{scroll-padding-bottom:80px}
-main{max-width:640px;margin:auto;padding:12px 16px 88px}
-h1{font-size:2.8rem;line-height:1.05;margin:0;letter-spacing:-.02em}
+html{scroll-padding-bottom:140px}
+main{max-width:640px;margin:auto;padding:8px 16px 72px}
+h1{font-size:2.125rem;line-height:1.1;margin:0;letter-spacing:-.02em}
 h2{font-size:1.75rem;line-height:1.15;letter-spacing:-.01em;margin:12px 0 16px}
-@media(max-width:380px){h1{font-size:2.5rem}}
 p{margin:4px 0}small{color:var(--mute)}
 .up{color:var(--up)}.down{color:var(--down)}
-#chart{height:42vh;min-height:300px;background:var(--card);overflow:hidden;touch-action:none;margin:0 28px 0 -16px}
+#chart{height:230px;background:var(--card);overflow:hidden;touch-action:none;margin:0 28px 0 -16px}
 #wrap{position:relative}
 #cmsg{position:absolute;top:40%;right:100px;bottom:auto;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
 /* Rahmen 43 × 36 px; die Tippflächen reichen unsichtbar darüber hinaus */
@@ -55,12 +54,9 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row .del{background:none;border:0;color:var(--mute);padding:10px 6px}
 .row .sb{font-size:.85rem}
 .row .sb small{font-size:inherit}
-#stpick{flex-wrap:wrap}
-#stpick button{padding:0 14px}
 .row .rt b{font-size:1.06rem;font-weight:600}
 .row .rt{font-size:.88rem}
 .row .rt small{font-size:.85rem}
-#list .del{display:none}
 form{display:grid;gap:8px}
 /* Reiter über den Diagrammen und Zeiträume darunter */
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:8px -16px 12px;padding:0 16px}
@@ -69,7 +65,7 @@ form{display:grid;gap:8px}
 .tabs button[aria-pressed=true]{background:none;color:var(--ink);border-bottom-color:var(--ink)}
 #hr,#tfs,#simh,#sims,#progh,#progs,#buyh,.pills{display:flex;margin-bottom:8px}
 #hr button,#tfs button,#simh button,#sims button,#progh button,#progs button,#buyh button,.pills button{flex:1 1 auto;padding:0 4px;border:0;font-size:.94rem;color:var(--mute);white-space:nowrap}
-#tfs button,#simh button,#progh button,#sims button,#progs button,#buyh button,.pills button{font-size:.85rem}
+#hr button,#tfs button,#simh button,#progh button,#sims button,#progs button,#buyh button,.pills button{font-size:.85rem}
 #hr button[aria-pressed=true],#tfs button[aria-pressed=true],#simh button[aria-pressed=true],#sims button[aria-pressed=true],#progh button[aria-pressed=true],#progs button[aria-pressed=true],#buyh button[aria-pressed=true],.pills button[aria-pressed=true]{color:var(--bg)}
 #hwrap{position:relative}
 #htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
@@ -77,14 +73,41 @@ form{display:grid;gap:8px}
 #toollist p{margin:12px 0 4px;color:var(--mute);font-size:.85rem}
 #toollist small{display:block;margin-top:12px}
 #siminfo,#simdet,#proginfo,#progdet,#buydet{grid-template-columns:minmax(0,1fr) auto}
-#toolprogbtn{margin:8px 0}
-#riskprof summary{margin-top:12px}
+/* Analysen: je Abschnitt links die Frage, rechts das Ergebnis */
+#toolsview section{margin:0 -16px;padding:14px 16px 12px;border-top:1px solid var(--line)}
+#toolsview h3{margin:0;font-size:1rem;font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.head b{margin-left:12px;font-weight:600;text-align:right}
+#toolsview summary{position:relative;margin:4px 0 0;padding:10px 24px 10px 0;list-style:none}
+#toolsview summary::-webkit-details-marker{display:none}
+#toolsview summary::after{content:"";position:absolute;top:50%;right:4px;width:8px;height:8px;margin-top:-7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#toolsview details[open]>summary::after{margin-top:-3px;transform:rotate(-135deg)}
+#toolsview .more>summary{color:var(--mute);font-size:.88rem;font-weight:500}
+#toolsim>details>summary,#toolsimcfg>details>summary{margin:0;padding:6px 24px 6px 0}
+.hb{display:grid;grid-template-columns:128px minmax(0,1fr) auto;grid-column-gap:10px;align-items:center;width:100%;min-height:26px;font-size:.88rem;font-weight:400;text-align:left}
+.hb>span{color:var(--mute)}
+.hb i{display:block;height:8px;border-radius:4px;background:var(--ink)}
+.hb i.ref{background:var(--edge)}.hb i.loss{background:var(--down)}.hb i.gain{background:var(--up)}
+.hb b{min-width:48px;font-weight:600;text-align:right}
+#stpick{display:block;margin:0}
+#stpick button{display:block;width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:none}
+#stpick button[aria-pressed=true]{background:none}
+#stpick button[aria-pressed=true] .hb>span{color:var(--ink)}
+#drspan{margin:6px 0 0}
+#tpfan svg{display:block;width:100%;height:104px}
+#tpfoot{display:flex;justify-content:space-between;margin-top:8px;font-size:.82rem;color:var(--mute)}
+#toolprogbtn{padding:0;border:0;background:none;color:var(--mute);font-size:.88rem;font-weight:500;text-align:left}
+#clbar{display:flex;height:12px}
+#clbar i{border-radius:2px;margin-right:2px;min-width:2px}
+#clbar i:last-child{margin-right:0}
+#cllegend{display:flex;flex-wrap:wrap;margin:8px 0 6px;font-size:.82rem;color:var(--mute)}
+#cllegend span{margin-right:14px}
+#cllegend i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px}
 #srmsg,#drmsg,#clmsg,#stmsg{color:var(--mute)}
 #toolcluster h4,#toolstress h4{margin:16px 0 4px;font-size:.9rem}
 #clpairs p{margin:6px 0}
 #clall{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
 #clall>span{color:var(--mute)}#clall>b{font-weight:600;text-align:right}
-#toolcluster summary,#toolstress summary{margin-top:12px}
 #stmove{width:100%;padding:0;margin:12px 0;accent-color:#c98a12}
 .risk i.loss{background:var(--down)}.risk i.gain{background:var(--up)}
 .metric{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
@@ -108,13 +131,42 @@ form{display:grid;gap:8px}
 #buyinfo b{font-weight:600;font-size:.92rem}
 #buyinfo i{font-style:normal;white-space:nowrap}
 #simbox summary,#progbox summary{margin-top:12px}
-#hchart{height:220px;margin:0 -16px;overflow:hidden}
+#hchart{height:160px;margin:0 -16px;overflow:hidden}
 #wsort{width:100%;margin-bottom:8px}
-#sort{border:0;background:none;color:var(--mute);padding:0 4px;font-size:.94rem;text-align:right}
-#posbox{position:relative}
-#posacts{position:absolute;top:0;right:-10px;display:flex;align-items:center}
+/* Kennzahlen nebeneinander: Beschriftung über dem Wert */
+.strip{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;grid-column-gap:12px}
+.strip>div,.facts>div{min-width:0}
+.strip small,.facts small{display:block;font-size:.82rem}
+.strip b,.facts b{display:block;margin-top:1px;font-weight:600;line-height:1.3}
+.strip b{white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:12px;padding:14px 0}
+.facts .all{grid-column:1/-1;font-size:.82rem;color:var(--mute)}
+.goalbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.goalbar span:last-of-type{color:var(--ink)}
+.goalbar i{display:block;width:100%;height:6px;margin-top:8px;border-radius:3px;background:var(--line);overflow:hidden}
+.goalbar u{display:block;height:6px;border-radius:3px;background:var(--up)}
+#setgoal{padding:0;margin:-8px 0}
+/* Positionen als Tabelle. --last: Breite der Wertspalte */
+#posbox{--last:92px;margin-top:4px}
+#posbox.wide{--last:108px}
+.cells{display:grid;grid-template-columns:minmax(0,1fr) 52px 60px var(--last);grid-column-gap:10px;align-items:center;width:100%}
+#sort{border-bottom:1px solid var(--line)}
+#sort button{padding:0;border:0;border-radius:0;background:none;color:var(--mute);font-size:.88rem;text-align:left}
+#sort button[aria-pressed=true]{color:var(--ink)}
+#sort>button:first-child{grid-column:1/3}
+#sort>button:nth-child(2){text-align:right}
+#sort>span{display:flex;justify-content:space-between}
+#list .row{border-bottom:1px solid var(--line)}
+#list .pick{min-height:60px;padding:6px 0}
+#list .nm{font-size:1rem}
+#list .sb,#list .rt small{display:block;font-size:.82rem}
+#list .rt{margin:0;font-size:.82rem;white-space:nowrap}
+#list .rt b{display:block;font-size:1rem}
+#list .dy{font-size:.94rem;font-weight:500;text-align:right;white-space:nowrap}
+#list svg{display:block}
+@media(max-width:359px){.cells{grid-template-columns:minmax(0,1fr) 58px var(--last)}#list .sp{display:none}#sort>button:first-child{grid-column:auto}}
 summary{font-size:1.25rem;font-weight:700}
-details details summary,#riskprof summary,#simbox summary,#progbox summary,#buybox summary,#toolcluster summary,#toolstress summary{font-size:1rem;font-weight:600}
+#simbox summary,#progbox summary,#buybox summary,#toolsview summary{font-size:1rem;font-weight:600}
 #salebox{border-top:1px solid var(--line);margin-top:8px}
 #salebox summary{font-size:1rem;font-weight:600;margin:0;padding:16px 0}
 #statbox summary{margin:0;padding:8px 0;font-size:.88rem;font-weight:400;color:var(--mute);list-style:none}
@@ -123,11 +175,11 @@ details details summary,#riskprof summary,#simbox summary,#progbox summary,#buyb
 [hidden]{display:none!important}
 /* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
 .bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
-#posinfo,#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:1fr auto;margin:10px 0}
-#posinfo>*,#siminfo>*,#simdet>*,#proginfo>*,#progdet>*,#buydet>*{padding:10px 0;border-top:1px solid var(--line)}
-#posinfo>b,#siminfo>b,#simdet>b,#proginfo>b,#progdet>b,#buydet>b{padding-left:12px}
-#posinfo b,#siminfo b,#simdet b,#proginfo b,#progdet b,#buydet b{font-weight:600;text-align:right;white-space:nowrap}
-#posinfo>span,#siminfo>span,#simdet>span,#proginfo>span,#progdet>span,#buydet>span{color:var(--mute)}
+#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:1fr auto;margin:10px 0}
+#siminfo>*,#simdet>*,#proginfo>*,#progdet>*,#buydet>*{padding:10px 0;border-top:1px solid var(--line)}
+#siminfo>b,#simdet>b,#proginfo>b,#progdet>b,#buydet>b{padding-left:12px}
+#siminfo b,#simdet b,#proginfo b,#progdet b,#buydet b{font-weight:600;text-align:right;white-space:nowrap}
+#siminfo>span,#simdet>span,#proginfo>span,#progdet>span,#buydet>span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
@@ -148,17 +200,22 @@ form>button:not([type=button]),#aska{background:var(--ink);color:var(--bg);borde
 #signskip{justify-self:center}
 #q{width:100%;padding:12px 16px;-webkit-appearance:none;appearance:none}
 #results button{font-weight:400}
-#totalrow{display:flex;justify-content:space-between;align-items:center}
-#tlabel{font-size:.94rem}
-#pl{margin:8px 0 0;font-size:1.06rem;font-weight:600}
-#pl .since{display:block;font-size:.94rem;font-weight:400}
-#pl .mu,#cday .mu{color:var(--mute);font-weight:400}
-#eyebtn,#eyebtn2,#backbtn{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center}
-#eyebtn,#eyebtn2{margin-right:-11px}#backbtn{margin-left:-11px;color:var(--ink)}
-#title{font-size:1.06rem;letter-spacing:0;margin:4px 0}
-#cprice{font-size:2.8rem;line-height:1.05;letter-spacing:-.02em;font-weight:700}
-#cday{font-size:1.06rem;font-weight:600;margin:8px 0 0}
-#titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#totalrow,#pricerow,#toolrow{display:flex;justify-content:space-between;align-items:center}
+#totalrow h1{white-space:nowrap}
+#totalrow>span{display:flex;flex:none;margin-right:-11px}
+#toolrow h2{margin:4px 0 10px;font-size:1.75rem}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#pl{margin:4px 0 8px}
+#rz{font-size:.88rem}
+#eyebtn,#eyebtn2,#eyebtn3,#backbtn,#actWatch,#actEdit{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center}
+#eyebtn2,#eyebtn3{margin:0 -11px 0 auto}#backbtn{margin-left:-15px;color:var(--ink)}
+#actEdit{margin-right:-11px}#actWatch[aria-pressed=true]{background:none;color:var(--ink)}#actWatch[aria-pressed=true] path{fill:currentColor}
+#title{display:flex;flex:1;align-items:center;min-width:0;font-size:1.06rem;letter-spacing:0;margin:0}
+#title>span{white-space:nowrap}#title>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#title>span+span{margin-left:.3em;color:var(--mute);font-weight:400}
+#cprice{font-size:2.125rem;line-height:1.1;letter-spacing:-.02em;font-weight:700}
+#cday{margin:4px 0 8px}
+#titlerow{display:flex;align-items:center}
 /* Leiste unten; Fenster (z-index 20) liegen darüber */
 #nav{position:fixed;right:0;bottom:0;left:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
 #nav>div{display:flex;max-width:640px;margin:auto}
@@ -166,13 +223,15 @@ form>button:not([type=button]),#aska{background:var(--ink);color:var(--bg);borde
 #nav button[aria-current]{color:var(--ink);font-weight:600}
 #nav svg{display:block;margin:0 auto 3px}
 #results{margin-bottom:4px}
-#histbox{margin-top:12px}
+#histbox{margin-top:0}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
 #results p{margin:4px 0}
-#acts,#acts2,#acts3{display:flex;margin:8px -4px}
-#acts button,#acts2 button,#acts3 button{flex:1;min-height:50px;margin:0 4px;padding:0 8px}
+/* Bleibt über der Leiste stehen; solange ein Formular offen ist, steht die Reihe darunter */
+#acts{position:-webkit-sticky;position:sticky;bottom:65px;bottom:calc(var(--nav) + 1px + env(safe-area-inset-bottom));z-index:6;display:flex;margin:8px -16px 0;padding:8px 12px;background:var(--bg)}
+#acts.still{position:static}
+#acts button{flex:1 1 0;min-height:46px;margin:0 4px;padding:0 4px;font-size:.94rem}
 #actPos{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#acts3 button{min-height:44px;border:0;background:none;color:var(--mute);font-weight:500}
+#editbox{padding-top:8px;border-top:1px solid var(--line)}
 #actDel{display:block;margin:0 auto 8px;color:var(--mute);font-weight:500}
 #sform,#eform,#dform{margin-bottom:8px;align-items:end}
 #sform label,#eform label,#dform label{display:grid;gap:2px;min-width:0}
@@ -188,7 +247,6 @@ summary{margin-top:20px;margin-bottom:8px;padding:8px 0;cursor:pointer}
 .app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 /* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
 @supports not (inset:0){
-#titlerow>*+*{margin-left:8px}
 input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 }
 </style>
@@ -198,9 +256,10 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div id="warn" role="alert" hidden></div>
 <div id="splitbox" role="status" hidden></div>
 <div id="homeview">
-<div id="totalrow"><small id="tlabel">Depotwert</small><button id="eyebtn" type="button"></button></div>
-<h1 id="total">–</h1>
-<p id="pl"></p>
+<p id="tlabel" class="vh">Depotwert</p>
+<div id="totalrow"><h1 id="total">–</h1><span><button id="eyebtn" type="button"></button><button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
+<p id="stwarn" class="note" role="status" hidden></p>
+<div id="pl" class="strip"></div>
 <p id="pnote" hidden></p>
 <p id="rz" hidden></p>
 <div id="histbox">
@@ -234,15 +293,13 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 </div>
 
-<p id="stwarn" class="note" role="status" hidden></p>
+<section id="posbox" aria-label="Positionen">
+<div id="sort" class="cells" role="group" aria-label="Positionen sortieren"></div>
+<div id="list"></div>
+</section>
 <details id="statbox"><summary><span id="market"></span><span id="stat"></span></summary>
 <p><small id="status">Noch nicht verbunden</small></p>
 <p><small id="fx"></small></p>
-</details>
-<details id="posbox" open>
-<summary>Positionen</summary>
-<div id="posacts"><select id="sort" aria-label="Sortierung"><option value="wert">Wert</option><option value="gewinn">Gewinn %</option><option value="heute">Heute %</option><option value="name">Name</option></select><button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
-<div id="list"></div>
 </details>
 <details id="salebox" hidden>
 <summary>Verkäufe und Dividenden</summary>
@@ -307,81 +364,83 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div id="wlist"></div>
 </div>
 <div id="toolsview" hidden>
-<h2>Analysen</h2>
+<div id="toolrow"><h2>Analysen</h2><button id="eyebtn3" type="button"></button></div>
 <section id="toolprog">
-<h3 class="sh">Prognose für dein Depot</h3>
-<p><small>Zeigt, in welcher Spanne dein Depot in den nächsten Monaten liegen könnte und welche Position wie viel zum Risiko beiträgt. Eine Simulation, keine Vorhersage.</small></p>
-<button id="toolprogbtn" type="button">Depotprognose öffnen</button>
+<div class="head"><h3 id="tptitle">Prognose</h3><b id="tphead"></b></div>
+<p id="tpmsg" class="note" role="status" hidden></p>
+<div id="tpout" hidden><div id="tpfan"></div><div id="tpfoot"></div><p id="tppart" class="note" hidden></p></div>
+<button id="toolprogbtn" type="button">Zeitraum und Szenario ändern</button>
 </section>
 <section id="toolrisk">
-<h3 class="sh">Risikoprofil deines Depots</h3>
-<p><small>Wie stark schwankt, was du hast? Berechnet für dein heutiges Depot, nicht für deinen tatsächlichen Verlauf.</small></p>
+<div class="head"><h3>Schwankung im Jahr</h3><b id="drhead"></b></div>
+<p id="drmsg" class="note" role="status" hidden></p>
+<p id="drleft" class="note" hidden></p>
+<div id="drbars"></div>
 <div id="drspan" class="pills" role="group" aria-label="Zeitraum"></div>
-<p id="drmsg" role="status" hidden></p>
+<details id="drmore" class="more"><summary>Alle Kennzahlen</summary>
+<p><small>Berechnet für dein heutiges Depot, nicht für deinen tatsächlichen Verlauf.</small></p>
 <div id="drout" hidden></div>
+</details>
 </section>
 <section id="toolcluster" hidden>
-<h3 class="sh">Klumpenrisiko</h3>
-<p><small>Streust du wirklich oder nur scheinbar? Berechnet für dein heutiges Depot.</small></p>
-<div id="clspan" class="pills" role="group" aria-label="Zeitraum"></div>
-<p id="clmsg" role="status" hidden></p>
+<div class="head"><h3>Streuung</h3><b id="clhead"></b></div>
+<p id="clmsg" class="note" role="status" hidden></p>
 <div id="clout" hidden>
-<p id="clleft" hidden></p>
-<p><b id="clmain"></b></p>
+<div id="clbar" role="img" aria-label="Aufteilung nach Positionen"></div>
+<div id="cllegend"></div>
+<details class="more"><summary>Paare und Risikobeitrag</summary>
+<p id="clmain"></p>
 <p><small>In Krisen bewegen sich Aktien meist stärker gemeinsam. Deine Streuung schützt dann weniger, als es hier aussieht.</small></p>
 <h4>Ähnlichste Paare</h4>
 <div id="clpairs"></div>
 <h4>Risikobeitrag</h4>
 <p><small>Grau: Anteil am Depot. Orange: Anteil am Risiko, also an der Schwankung deines Depots.</small></p>
 <div id="clparts"></div>
-<details><summary>Details</summary>
 <div id="clall"></div>
 <p><small id="clnote"></small></p>
 </details>
 </div>
 </section>
 <section id="toolstress">
-<h3 class="sh">Stresstest</h3>
-<p><small>Was macht ein Crash mit deinem heutigen Depot?</small></p>
-<div id="stpick" class="pills" role="group" aria-label="Szenario"></div>
-<p id="stmsg" role="status" hidden></p>
+<div class="head"><h3>Stresstest</h3><b id="sthead"></b></div>
+<p id="stleft" class="note" hidden></p>
+<div id="stpick" role="group" aria-label="Szenario"></div>
+<p id="stmsg" class="note" role="status" hidden></p>
+<details id="stmore" class="more"><summary>Wirkung je Position</summary>
 <div id="stout" hidden>
-<p id="stleft" hidden></p>
 <div id="stown" hidden>
 <label for="stmove">Der Markt verändert sich um <b id="stval"></b></label>
 <input id="stmove" type="range" min="-60" max="-5" step="5" value="-20">
 </div>
 <div id="stres"></div>
 <p><small id="sthint"></small></p>
-<h4>Wirkung je Position</h4>
 <p><small>Balken: Wirkung auf dein Depot, der größte Verlust zuerst.</small></p>
 <div id="stparts"></div>
-<details><summary>Details</summary>
 <p><small id="stnote"></small></p>
-</details>
 </div>
+</details>
 </section>
-<section id="toolsim">
-<h3 class="sh">Simulation einer Aktie</h3>
-<p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Eine Simulation, keine Vorhersage. Wähle eine Aktie:</small></p>
+<section id="toolsim"><details>
+<summary>Eine Aktie simulieren</summary>
+<p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Wähle eine Aktie:</small></p>
 <div id="toollist"></div>
-</section>
-<section id="toolsimcfg">
-<h3 class="sh">Werte für die Simulation</h3>
+</details></section>
+<section id="toolsimcfg"><details>
+<summary>Werte für die Simulation</summary>
 <form id="simform" class="two">
 <label><small>Risikofreier Zins in %</small><input name="rf" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
 <label><small>Risikoprämie in %</small><input name="erp" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
 <button>Speichern</button><button id="simdef" type="button">Standardwerte</button>
 <small id="simcfgnote" style="grid-column:1/-1"></small>
 </form>
-</section>
+</details></section>
+<section><p class="note">Simulationen für dein heutiges Depot, keine Vorhersagen und keine Empfehlung zum Kaufen oder Verkaufen.</p></section>
 </div>
 <div id="chartview" hidden>
-<div id="titlerow"><button id="backbtn" type="button" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="eyebtn2" type="button"></button></div>
-<h2 id="title">Chart</h2>
-<div id="cprice" hidden></div>
-<p id="cday" hidden></p>
-<div id="simrow" class="tabs" hidden><button id="kursbtn" type="button" aria-pressed="true">Kurs</button><button id="simbtn" type="button" aria-pressed="false">Simulation</button></div>
+<div id="titlerow"><button id="backbtn" type="button" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="title">Chart</h2><button id="actWatch" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button><button id="actEdit" type="button" aria-label="Position bearbeiten"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/></svg></button></div>
+<div id="pricerow"><div id="cprice" hidden></div><button id="eyebtn2" type="button"></button></div>
+<div id="cday" class="strip" hidden></div>
+<div id="simrow" class="tabs" hidden><button id="kursbtn" type="button" aria-pressed="true">Kurs</button><button id="simbtn" type="button" aria-pressed="false">Simulation</button><button id="riskbtn" type="button" aria-pressed="false">Risiko</button></div>
 <div id="simbox" hidden>
 <div id="simh" role="group" aria-label="Zeitraum"></div>
 <div id="sims" role="group" aria-label="Szenario"></div>
@@ -396,30 +455,28 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </details>
 </div>
 </div>
-<div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
-<div id="tfs"></div>
-<h3 id="posh" class="sh" hidden>Deine Position</h3>
-<div id="posinfo" hidden></div>
-<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
-<div id="acts2" hidden><button id="actSell" type="button">Verkauf erfassen</button><button id="actEdit" type="button">Position bearbeiten</button></div>
-<div id="acts3" hidden><button id="actDiv" type="button">Dividende erfassen</button></div>
-<form id="qform" hidden style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
-<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
-<form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
-<form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
-<details id="riskprof" hidden>
-<summary>Risikoprofil</summary>
+<div id="riskprof" hidden>
 <p><small>Wie stark schwankt diese Aktie?</small></p>
 <div id="srspan" class="pills" role="group" aria-label="Zeitraum"></div>
 <p id="srmsg" role="status" hidden></p>
 <div id="srout" hidden></div>
-</details>
+</div>
+<div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
+<div id="tfs"></div>
+<section id="posinfo" class="facts" aria-label="Deine Position" hidden></section>
+<form id="qform" hidden style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
+<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
+<form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
+<div id="editbox" hidden>
+<form id="eform" style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
 <form id="goal" hidden style="grid-template-columns:1fr auto auto;margin-top:8px">
 <input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
 <select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
 <button>Ziel speichern</button>
 </form>
-<button id="actDel" type="button" class="link" hidden>Position löschen</button>
+<button id="actDel" type="button" class="link">Position löschen</button>
+</div>
+<div id="acts" hidden><button id="actPos" type="button"></button><button id="actSell" type="button" aria-label="Verkauf erfassen">Verkauf</button><button id="actDiv" type="button" aria-label="Dividende erfassen">Dividende</button></div>
 
 </div>
 </main>
@@ -916,10 +973,10 @@ function showMarket(){
  const open=clock?clock.open:weekday&&mins>=570&&mins<960;
  const dot=c=>`<span style="color:${c}">●</span> `;
  let h;
- if(open)h=dot('var(--up)')+'US-Börse offen'+(clock?' bis '+hm(clock.nextClose):'');
+ if(open)h=dot('var(--up)')+'Börse offen'+(clock?' bis '+hm(clock.nextClose):'');
  else{
   const ext=weekday?(mins>=240&&mins<570?'Vorbörse':mins>=960&&mins<1200?'Nachbörse':''):'';
-  h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'US-Börse geschlossen';
+  h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'Börse geschlossen';
   if(clock)h+=', öffnet '+day(clock.nextOpen)+' '+hm(clock.nextOpen)+' Uhr';
  }
  $('market').innerHTML=h;
@@ -953,7 +1010,7 @@ function showStatus(){
  $('status').textContent=notice||t;
  // Im Normalfall reicht eine Zeile; der volle Text steht aufgeklappt darunter. Störungen stehen immer offen da.
  const calm=!notice&&ready()&&at&&navigator.onLine!==false&&!priceErr&&(!source.live||liveOk&&!wsNote);
- $('stat').textContent=calm?' · Kurse von '+when(at):'';
+ $('stat').textContent=calm?', Kurse von '+when(at):'';
  statNote=calm?'':notice||t;showStatNote();
 }
 // Hinweis über der Statuszeile: gestörte Verbindung oder fehlender Wechselkurs
@@ -1097,7 +1154,7 @@ function settleSplit(s,ex,convert){
  p.sd=nextDay(sp.ex);
  if(!savePos())return;
  lastBackfill=0;
- if(sym===s){showInput();$('eform').hidden=true}
+ if(sym===s){showInput();$('editbox').hidden=true}
  render();
 }
 function splitTxt(p,sp){
@@ -1163,36 +1220,41 @@ function showInput(){
  $('goal').elements.target.value=v?String(v).replace('.',','):'';
  $('goal').elements.unit.value=(p==null?undefined:p.pct)?'pct':'eur';
 }
-// Liste: nur Kursziel, die Klammer „(+30 % ab Kauf)“ bleibt immer in einer Zeile. Der Abstand zum Ziel steht in der Positionsansicht.
-function goalText(p){
- const goal=targetOf(p);
- if(!goal||hide)return '';
- return `<br><small><span style="white-space:nowrap">Ziel ${eur(goal)}</span>${p.pct?` <span style="white-space:nowrap">(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</span>`:''}</small>`;
-}
-// Positionsansicht: übersichtliche Kennzahlen zur Position inkl. Abstand zum Kursziel
-// Kurs und Tagesveränderung groß über dem Chart
+// Eine Kennzahl für .strip und .facts
+const cell=(l,v)=>`<div><small>${l}</small><b>${v}</b></div>`;
+const signed=v=>`class="${v<0?'down':'up'}"`,amount=v=>(v>=0?'+':'')+eur(v);
+// Gewinn in zwei Zeilen: Betrag und Prozent; bei ausgeblendeten Beträgen nur Prozent
+const gainCell=(d,base)=>`<span ${signed(d)}>${hide?'':amount(d)+'<br>'}${pct(d/base)}</span>`;
+// Kurs, Veränderung heute und diese Woche sowie der Gewinn seit dem Kauf über dem Chart
 function showPrice(){
- const px=price[sym],pv=prev[sym],ok=!!(sym&&rate&&px),day=ok&&pv&&!isOld(sym);
- $('cprice').hidden=!ok;$('cday').hidden=!ok||!day&&!priceAt[sym];
+ const px=price[sym],pv=prev[sym],ok=!!(sym&&rate&&px),old=ok&&isOld(sym),p=pos.find(x=>x.sym===sym),week=ok&&!old?weekChange(sym):null;
+ $('cprice').hidden=!ok;$('cday').hidden=!ok;
  if(!ok)return;
  $('cprice').textContent=eurRaw(px*rate);
- setHTML($('cday'),day?`<span class="${px<pv?'down':'up'}">${px<pv?'':'+'}${eurRaw((px-pv)*rate)} · ${px<pv?'':'+'}${((px/pv-1)*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %</span> <span class="mu">Heute</span>`:'<span class="mu">Kurs vom '+dayTxt(priceAt[sym])+'</span>');
+ const d=(px-pv)*rate;
+ setHTML($('cday'),(pv&&!old?cell('Heute',`<span ${signed(d)}>${d>=0?'+':''}${eurRaw(d)}<br>${pct(px/pv-1)}</span>`):priceAt[sym]?cell('Kurs vom',dayTxt(priceAt[sym])):'')
+  +(p&&!openSplit(p)?cell('Seit Kauf',gainCell(p.qty*(px*rate-p.buy),p.qty*p.buy)):'')
+  +(week===null?'':cell('Diese Woche',`<span ${signed(week)}>${pct(week)}</span>`)));
 }
+// Kennzahlen zur Position und der Weg vom Kaufkurs zum Kursziel
 function updatePosInfo(){
  const p=pos.find(x=>x.sym===sym),box=$('posinfo'),sold=sales.filter(x=>x.sym===sym),got=divs.filter(x=>x.sym===sym);
- const row=(l,r)=>`<span>${l}</span><b>${r}</b>`;
- const soldRows=(sold.length?row('Verkaufte Stücke',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6}))+row('Realisierter Gewinn',realized(sold)):'')+(got.length?row('Dividenden',plus(sumDivs(got))):'');
- box.hidden=!p&&!sold.length&&!got.length;$('posh').hidden=box.hidden;showPrice();
- if(!p){setHTML(box,soldRows);return}
- const px=price[p.sym],ok=!!(rate&&px)&&!openSplit(p),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
- let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+(ok&&priceAt[p.sym]?row('Kurs von',when(priceAt[p.sym])):'')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
- if(goal&&!hide){
-  h+=row('Kursziel',eur(goal)+(p.pct?` <small>(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</small>`:''));
-  if(ok){const c=px*rate,d=goal-c;h+=row('Noch bis zum Ziel',d>0?`+${eur(d)} (${(d/c*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)`:'erreicht ✓')}
-  else h+=row('Noch bis zum Ziel','–');
+ const soldCells=(sold.length?cell('Verkauft',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück')+cell('Realisiert',realized(sold)):'')+(got.length?cell('Dividenden',plus(sumDivs(got))):'');
+ box.hidden=!p&&!sold.length&&!got.length;showPrice();
+ if(!p){setHTML(box,soldCells);return}
+ const px=price[p.sym],pv=prev[p.sym],ok=!!(rate&&px)&&!openSplit(p),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p),all=progValues();
+ let h=cell('Stück',p.qty.toLocaleString('de-DE',{maximumFractionDigits:6}))+cell('Kaufkurs',eur(p.buy))+cell('Wert',ok?eur(v):'–')+cell('Bezahlt',eur(cost));
+ // Der Anteil stimmt nur, wenn alle Positionen einen Wert haben
+ if(all.every(x=>x.v))h+=cell('Anteil',share(v/all.reduce((n,x)=>n+x.v,0)));
+ if(ok&&pv&&!isOld(p.sym)&&!hide)h+=cell('Heute',plus(p.qty*(px-pv)*rate));
+ h+=soldCells;
+ if(soldCells&&ok&&!hide)h+=cell('Gesamtgewinn',plus(v-cost+soldGain(sold)+sumDivs(got)));
+ if(!hide&&!goal)h+='<div class="all goalbar"><span>Kein Kursziel</span><button id="setgoal" type="button" class="link">Kursziel setzen</button></div>';
+ if(!hide&&goal){
+  const c=px*rate,far=goal/c-1;
+  h+=`<div class="all goalbar"><span>Kaufkurs ${eurRaw(p.buy)}</span><span>${!ok?'Kursziel '+eurRaw(goal):far>0?'noch '+(far*100).toLocaleString('de-DE',{maximumFractionDigits:1})+' % bis zum Kursziel '+eurRaw(goal):'Kursziel '+eurRaw(goal)+' erreicht ✓'}</span>`
+   +(ok&&goal>p.buy?`<i><u style="width:${Math.round(Math.max(0,Math.min(1,(c-p.buy)/(goal-p.buy)))*100)}%"></u></i>`:'')+'</div>';
  }
- h+=soldRows;
- if(soldRows&&ok&&!hide)h+=row('Gesamtgewinn',plus(v-cost+soldGain(sold)+sumDivs(got)));
  setHTML(box,h);
 }
 // Firmenlogo über Logo.dev (Ticker-Endpunkt); fehlt ein Logo, wird nichts angezeigt
@@ -1207,7 +1269,8 @@ function logoImg(sym){
 }
 function setTitle(){
  const n=opt([...pos,...watch,...(viewed?[viewed]:[]),...sales,...divs].find(p=>p.sym===sym),o=>o.name);
- $('title').textContent=sym?(n?n+' ('+sym+')':sym):'Chart';
+ const t=$('title'),part=x=>t.append(Object.assign(document.createElement('span'),{textContent:x}));
+ t.textContent='';part(n||sym||'Chart');if(sym&&n)part(' ('+sym+')');
  const im=sym?logoImg(sym):null;
  if(im)$('title').append(im);
 }
@@ -1333,7 +1396,7 @@ async function loadPrices(){
  if(Object.keys(quotes).length)savePrices();
  priceErr=err;
  if(!err){priceOk=Date.now();notice=''}
- render();
+ render();loadSparks();
 }
 
 // Der letzte Wechselkurs bleibt mit seinem Datum gespeichert, damit die App auch bei einem Ausfall des Dienstes Euro-Werte zeigt
@@ -1498,7 +1561,8 @@ function saveHView(){
 function restoreHView(last){
  const v=hviews[hshown];
  setHFixed(null);
- if(!v||!hn)return hchart.timeScale().fitContent();
+ // Ein Ausschnitt aus der Zeit, als der Verlauf fast leer war, zeigte die neuen Punkte nur am rechten Rand
+ if(!v||!hn||-v.from>2*hn)return hchart.timeScale().fitContent();
  if(![v.from,v.to].every(Number.isFinite))return hchart.timeScale().fitContent();
  hchart.timeScale().setVisibleLogicalRange({from:v.from+hn,to:v.to+hn});
  if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
@@ -1533,7 +1597,7 @@ const HRANGES=[['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all
 function histLegend(){
  $('hlegend').textContent=hmode===CMP?cmpLegend():hmode==='gewinn'
   ?(hide?'Grün: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Grün: Gewinn in €, mit realisiertem Gewinn und Dividenden. Käufe und Verkäufe verändern ihn nicht.')
-  :(hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).');
+  :(hide?'Grün: Veränderung zum eingesetzten Geld in %.':'Grün: Depotwert in €. Gestrichelt: eingezahlt.');
 }
 // ---------- Gemeinsamer Kursspeicher ----------
 // Tagesschlusskurse und Wechselkurse ab 2016 für Simulation und Analysen. Sie gelten bis zum nächsten New Yorker Tag.
@@ -1623,6 +1687,42 @@ async function loadPriceData(syms,run){
  if(run!==runs)throw Error('');
  const none={total:[],price:[]},of=x=>{const c=dailyCache.get(x);return c&&c.day===today?c:none};
  return{stocks:Object.fromEntries(syms.map(x=>[x,of(x)])),index:of(source.index),fx:fxDays.rows};
+}
+// ---------- Kleine Kurven in der Liste ----------
+// Schlusskurse der letzten Wochen je Aktie: {Kürzel: [New Yorker Tag des Abrufs, [[Tag, Kurs], …]]}. Einmal am Tag geladen und auf dem Gerät
+// gespeichert. Fehlen sie, fehlt nur die Kurve, darum gibt es keine Meldung.
+let sparks=load('spark',{}),sparkRun=null;
+const sparkTry=new Map();
+async function loadSparks(){
+ const today=nyToday(),mine=[...new Set([...allSyms(),...(sym?[sym]:[])])],now=Date.now();
+ if(!source.daily||!ready()||sparkRun===runs)return;
+ const need=mine.filter(s=>!(Array.isArray(sparks[s])&&sparks[s][0]===today)&&now-(sparkTry.get(s)||0)>RETRY);
+ if(!need.length)return;
+ const run=sparkRun=runs,from=new Date(Date.parse(today)-45*864e5).toISOString().slice(0,10);
+ for(const s of need)sparkTry.set(s,now);
+ const ask=list=>source.daily(list,{from});
+ try{
+  // Ein unbekanntes Kürzel lässt die ganze Abfrage scheitern, dann einzeln fragen
+  const got=await ask(need).catch(async()=>need.length<2?{}:Object.assign({},...(await Promise.allSettled(need.map(s=>ask([s])))).map(x=>x.value||{})));
+  if(run!==runs)return;
+  for(const s of need){const a=got[s]&&got[s].price.filter(x=>x[0]<today);if(a&&a.length)sparks[s]=[today,a.slice(-25)]}
+  for(const s of Object.keys(sparks))if(!mine.includes(s))delete sparks[s];
+  try{localStorage.setItem('spark',JSON.stringify(sparks))}catch{}
+  render();
+ }finally{if(sparkRun===run)sparkRun=null}
+}
+const closes=s=>Array.isArray(sparks[s])&&Array.isArray(sparks[s][1])?sparks[s][1].filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]>0):[];
+function spark(s){
+ const v=[...closes(s).slice(-20).map(x=>x[1]),price[s]].filter(x=>x>0);
+ if(v.length<3)return'';
+ const lo=Math.min(...v),h=Math.max(...v)-lo||1;
+ return'<svg width="52" height="26" viewBox="0 0 52 26" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" points="'+v.map((x,i)=>(1+i/(v.length-1)*50).toFixed(1)+','+(24-(x-lo)/h*22).toFixed(1)).join(' ')+'"/></svg>';
+}
+// Veränderung seit dem letzten Schlusskurs vor diesem Montag
+function weekChange(s){
+ const d=new Date(sessionDay()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
+ const monday=d.toISOString().slice(0,10),a=closes(s).filter(x=>x[0]<monday),last=a[a.length-1];
+ return last&&last[1]>0&&Date.parse(monday)-Date.parse(last[0])<6*864e5?price[s]/last[1]-1:null;
 }
 // ---------- Marktvergleich ----------
 // Depot gegen den S&P 500 in Euro, ein Punkt je Börsenschluss. Beide Linien beginnen am ersten Börsenschluss des Zeitraums.
@@ -1779,18 +1879,24 @@ async function runSim(){
   simRes=res;simRows=stock.price;simMsg('');drawSim();
  }catch(e){if(no===simRun)simMsg(simErrText(e,s))}
 }
-function showSim(on){
- if(on===simOn)return;
- if(on)saveView();
- simOn=on;simRun++;
- $('simbtn').setAttribute('aria-pressed',on);$('kursbtn').setAttribute('aria-pressed',!on);
- $('simbox').hidden=!on;$('tfs').hidden=$('wrap').hidden=on;
- if(on)return runSim();
+// Reiter der Aktienansicht: Kurs, Simulation, Risiko
+let tab='kurs';
+const TABS={kurs:'kursbtn',sim:'simbtn',risk:'riskbtn'};
+function showTab(t){
+ if(t===tab)return;
+ if(tab==='kurs')saveView();
+ tab=t;simOn=t==='sim';simRun++;
+ for(const k in TABS)$(TABS[k]).setAttribute('aria-pressed',k===t);
+ $('simbox').hidden=t!=='sim';$('riskprof').hidden=t!=='risk';$('tfs').hidden=$('wrap').hidden=t!=='kurs';
+ stockKey='';showStockRisk();
+ if(simOn)return runSim();
  simRes=null;simRows=[];simDrawn='';
+ if(t!=='kurs')return;
  // Der Chart war ausgeblendet und hat dabei seinen Ausschnitt verloren
  const k=shown;
- requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!simOn&&shown===k&&bars.length&&rate){shown=null;setFixed(null);draw()}}));
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tab==='kurs'&&shown===k&&bars.length&&rate){shown=null;setFixed(null);draw()}}));
 }
+const showSim=on=>showTab(on?'sim':'kurs');
 // Fläche zwischen oberem und unterem Rand der Spanne; die Diagramm-Bibliothek kennt nur Flächen bis zum unteren Rand
 function simBand(){
  let host=null,data=[];
@@ -1919,6 +2025,16 @@ function progPick(d,all,more){
  const size=l=>l.reduce((n,x)=>n+(x.v||x.cost),more);
  return{used,names:all.filter(x=>!used.includes(x)).map(x=>x.name).join(', '),part:size(used)/size(all)};
 }
+// Rechnet die Prognose für Startseite und „Analysen“; null, wenn sie inzwischen niemand mehr braucht. Fehler tragen den Text für die Anzeige
+async function progCalc(all,scenario,wanted){
+ const d=await simData(all.filter(x=>x.v>0).map(x=>x.sym));
+ if(!wanted())return null;
+ if(d.index.length<Simulation.MIN_DAYS)throw Object.assign(Error(''),{code:'INDEX'});
+ const {used,names,part}=progPick(d,all,0);
+ if(part<PROG_MIN)throw Error('Keine Prognose möglich: Nur '+Math.floor(part*100)+' % deines Depots haben genug Kursdaten, nötig sind '+PROG_MIN*100+' %. Es fehlen: '+names+'.');
+ const res=await simulate({assets:used.map(x=>({sym:x.sym,weight:x.v,total:d.stocks[x.sym].total,price:d.stocks[x.sym].price})),index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
+ return wanted()?{res,used,names,part}:null;
+}
 async function runProg(){
  const no=++progRun,scenario=progCase,all=progValues();
  progRes=null;progUsed={all,at:Date.now()};progDrawn='';drawProg();
@@ -1929,13 +2045,9 @@ async function runProg(){
  // Beim Start der App kommen die Kurse kurz nach der Anzeige; render() stößt die Rechnung dann erneut an
  if(!known.length)return progMsg('Die aktuellen Kurse fehlen noch.');
  try{
-  const d=await simData(known.map(x=>x.sym));
-  if(no!==progRun)return;
-  if(d.index.length<Simulation.MIN_DAYS)throw Object.assign(Error(''),{code:'INDEX'});
-  const {used,names,part}=progPick(d,all,0);
-  if(part<PROG_MIN)return progMsg('Keine Prognose möglich: Nur '+Math.floor(part*100)+' % deines Depots haben genug Kursdaten, nötig sind '+PROG_MIN*100+' %. Es fehlen: '+names+'.');
-  const res=await simulate({assets:used.map(x=>({sym:x.sym,weight:x.v,total:d.stocks[x.sym].total,price:d.stocks[x.sym].price})),index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
-  if(no!==progRun)return;
+  const o=await progCalc(all,scenario,()=>no===progRun);
+  if(!o)return;
+  const {res,used,names,part}=o;
   progRes=res;progUsed={...progUsed,used:used.map(x=>x.sym),names,part};progMsg('');drawProg();
  }catch(e){if(no===progRun)progMsg(simErrText(e,e.sym||'dein Depot'))}
 }
@@ -1992,6 +2104,42 @@ function showProg(on){
  progRes=null;progUsed=null;progDrawn='';
  // Das Diagramm war ausgeblendet und hat dabei seinen Ausschnitt verloren
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!progOn)drawHist(true)}));
+}
+// Kurzfassung der Prognose in „Analysen“, mit dem Zeitraum und Szenario der Startseite. Neu gerechnet wird wie beim Risikoprofil nur bei spürbaren Änderungen
+let tpRun=0,tpKey='',tpData=null;
+const tpMsg=simNote('tpmsg');
+function showToolProg(){
+ $('toolprog').hidden=!source.daily;
+ if(view!=='tools'||!source.daily)return;
+ const all=progValues(),sum=all.reduce((n,x)=>n+x.v,0)||1,key=[progCase,simRf(),simErp(),runs,nyToday(),navigator.onLine,...all.map(x=>x.sym+Math.round(x.v/sum*100)+!!x.v)].join('|');
+ if(key!==tpKey){tpKey=key;runToolProg(all)}else drawToolProg();
+}
+async function runToolProg(all){
+ const no=++tpRun;
+ tpData=null;drawToolProg();
+ if(!pos.length)return tpMsg('Lege zuerst eine Position an.');
+ if(!ready())return tpMsg(source.settings.missing);
+ if(!all.some(x=>x.v>0))return tpMsg('Die aktuellen Kurse fehlen noch.');
+ tpMsg('Prognose wird berechnet …');
+ try{
+  const o=await progCalc(all,progCase,()=>no===tpRun);
+  if(!o)return;
+  tpData=o;tpMsg('');drawToolProg();
+ }catch(e){if(no===tpRun)tpMsg(simErrText(e,e.sym||'dein Depot'))}
+}
+function drawToolProg(){
+ const o=tpData,now=progValues(),cur=o?now.filter(x=>o.used.some(u=>u.sym===x.sym)).reduce((n,x)=>n+x.v,0):0;
+ $('tptitle').textContent='Prognose, '+SIM_TIME[progH];
+ $('tpout').hidden=!cur;
+ if(!cur){$('tphead').textContent='';return}
+ const res=o.res,end=res.ends[progH],days=Simulation.HORIZONS[progH],whole=v=>Math.round(v*cur).toLocaleString('de-DE');
+ $('tphead').textContent=hide?simPct(end.low-1)+' bis '+simPct(end.high-1):whole(end.low)+' bis '+whole(end.high)+'\u00a0€';
+ const at=[];for(let i=0;i<=60;i++)at.push(Math.round(days*i/60));
+ const val=(k,d)=>d?res[k][d]:1,lo=Math.min(...at.map(d=>val('low',d))),hi=Math.max(...at.map(d=>val('high',d))),h=hi-lo||1;
+ const pts=(k,a)=>a.map(d=>(d/days*358).toFixed(1)+','+(102-(val(k,d)-lo)/h*100).toFixed(1)),y=(102-(1-lo)/h*100).toFixed(1);
+ setHTML($('tpfan'),'<svg viewBox="0 0 358 104" preserveAspectRatio="none" role="img" aria-label="Fächer der simulierten Verläufe"><polygon fill="'+UP+'" fill-opacity=".28" points="'+[...pts('high',at),...pts('low',[...at].reverse())].join(' ')+'"/><path d="M0 '+y+'H358" stroke="'+css('--edge')+'" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="'+css('--ink')+'" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts('mid',at).join(' ')+'"/></svg>');
+ setHTML($('tpfoot'),'<span>Mitte '+(hide?simPct(end.mid-1):whole(end.mid)+' €')+'</span><span>Verlust in '+simProb(end.loss)+' der Fälle</span>');
+ $('tppart').hidden=!o.names;$('tppart').textContent=o.names?'Deckt '+Math.floor(o.part*100)+' % deines Depots ab. Nicht enthalten: '+o.names+'.':'';
 }
 $('hp').hidden=!source.daily;
 simPick('hp',[['Prognose',true]],false,showProg);
@@ -2082,7 +2230,7 @@ function showSimCfg(){
  const f=$('simform').elements,de=v=>String(v).replace('.',',');
  f.rf.value=de(simRf());f.erp.value=de(simErp());
 }
-function simCfgChanged(){showSimCfg();if(simOn)runSim();if(progOn)runProg()}
+function simCfgChanged(){showSimCfg();if(simOn)runSim();if(progOn)runProg();showToolProg()}
 $('simcfgnote').textContent='Standard: '+pctAxis(SIM_RF).slice(1)+' Zins (zehnjährige Bundesanleihen) und '+pctAxis(SIM_ERP).slice(1)+' Risikoprämie (Schätzung von Prof. Damodaran), Stand '+SIM_STAND+'. Beide gelten nur für die Simulation.';
 async function setSimCfg(rf,erp){
  refresh();
@@ -2177,14 +2325,15 @@ function setView(v){
  showNav();
  // Frisch geöffnet darf ein vorher gescheiterter Abruf noch einmal versucht werden
  if($('drout').hidden)depotKey='';
+ if($('tpout').hidden)tpKey='';
  if($('srout').hidden)stockKey='';
- showDepotRisk();showStockRisk();
+ showToolProg();showDepotRisk();showStockRisk();
  try{scrollTo(0,0)}catch{}
 }
 function openChart(s){
  if(view!=='chart')backTo=view;else saveView();
  sym=s;shown=null;showForm(null);showSim(false);
- setView('chart');render();loadBars(true);
+ setView('chart');render();loadBars(true);loadSparks();
  try{if((history.state==null?undefined:history.state.v)!=='chart')history.pushState({v:'chart'},'')}catch{}
 }
 // Bereich „Analysen“: je Werkzeug ein Abschnitt in toolsview. Die Simulation selbst gibt es nur einmal, in der Aktienansicht.
@@ -2200,7 +2349,7 @@ function showTools(){
   }
  };
  box.innerHTML='';
- $('toolsim').hidden=$('toolprog').hidden=$('toolsimcfg').hidden=!source.daily;
+ $('toolsim').hidden=$('toolsimcfg').hidden=!source.daily;
  group('Depot',[...pos].sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  group('Watchlist',watch.filter(w=>!own.has(w.sym)).sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' die Suche öffnen und beim Chart auf „Simulation“ tippen.'}));
@@ -2224,8 +2373,7 @@ function riskHtml(r,what){
   +'<p><small>Schwankung und Marktabhängigkeit: '+deDate(r.from)+' bis '+deDate(r.to)+', '+r.days.toLocaleString('de-DE')+' Handelstage. Rückgang und Höchststand: immer seit '+deDate(d.since)+'. In Euro, Dividenden eingerechnet, die Marktabhängigkeit in Dollar. Alles sind Werte der Vergangenheit und keine Empfehlung zum Kaufen oder Verkaufen.</small></p>';
 }
 function showStockRisk(){
- const box=$('riskprof'),key=box.open&&view==='chart'&&sym?[sym,riskSpan,runs,nyToday(),navigator.onLine].join('|'):'';
- box.hidden=!sym||!source.daily;
+ const key=tab==='risk'&&view==='chart'&&sym?[sym,riskSpan,runs,nyToday(),navigator.onLine].join('|'):'';
  if(!key||key===stockKey)return;
  stockKey=key;runStockRisk(sym);
 }
@@ -2262,6 +2410,8 @@ function showDepotRisk(){
 }
 async function runDepotRisk(all){
  const no=++depotRun,say=t=>{drMsg(t);clMsg(t);stMsg(t)};
+ for(const id of ['drhead','clhead','sthead','drbars'])setHTML($(id),'');
+ $('drleft').hidden=$('stleft').hidden=true;stressBars(null);
  $('drout').hidden=$('clout').hidden=$('stout').hidden=true;stressData=null;
  if(!pos.length)return say('Lege zuerst eine Position an.');
  if(!ready())return say(source.settings.missing);
@@ -2286,25 +2436,31 @@ async function runDepotRisk(all){
   drawStress();
  }catch(e){if(no===depotRun)say(riskErr(e))}
 }
+// Balken mit Beschriftung und Wert; part = Länge von 0 bis 1
+const hbar=(l,part,kind,v)=>`<span class="hb"><span>${l}</span><i class="${kind}" style="width:${Math.round(part*100)}%"></i><b>${v}</b></span>`;
 function drawDepotRisk(r,name,left){
  if(!r)return drMsg('Es gibt zu wenige Handelstage, an denen alle Positionen Kurse haben.');
  const box=$('drout'),p=t=>Object.assign(document.createElement('p'),{textContent:t});
  drMsg('');box.innerHTML=riskHtml(r,'dieses Depot');
+ const top=Math.max(r.vol,r.market)||1;
+ setHTML($('drhead'),simPc(r.vol));
+ setHTML($('drbars'),hbar('Dein Depot',r.vol/top,'',simPc(r.vol))+hbar('S&amp;P 500',r.market/top,'ref',simPc(r.market)));
+ $('drleft').hidden=!left;$('drleft').textContent=left;
  if(r.short)box.prepend(p('Der Zeitraum ist kürzer, weil es Kurse von '+name(r.short.sym)+' erst ab '+deDate(r.short.from)+' gibt.'));
- if(left)box.prepend(p(left));
  box.append(Object.assign(document.createElement('small'),{textContent:'Gerechnet wird, als hätte dein Depot immer die heutigen Anteile gehabt.'}));
  box.hidden=false;
 }
 // ---------- Klumpenrisiko ----------
 const together=v=>v>=.7?'laufen meist gemeinsam':v>=.4?'laufen teilweise gemeinsam':'weitgehend unabhängig';
+const SHADES=['#35c2a3','#2a8f7a','#1f6355','#8b98a2','#5b6a74','#3a444c'];
 function drawCluster(r,name,left){
  if(!r.pairs)return clMsg('Nötig sind mindestens '+Kennzahlen.FEW+' Handelstage, an denen alle Positionen Kurse haben. Bisher sind es '+r.days+'. '+left);
  const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x||''}),whole=x=>Math.round(x*100)+' %',n=r.parts.length,few=Math.round(r.count);
  clMsg('');
- $('clleft').hidden=!left;$('clleft').textContent=left;
  // Laufen Aktien gegeneinander, streuen sie sogar besser als unabhängige
  $('clmain').textContent='Deine '+n+' Aktien streuen etwa so wie '+(r.count>n+.5?'mehr als '+n:few===1?'eine einzige':few)+(few===1?'.':' unabhängige.');
- for(const id of ['clpairs','clparts','clall'])$(id).innerHTML='';
+ $('clhead').textContent=n+' Aktien, wirkt wie '+(r.count>n+.5?'mehr als '+n:few);
+ for(const id of ['clbar','cllegend','clpairs','clparts','clall'])$(id).innerHTML='';
  for(const x of r.pairs.slice(0,3))$('clpairs').append(el('p',name(x.a)+' und '+name(x.b)+': '+together(x.value)));
  for(const x of [...r.parts].sort((a,b)=>b.risk-a.risk)){
   const row=el('div'),w=el('i'),k=el('i');
@@ -2313,6 +2469,13 @@ function drawCluster(r,name,left){
   row.append(el('div',name(x.sym)),el('small',whole(x.weight)+' des Depots, '+(x.risk<-.005?'senkt das Risiko':whole(Math.max(0,x.risk))+' des Risikos')),w,k);
   $('clparts').append(row);
  }
+ const big=[...r.parts].sort((a,b)=>b.weight-a.weight).map(x=>[name(x.sym),x.weight]),bits=big.length>SHADES.length?[...big.slice(0,SHADES.length-1),['Übrige',big.slice(SHADES.length-1).reduce((s,x)=>s+x[1],0)]]:big;
+ bits.forEach(([t,w],i)=>{
+  const bar=el('i'),dot=el('i'),item=el('span');
+  bar.style.background=dot.style.background=SHADES[i];bar.style.flex=w.toFixed(4)+' 1 0px';
+  item.append(dot,t+' '+whole(w));
+  $('clbar').append(bar);$('cllegend').append(item);
+ });
  const line=(a,b)=>$('clall').append(el('span',a),el('b',b)),num=v=>simNum(v,2).replace('-','−');
  line('Wirksame Anzahl',simNum(r.count,1));
  for(const x of r.pairs)line(x.a+' und '+x.b,num(x.value));
@@ -2330,14 +2493,15 @@ function drawStress(){
  const q=stressData;
  if(!q)return;
  const now=new Map(progValues().map(x=>[x.sym,x.v])),own=stressCase==='own',move=+$('stmove').value/100,c=CRISES[stressCase];
- const assets=q.assets.map(a=>({...a,value:now.get(a.sym)||a.value})),r=Kennzahlen.stress({assets,index:q.index,fx:q.fx,...(own?{move}:{from:c[0],to:c[1]})});
+ const assets=q.assets.map(a=>({...a,value:now.get(a.sym)||a.value})),results=STRESS.map(([,k])=>Kennzahlen.stress({assets,index:q.index,fx:q.fx,...(CRISES[k]?{from:CRISES[k][0],to:CRISES[k][1]}:{move})})),r=results[STRESS.findIndex(x=>x[1]===stressCase)];
+ stressBars(results);
+ $('stleft').hidden=!q.left;$('stleft').textContent=q.left;
  $('stout').hidden=!r;
  if(!r)return stMsg('Für diesen Zeitraum fehlen Kurse des S&P 500. Sie beginnen erst am '+deDate(q.index[0][0])+'.');
  stMsg('');
  const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x||''}),pc=v=>{const n=Math.round(v*100);return(n<0?'−':n?'+':'')+Math.abs(n)+' %'};
  const money=v=>{const n=Math.round(v);return hide?'':' ('+(n<0?'−':n?'+':'')+Math.abs(n).toLocaleString('de-DE')+' €)'};
  const some=r.parts.some(x=>x.guess),all=r.parts.every(x=>x.guess),res=$('stres'),line=t=>{const p=el('p');p.append(el('b',t));res.append(p)};
- $('stleft').hidden=!q.left;$('stleft').textContent=q.left;
  $('stown').hidden=!own;$('stval').textContent=pc(move);
  res.innerHTML='';
  line('Dein heutiges Depot: '+pc(r.depot)+money(r.effect)+(all?', geschätzt':some?', zum Teil geschätzt':''));
@@ -2359,46 +2523,56 @@ function drawStress(){
   +'Geschätzte Aktien: Beta × Marktveränderung, höchstens −100 %. Beta aus bis zu 5 Jahren: '+q.assets.map(a=>a.sym+' '+simNum(a.beta,2).replace('-','−')).join(', ')+'. '
   +'Der S&P 500 ist ein ETF, Dividenden sind bei allen Kursen eingerechnet. Unternehmen verändern sich: Eine Aktie, die damals klein und riskant war, kann heute anders reagieren. Die Finanzkrise 2008 fehlt, weil die Kurse erst 2016 beginnen. Keine Empfehlung zum Kaufen oder Verkaufen.';
 }
+// Die drei Szenarien als Balken; results = Ergebnisse in der Reihenfolge von STRESS oder null
+function stressBars(results){
+ const all=(results||[]).filter(Boolean),top=Math.max(...all.map(r=>Math.abs(r.depot)),.01),pc=v=>{const n=Math.round(v*100);return(n<0?'−':n?'+':'')+Math.abs(n)+' %'};
+ [...$('stpick').children].forEach((b,i)=>{const r=results&&results[i];setHTML(b,hbar(STRESS[i][0],r?Math.abs(r.depot)/top:0,r&&r.depot>0?'gain':'loss',r?pc(r.depot):'–'))});
+ const worst=all.sort((a,b)=>a.depot-b.depot)[0],n=worst?Math.round(worst.effect):0;
+ $('sthead').textContent=!worst||worst.depot>=0?'':'bis zu '+(hide?pc(worst.depot):'−'+Math.abs(n).toLocaleString('de-DE')+' €');
+}
 const STRESS=[['Corona-Crash 2020','corona'],['Zinsschock 2022','zins'],['Eigenes Szenario','own']];
 simPick('stpick',STRESS,stressCase,v=>{
+ // Tippen zeigt die Einzelheiten, noch einmal tippen schließt sie
+ $('stmore').open=v!==stressCase||!$('stmore').open;
  stressCase=v;
  [...$('stpick').children].forEach((b,i)=>b.setAttribute('aria-pressed',STRESS[i][1]===v));
  drawStress();
 });
 $('stmove').oninput=drawStress;
-const SPANBOX=['srspan','drspan','clspan'];
+const SPANBOX=['srspan','drspan'];
 const setSpan=v=>{
  riskSpan=v;save('riskspan',v);
  for(const id of SPANBOX)[...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',SPANS[i][1]===v));
  showStockRisk();showDepotRisk();
 };
 for(const id of SPANBOX)simPick(id,SPANS,riskSpan,setSpan);
-$('riskprof').ontoggle=()=>{stockKey='';showStockRisk()};
+$('riskbtn').onclick=()=>showTab('risk');
 $('kursbtn').onclick=()=>showSim(false);
 function goBack(){if(view==='chart')saveView();if(backTo==='tools')showTools();setView(backTo);backTo='home'}
 // In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
-const FORMS=['qform','sform','eform','dform'];
-function showForm(id){for(const f of FORMS)$(f).hidden=f!==id;checkBuy()}
+const FORMS=['qform','sform','editbox','dform'];
+function showForm(id){for(const f of FORMS)$(f).hidden=f!==id;stickActs();checkBuy()}
+// Ein offenes Formular braucht den Platz über der Bildschirmtastatur
+function stickActs(){$('acts').classList.toggle('still',FORMS.some(f=>!$(f).hidden))}
 function updateActs(){
  const has=!!sym&&pos.some(p=>p.sym===sym);
- $('goal').hidden=hide||!has;
  $('simrow').hidden=!sym||!source.daily;
- if(!sym&&simOn)showSim(false);
- $('acts2').hidden=$('actDel').hidden=!has;
+ if(!sym)showSim(false);
+ $('actSell').hidden=$('actEdit').hidden=!has;
  // Eine Dividende kann auch nach dem Verkauf der letzten Stücke noch eintreffen
- const div=has||[...sales,...divs].some(x=>x.sym===sym);
- $('acts3').hidden=!div;
- if(!div)$('dform').hidden=true;
+ $('actDiv').hidden=!has&&![...sales,...divs].some(x=>x.sym===sym);
+ if($('actDiv').hidden)$('dform').hidden=true;
  // Bearbeiten zeigt den Kaufkurs im Klartext und ist deshalb bei ausgeblendeten Beträgen nicht verfügbar
- $('actEdit').hidden=hide;
- if(!has)$('sform').hidden=true;
- if(!has||hide)$('eform').hidden=true;
- $('acts').hidden=!sym;
+ $('eform').hidden=$('goal').hidden=hide;
+ if(!has)$('sform').hidden=$('editbox').hidden=true;
+ stickActs();
+ $('acts').hidden=$('actWatch').hidden=!sym;
  if(!sym)return;
- $('actPos').textContent=pos.some(p=>p.sym===sym)?'Nachkauf erfassen':'Position anlegen';
+ $('actPos').textContent=has?'Kauf':'Position anlegen';
+ $('actPos').setAttribute('aria-label',has?'Nachkauf erfassen':'Position anlegen');
  const on=watch.some(w=>w.sym===sym);
- $('actWatch').textContent=on?'Auf Watchlist ✓':'Zur Watchlist';
- $('actWatch').disabled=on;
+ $('actWatch').setAttribute('aria-pressed',on);
+ $('actWatch').setAttribute('aria-label',on?'Von der Watchlist entfernen':'Zur Watchlist hinzufügen');
 }
 let wsortBy=load('wsort','neu');
 // Watchlist sortieren; unbekannte Werte stehen immer am Ende. Veränderung = Abstand zum Vortagesschluss (Betrag).
@@ -2415,16 +2589,18 @@ function sortedWatch(){
  return it.sort(by).map(o=>o.w);
 }
 // Ausgeblendeter Modus der Kopfzeile: nur Vorzeichen und Prozent in Klammern, ohne Beträge und ohne „Heute“
+const share=x=>(x*100).toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
 function gainShort(value,cost){
  const d=value-cost,p=Math.abs(d/cost*100).toLocaleString('de-DE',{maximumFractionDigits:2});
  return `<span class="${d<0?'down':'up'}">${d<0?'−':'+'} (${p} %)</span>`;
 }
 // Zeilen bleiben bestehen und werden nur bei geändertem Inhalt angefasst: kein Flackern der Logos, kein verlorener Tipp
 function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
-function mkRow(){
+function mkRow(table){
  const row=document.createElement('div');
  row.className='row';
- row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><span class="tk"></span><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
+ if(table)row.innerHTML='<button class="pick"><span class="cells"><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="sp"></span><span class="dy"></span><span class="rt"></span></span></button>';
+ else row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><span class="tk"></span><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
  return row;
 }
 function syncRows(box,rows,empty){
@@ -2432,22 +2608,26 @@ function syncRows(box,rows,empty){
  if(!rows.length){have.clear();setHTML(box,'<small>'+empty+'</small>');return}
  if(!have.size)box.innerHTML='';
  box._h=null;
- rows.forEach(({p,sub,right,onDel,key,onPick,asks},i)=>{
+ // curve und day gibt es nur in der Tabelle der Positionen
+ rows.forEach(({p,sub,right,onDel,key,onPick,asks,curve,day},i)=>{
   const id=(key||p.sym)+'|'+(p.name||'')+'|'+logoKey;
   let row=have.get(id);
   if(!row){
-   have.set(id,row=mkRow());
+   have.set(id,row=mkRow(day!==undefined));row.dataset.sym=p.sym;
    row.querySelector('.nm').textContent=p.name||p.sym;
+   if(day===undefined){
    const av=row.querySelector('.av'),im=logoImg(p.sym);
    av.textContent=(p.name||p.sym)[0].toUpperCase();
    if(im)av.append(im);
    row.querySelector('.tk').textContent=p.name?p.sym+(sub?' · ':''):'';
+   }
   }
   keep.add(id);
   setHTML(row.querySelector('.sb'),sub);
   setHTML(row.querySelector('.rt'),right);
   row.querySelector('.pick').onclick=onPick||(()=>openChart(p.sym));
-  row.querySelector('.del').onclick=()=>{if(asks||confirm((p.name||p.sym)+' löschen?'))onDel()};
+  if(day!==undefined){setHTML(row.querySelector('.sp'),curve);setHTML(row.querySelector('.dy'),day)}
+  else row.querySelector('.del').onclick=()=>{if(asks||confirm((p.name||p.sym)+' löschen?'))onDel()};
   if(box.children[i]!==row)box.insertBefore(row,box.children[i]||null);
  });
  for(const [id,row] of have)if(!keep.has(id)){row.remove();have.delete(id)}
@@ -2468,24 +2648,25 @@ function render(){
  showHNote();showStatus();showRate();
  const key={wert:i=>i.v,gewinn:i=>i.gp,heute:i=>i.dp}[sortBy];
  items.sort(key?(a,b)=>key(b)-key(a):(a,b)=>(a.p.name||a.p.sym).localeCompare(b.p.name||b.p.sym,'de'));
- const rows=[];
- for(const i of items){
-  const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
-  // Linke Spalte in festen Zeilen: 1) Kürzel und Stückzahl, 2) Depotanteil, 3) Ziel. Der Kaufkurs steht in der Aktienansicht. Umbrüche nur zwischen zusammengehörigen Angaben.
-  const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
-  const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom ${full?'Depot':'Teilwert'}`:'';
-  const sub=nw(p.qty.toLocaleString('de-DE')+' Stück')+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
-  rows.push({p,sub,right:i.ok?'<b>'+eur(i.v)+'</b><br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+(i.old?oldTxt(p.sym):day):i.split?'<small>Split bestätigen</small>':noPrice(),onDel(){}});
- }
+ const nw=t=>`<span style="white-space:nowrap">${t}</span>`,rows=items.map(i=>{
+  const p=i.p,sub=nw(p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück'+(i.ok&&value?',':''))+(i.ok&&value?' '+nw(share(i.v/value)):'')+(i.old?'<br>'+nw('Kurs vom '+dayTxt(priceAt[p.sym])):'');
+  const tone=i.dd===null?'':' '+signed(i.dd),d=i.dp*100;
+  // Unter dem Wert steht der Gewinn als Betrag; bei Sortierung nach Gewinn und bei ausgeblendeten Beträgen in Prozent
+  const won=i.ok&&`<span ${signed(i.v-i.cost)}>${hide||sortBy==='gewinn'?pct(i.gp):amount(i.v-i.cost)}</span>`;
+  return{p,sub,curve:i.ok?`<span${tone}>${spark(p.sym)}</span>`:'',
+   day:i.dd===null?'':`<span${tone}>${(d>=0?'+':'')+d.toLocaleString('de-DE',{maximumFractionDigits:Math.abs(d)<10?2:1})} %</span>`,
+   right:i.ok?'<b>'+eur(i.v)+'</b>'+won:i.split?'<small>Split bestätigen</small>':rate&&priceOk?'<small>Kein Kurs</small>':'–'};
+ });
+ $('posbox').className=known.some(i=>i.v>=1e5||Math.abs(i.v-i.cost)>=1e6)?'wide':'';$('sort').hidden=!pos.length;
  syncRows($('list'),rows,'Noch keine Positionen. Lege mit dem Plus deine erste an.');
  const names=a=>a.map(i=>i.p.sym).sort().join(', ');
  const withDay=known.filter(i=>i.dd!==null),dayAll=withDay.length?withDay.reduce((a,i)=>a+i.dd,0):null;
  const dayLabel='Heute'+(withDay.length<pos.length?` (${withDay.length} von ${pos.length})`:'');
  // Fehlt nur ein Teil der Kurse, steht die Teilsumme da und ist als solche beschriftet
  const partial=known.length>0&&!full,missing=items.filter(i=>!i.ok&&!i.split),unsplit=items.filter(i=>i.split),older=known.filter(i=>i.old);
- $('tlabel').textContent=partial?`Teilwert: ${known.length} von ${pos.length} Positionen`:'Depotwert';
+ $('tlabel').textContent=partial?`Teilwert: ${known.length} von ${pos.length} Positionen`:'Depotwert';$('tlabel').className=partial?'note':'vh';
  setHTML($('total'),known.length?eur(value):'–');
- setHTML($('pl'),!known.length?'':(hide||dayAll===null?'':`<span class="${dayAll<0?'down':'up'}">${dayAll>=0?'+':''}${eur(dayAll)} · ${pct(dayAll/(withDay.reduce((a,i)=>a+i.v,0)-dayAll))}</span> <span class="mu">${dayLabel}</span>`)+'<span class="since"><span class="mu">Seit Kauf</span> '+(hide?gainShort(value,cost):gain(value,cost))+'</span>');
+ setHTML($('pl'),!known.length?'':(hide||dayAll===null?'':cell(dayLabel,gainCell(dayAll,withDay.reduce((a,i)=>a+i.v,0)-dayAll)))+cell('Seit Kauf',gainCell(value-cost,cost))+cell('Eingezahlt',eur(cost)));
  const pn=[partial&&missing.length?'Nicht enthalten, weil der Kurs fehlt: '+names(missing):'',partial&&unsplit.length?'Nicht enthalten, bis der Split bestätigt ist: '+names(unsplit):'',older.length&&older.length<known.length?'Mit älterem Kurs: '+names(older):''].filter(Boolean);
  setHTML($('pnote'),'<small>'+pn.join('<br>')+'</small>');$('pnote').hidden=!pn.length;
  showTarget();
@@ -2520,7 +2701,7 @@ function render(){
  showSplits();
  drawSim();
  drawProg();
- showDepotRisk();showStockRisk();
+ showToolProg();showDepotRisk();showStockRisk();
  checkBuy();
 }
 
@@ -2681,7 +2862,7 @@ function fillEdit(){
 // und ein inzwischen abgeglichener Stand wird nicht mit alten Angaben überschrieben
 async function editPos(s,f){
  // Die Zahlen im Formular stammen von vor der Klärung: neu anzeigen statt mit altem Stand speichern
- if(openSplit(pos.find(x=>x.sym===s)||{})){if(await splitsSettled(s)){fillEdit();$('eform').hidden=false}return false}
+ if(openSplit(pos.find(x=>x.sym===s)||{})){if(await splitsSettled(s)){fillEdit();showForm('editbox')}return false}
  const val=(label,i)=>i.value===i.defaultValue?undefined:askNum(label,i.value);
  const q=await val('Stückzahl',f.qty);
  if(q===null)return false;
@@ -2722,7 +2903,7 @@ $('goal').onsubmit=async e=>{
  const p=pos.find(x=>x.sym===s);
  if(t===null||!p)return;
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;
- if(savePos())render();
+ if(savePos()){showForm(null);render()}
 };
 function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus();checkBuy()}
 function closeAdd(){$('modal').hidden=true;checkBuy()}
@@ -2772,10 +2953,18 @@ handy.onBack(()=>{
  return true;
 });
 $('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
-$('sort').onchange=e=>{sortBy=e.target.value;save('sort',sortBy);render()};
+// Spaltenköpfe sortieren die Positionen
+for(const [t,v] of [['Position','name'],['Heute','heute'],['Gewinn','gewinn'],['Wert','wert']]){
+ const b=document.createElement('button');
+ b.type='button';b.textContent=t;b.value=v;b.setAttribute('aria-pressed',v===sortBy);
+ b.onclick=()=>{sortBy=v;save('sort',v);$('sort').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
+ // Gewinn und Wert stehen in derselben Spalte
+ if(v==='gewinn')$('sort').append(document.createElement('span'));
+ (v==='gewinn'||v==='wert'?$('sort').lastChild:$('sort')).append(b);
+}
 $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
-const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(open)f.elements[0].focus()};
+const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(!open)return;const x=f.querySelector('form:not([hidden]) input')||f.querySelector('input');if(hide&&id==='editbox')$('actDel').scrollIntoView();else x.focus()};
 $('actPos').onclick=()=>toggleForm('qform');
 $('actSell').onclick=()=>{const f=$('sform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('sform')};
 $('actDel').onclick=()=>{
@@ -2787,12 +2976,21 @@ $('actDel').onclick=()=>{
  viewed={sym:p.sym,name:p.name};
  render();subscribe();$('homebtn').onclick();
 };
-$('actEdit').onclick=()=>{fillEdit();toggleForm('eform')};
+$('actEdit').onclick=()=>{fillEdit();showInput();toggleForm('editbox')};
+$('posinfo').onclick=e=>{if(e.target.id==='setgoal'){fillEdit();showForm('editbox');$('goal').elements.target.focus()}};
 $('actDiv').onclick=()=>{const f=$('dform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('dform')};
 $('dform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addDiv(sym,f.elements.amount.value,f.elements.date.value)){f.reset();f.hidden=true}};
 $('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value,f.elements.price.value,f.elements.fee.value,f.elements.date.value)){f.reset();f.hidden=true}};
-$('eform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editPos(sym,f.elements))f.hidden=true};
-$('actWatch').onclick=()=>addWatch(sym);
+$('eform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editPos(sym,f.elements))showForm(null)};
+$('actWatch').onclick=()=>{
+ const w=watch.find(x=>x.sym===sym);
+ if(!w)return addWatch(sym);
+ refresh();
+ watch=watch.filter(x=>x.sym!==w.sym);
+ if(!saveWatch())return;
+ viewed={sym:w.sym,name:w.name};
+ render();subscribe();
+};
 $('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value,f.fee.value)){f.reset();f.hidden=true}};
 $('lform').onsubmit=e=>{
  e.preventDefault();
@@ -2811,7 +3009,7 @@ $('lform').onsubmit=e=>{
 $('keys').onsubmit=e=>{
  e.preventDefault();
  keys=Object.fromEntries(source.settings.fields.map(f=>[f.name,e.target.elements[f.name].value.trim()]));save('keys',keys);
- rejected.clear();dailyCache.clear();priceErr='';priceOk=0;notice='';
+ rejected.clear();dailyCache.clear();sparks={};sparkTry.clear();priceErr='';priceOk=0;notice='';
  e.target.reset();setView('home');start();
 };
 // ---------- Konto (Firebase): Anmeldung und Abgleich der Positionen ----------
@@ -3386,7 +3584,7 @@ const EYE={
 // Beträge ausblenden: alle Eurobeträge werden verdeckt, Prozentwerte bleiben sichtbar
 function applyHide(){
  saveHView();
- for(const b of [$('eyebtn'),$('eyebtn2')]){
+ for(const b of [$('eyebtn'),$('eyebtn2'),$('eyebtn3')]){
   b.innerHTML=hide?EYE.off:EYE.on;
   b.setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
  }
@@ -3396,9 +3594,8 @@ function applyHide(){
  drawHist(true);
  render();
 }
-for(const b of [$('eyebtn'),$('eyebtn2')])b.onclick=()=>{hide=!hide;save('hide',hide);applyHide()};
+for(const b of [$('eyebtn'),$('eyebtn2'),$('eyebtn3')])b.onclick=()=>{hide=!hide;save('hide',hide);applyHide()};
 applyHide();
-$('sort').value=sortBy;
 $('wsort').value=wsortBy;
 showWarn();
 render();loadRate();start();sync();

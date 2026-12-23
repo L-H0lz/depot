@@ -55,10 +55,10 @@ test('Gelöschte Position kommt zurück, der Alpaca-Zugang bleibt',async({device
  const page=await device({storage:STORE}),{text}=await saveFile(page);
  await page.locator('#homebtn').click();
  await deletePosition(page,'AAPL');
- await expect(page.locator('#list')).not.toContainText('AAPL');
+ await expect(page.locator('#list')).not.toContainText('Apple');
  await restore(page,text);
  await page.locator('#homebtn').click();
- await expect(page.locator('#list')).toContainText('AAPL');
+ await expect(page.locator('#list')).toContainText('Apple');
  expect((await local(page,'keys')).key).toBe('TEST-KEY');
 });
 

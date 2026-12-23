@@ -257,8 +257,9 @@ async function addPosition(page,sym,qty,buy){
  await f.locator('[name=buy]').fill(buy);
  await f.getByRole('button',{name:'Position speichern'}).click();
 }
-const openPosition=(page,sym)=>page.locator('#list .row',{hasText:sym}).locator('.pick').click();
-async function deletePosition(page,sym){await openPosition(page,sym);await page.locator('#actDel').click();await expect(page.locator('#homeview')).toBeVisible()}
+// sym: Kürzel oder Anfang des Namens
+const openPosition=(page,sym)=>page.locator(`#list [data-sym="${sym}"]`).or(page.locator('#list .row',{hasText:sym})).locator('.pick').click();
+async function deletePosition(page,sym){await openPosition(page,sym);await page.locator('#actEdit').click();await page.locator('#actDel').click();await expect(page.locator('#homeview')).toBeVisible()}
 // Klickt button und liefert die Datei, die dabei gespeichert wird. In der echten App ersetzt dies den Speicherdialog von Android,
 // den tests-android/app.spec.js mit dem Gerät prüft.
 async function download(page,button){

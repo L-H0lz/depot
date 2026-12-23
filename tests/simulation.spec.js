@@ -154,6 +154,7 @@ test('Neuer Kurs und neues Kursziel ändern die Anzeige ohne neue Berechnung',as
  const run=await page.evaluate('simRun'),text=await info(page).innerText();
  page.push('AAPL',220);
  await expect(info(page)).not.toHaveText(text);
+ await page.locator('#actEdit').click();
  await page.locator('#goal [name=target]').fill('105');
  await page.locator('#goal button').click();
  await expect(info(page)).toContainText('schon erreicht');
@@ -177,6 +178,7 @@ test('Analysen: Aktien aus Depot und Watchlist, Zurück führt wieder dorthin',a
  await page.locator('#toolbtn').click();
  await expect(page.locator('#toolsview')).toBeVisible();
  await expect(page.locator('#toollist button')).toHaveText(['Apple Inc. (AAPL)','Microsoft Corporation (MSFT)']);
+ await page.locator('#toolsim>details>summary').click();
  await page.locator('#toollist button',{hasText:'MSFT'}).click();
  await done(page);
  await expect(info(page)).toContainText('Verlust');
@@ -512,6 +514,7 @@ test('Kaufvorschau: unter 80 % Abdeckung keine, fehlende Position wird genannt',
 
 const setValues=async(page,rf,erp)=>{
  if(await page.locator('#toolsview').isHidden())await page.locator('#toolbtn').click();
+ if(await page.locator('#simform').isHidden())await page.locator('#toolsimcfg>details>summary').click();
  await page.locator('#simform [name=rf]').fill(rf);
  await page.locator('#simform [name=erp]').fill(erp);
  await page.locator('#simform').getByRole('button',{name:'Speichern'}).click();
@@ -532,6 +535,7 @@ test('Eigener Zins und eigene Risikoprämie: speichern, prüfen, Standardwerte',
  await expect(page.locator('#settingsview')).toBeVisible();
  await expect(page.locator('#simform')).toBeHidden();
  await page.locator('#toolbtn').click();
+ await page.locator('#toolsimcfg>details>summary').click();
  await page.locator('#simdef').click();
  await expect(page.locator('#simform [name=rf]')).toHaveValue('3,2');
  expect(await local(page,'simcfg')).toMatchObject({rf:null,erp:null});
