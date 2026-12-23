@@ -289,13 +289,6 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <small id="srcnote"></small>
 <small id="splitstate"></small>
 </form>
-<h3 class="sh">Simulation</h3>
-<form id="simform" class="two">
-<label><small>Risikofreier Zins in %</small><input name="rf" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
-<label><small>Risikoprämie in %</small><input name="erp" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
-<button>Speichern</button><button id="simdef" type="button">Standardwerte</button>
-<small id="simcfgnote" style="grid-column:1/-1"></small>
-</form>
 <h3 class="sh">Firmenlogos</h3>
 <form id="lform">
 <input name="lkey" placeholder="Logo.dev Schlüssel (pk_…), optional" autocomplete="off">
@@ -372,6 +365,15 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <h3 class="sh">Simulation einer Aktie</h3>
 <p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Eine Simulation, keine Vorhersage. Wähle eine Aktie:</small></p>
 <div id="toollist"></div>
+</section>
+<section id="toolsimcfg">
+<h3 class="sh">Werte für die Simulation</h3>
+<form id="simform" class="two">
+<label><small>Risikofreier Zins in %</small><input name="rf" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
+<label><small>Risikoprämie in %</small><input name="erp" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
+<button>Speichern</button><button id="simdef" type="button">Standardwerte</button>
+<small id="simcfgnote" style="grid-column:1/-1"></small>
+</form>
 </section>
 </div>
 <div id="chartview" hidden>
@@ -2075,7 +2077,7 @@ function drawBuy(){
 }
 simPick('buyh',SIM_TIME.map((t,i)=>[t,i]),buyH,v=>{buyH=v;save('buyh',v);drawBuy()});
 for(const id of ['add','qform']){$(id).addEventListener('input',checkBuy);$(id).addEventListener('reset',()=>setTimeout(checkBuy))}
-// Zins und Risikoprämie in den Einstellungen
+// Zins und Risikoprämie im Bereich „Analysen“
 function showSimCfg(){
  const f=$('simform').elements,de=v=>String(v).replace('.',',');
  f.rf.value=de(simRf());f.erp.value=de(simErp());
@@ -2185,7 +2187,7 @@ function showTools(){
   }
  };
  box.innerHTML='';
- $('toolsim').hidden=$('toolprog').hidden=!source.daily;
+ $('toolsim').hidden=$('toolprog').hidden=$('toolsimcfg').hidden=!source.daily;
  group('Depot',[...pos].sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  group('Watchlist',watch.filter(w=>!own.has(w.sym)).sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' die Suche öffnen und beim Chart auf „Simulation“ tippen.'}));

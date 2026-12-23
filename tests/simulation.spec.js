@@ -510,7 +510,7 @@ test('Kaufvorschau: unter 80 % Abdeckung keine, fehlende Position wird genannt',
 });
 
 const setValues=async(page,rf,erp)=>{
- if(await page.locator('#settingsview').isHidden())await page.locator('#setbtn').click();
+ if(await page.locator('#toolsview').isHidden())await page.locator('#toolbtn').click();
  await page.locator('#simform [name=rf]').fill(rf);
  await page.locator('#simform [name=erp]').fill(erp);
  await page.locator('#simform').getByRole('button',{name:'Speichern'}).click();
@@ -528,6 +528,9 @@ test('Eigener Zins und eigene Risikoprämie: speichern, prüfen, Standardwerte',
  await page.locator('#simbox summary').click();
  await expect(page.locator('#simdet')).toContainText('6,5 %');
  await page.locator('#setbtn').click();
+ await expect(page.locator('#settingsview')).toBeVisible();
+ await expect(page.locator('#simform')).toBeHidden();
+ await page.locator('#toolbtn').click();
  await page.locator('#simdef').click();
  await expect(page.locator('#simform [name=rf]')).toHaveValue('3,2');
  expect(await local(page,'simcfg')).toMatchObject({rf:null,erp:null});
@@ -563,7 +566,7 @@ test('Eigene Werte gleichen sich über das Konto ab, die letzte Änderung gilt',
   await page.getByRole('button',{name,exact:true}).click();
   await expect(page.locator('#acctstate')).toContainText('Abgeglichen um');
  };
- const sync=async p=>{await p.locator('#syncnow').click();await expect(p.locator('#acctstate')).toContainText('Abgeglichen um')};
+ const sync=async p=>{if(await p.locator('#settingsview').isHidden())await p.locator('#setbtn').click();await p.locator('#syncnow').click();await expect(p.locator('#acctstate')).toContainText('Abgeglichen um')};
  const a=await device({storage:{pos:[AAPL]}});
  await sign(a,'Neues Konto anlegen');
  const uid=(await local(a,'acct')).uid;
