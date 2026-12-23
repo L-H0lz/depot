@@ -190,6 +190,22 @@ async function openPhone(phone){
  await page.waitForLoadState();
  return page;
 }
+// Schreibt in der App mit, was bei einem Klick geschieht. Bleibt einer ohne Wirkung, zeigt das Protokoll, ob er ankam oder die Seite verrutschte
+function recordClicks(){
+ const log=window.__clicks=[],add=t=>{log.push(Math.round(performance.now())+' '+t);if(log.length>60)log.shift()};
+ const name=e=>e.nodeType===1?e.tagName+'#'+e.id+(e.name?'['+e.name+']':''):'Seite';
+ for(const k of['touchstart','mousedown','mouseup','click','submit','invalid','focusout'])addEventListener(k,e=>add(k+' '+name(e.target)+('clientY' in e?' y='+Math.round(e.clientY):'')),true);
+ addEventListener('resize',()=>add('Fenster '+innerWidth+'x'+innerHeight));
+ addEventListener('scroll',()=>add('gerollt '+Math.round(scrollY)),true);
+ new PerformanceObserver(l=>l.getEntries().forEach(e=>add('verrutscht seit '+Math.round(e.startTime)+': '+e.sources.map(s=>(s.node?name(s.node):'?')+' '+Math.round(s.previousRect.y)+'>'+Math.round(s.currentRect.y)).join(', ')))).observe({type:'layout-shift',buffered:true});
+}
+// Diese Tests klicken mit der Maus: Schon beim Drücken verliert ein Feld den Fokus, die Bildschirmtastatur schließt sich, die Seite
+// verrutscht, und das Loslassen trifft etwas anderes. Deshalb öffnen die Felder hier keine Tastatur. Die prüfen app.spec.js und alt.spec.js
+// in tests-android/ mit echten Fingertipps. Abschalten im System hält nicht: Android schaltet sie von selbst wieder ein
+function noKeyboard(){
+ const quiet=()=>document.querySelectorAll('input:not([inputmode=none]),textarea:not([inputmode=none])').forEach(e=>e.setAttribute('inputmode','none'));
+ new MutationObserver(quiet).observe(document,{childList:true,subtree:true});
+}
 // Eine offene Rückfrage liegt über dem Anmelde-Fenster und muss zuerst beantwortet werden
 const skipSignin=page=>page.addLocatorHandler(page.locator('body:not(:has(#ask:not([hidden]))) #signskip'),b=>b.click());
 const test=base.test.extend({
@@ -206,9 +222,9 @@ const test=base.test.extend({
  // signin:true lässt dort das Anmelde-Fenster stehen, sonst tippt der Test auf „Ohne Konto weiter“, sobald es im Weg ist.
  // source: Funktion createSource einer anderen Kursquelle. Alpaca ist dann gesperrt: Jeder Abruf dorthin lässt den Test fehlschlagen.
  // storage: Anfangsbestand im localStorage, z. B. {pos:[…]}; keys:null = noch kein Alpaca-Zugang
- device:async({browser,phone},use)=>{
+ device:async({browser,phone},use,info)=>{
   const accounts=new Map(),contexts=[],problems=[];
-  let free=!!phone;
+  let free=!!phone,inApp;
   await use(async({storage={},source,keys=source?null:KEYS,market:m=market(),serviceWorkers='block',native,signin}={})=>{
    // Eine andere Kursquelle lässt sich nur auf der Webseite einsetzen, nicht in der fertig gebauten App: dann ein Browser
    const app=free&&!source&&await openPhone(phone);if(app)free=false;
@@ -216,6 +232,7 @@ const test=base.test.extend({
    if(!app)contexts.push(context);
    if(native)await context.addInitScript(fakePhone,native===true?{}:native);
    const page=app||await context.newPage();
+   if(app){inApp=app;await app.addInitScript(recordClicks);await app.addInitScript(noKeyboard)}
    if(!signin)await skipSignin(page);
    await simulate(context,page,{accounts,problems,source,market:m});
    await(app?page.reload():page.goto('/index.html'));
@@ -225,6 +242,7 @@ const test=base.test.extend({
    }
    return page;
   });
+  if(inApp&&info.status!==info.expectedStatus)console.log('Meldungen: '+JSON.stringify(inApp.dialogs)+'\nKlicks:\n '+await inApp.evaluate(()=>__clicks.join('\n ')).catch(String));
   for(const c of contexts)await c.close();
   expect(problems).toEqual([]);
  }

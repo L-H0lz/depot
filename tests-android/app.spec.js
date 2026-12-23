@@ -9,18 +9,24 @@ let dev;
 const sh=async c=>(await dev.shell(c)).toString().trim();
 const shot=async name=>{fs.mkdirSync(SHOTS,{recursive:true});await dev.screenshot({path:path.join(SHOTS,name+'.png')})};
 async function open({signin}={}){
- await sh(`am force-stop ${PKG}`);
- await sh(`am start -W -n ${PKG}/.MainActivity`);
- const page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
- await page.waitForLoadState();
- // Direkt nach dem Hochfahren braucht der Emulator für den ersten Start manchmal viele Sekunden
- const t=Date.now();
- await expect.poll(()=>page.evaluate(()=>window.depotReady===true),{timeout:6e4,message:'App ist vollständig gestartet'}).toBe(true);
- if(Date.now()-t>2000)console.log('Start der App dauerte nach dem Laden noch '+(Date.now()-t)+' ms');
- // Beim ersten Start nach dem Hochfahren kann die Seite schon laufen, bevor ihr Fenster eine Größe hat. Dann liegt jeder Knopf außerhalb
- let size;
- await expect(async()=>{size=await page.evaluate(()=>[innerWidth,innerHeight]);expect(Math.min(...size),'Fenstergröße '+size).toBeGreaterThan(200)}).toPass({timeout:6e4});
- if(Date.now()-t>2000)console.log('Fenster bereit nach '+(Date.now()-t)+' ms: '+size);
+ let page;
+ for(let n=1;;n++){
+  await sh(`am force-stop ${PKG}`);
+  await sh(`am start -W -n ${PKG}/.MainActivity`);
+  page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
+  await page.waitForLoadState();
+  // Direkt nach dem Hochfahren braucht der Emulator für den ersten Start manchmal viele Sekunden
+  const t=Date.now();
+  await expect.poll(()=>page.evaluate(()=>window.depotReady===true),{timeout:6e4,message:'App ist vollständig gestartet'}).toBe(true);
+  if(Date.now()-t>2000)console.log('Start der App dauerte nach dem Laden noch '+(Date.now()-t)+' ms');
+  // Kurz nach dem Hochfahren zeigt der Emulator die App manchmal gar nicht an: Sie läuft, ihr Fenster bleibt aber 0 x 0 groß.
+  // Dann festhalten, was stattdessen vorn ist, und neu starten
+  const shown=await expect.poll(()=>page.evaluate(()=>Math.min(innerWidth,innerHeight)),{timeout:2e4}).toBeGreaterThan(200).then(()=>true,()=>false);
+  if(shown)break;
+  console.log(`Start ${n}: Fenster ohne Größe. `+await sh('dumpsys activity activities | grep -m3 -E "ResumedActivity|mSleeping"; dumpsys window | grep -m4 -E "mCurrentFocus|mFocusedApp|KeyguardShowing|mAwake"'));
+  await shot('ohne-fenster-'+n);
+  if(n===3)throw Error('Das Fenster der App bleibt ohne Größe');
+ }
  if(!signin)await skipSignin(page);
  return page;
 }

@@ -132,8 +132,6 @@ test('Leiste unten: jeder Bereich ist erreichbar und markiert, nichts ragt seitl
   await expect(page.locator('#'+box)).toBeVisible();
   await expect(nav).toHaveText(name);
   await fits();
-  // Auf dem Handy öffnet das Suchfeld die Tastatur, die Leiste erscheint erst nach dem Schließen wieder
-  if(id==='searchbtn')await page.locator('#q').blur();
  }
  // Eine Aktie aus der Watchlist gehört weiter zur Watchlist, der Pfeil führt dorthin zurück
  await page.locator('#watchbtn').click();

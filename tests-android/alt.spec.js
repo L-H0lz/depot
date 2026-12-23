@@ -146,8 +146,16 @@ async function open({signin}={}){
  if(page)page.close();
  page=null;
  await sh(`am force-stop ${PKG}`);
- // Direkt nach dem Hochfahren nimmt Android 9 den Startbefehl manchmal nicht an. Stürzt die App ab, fällt das weiter in connect() auf
- await expect(async()=>expect(await sh(`am start -W -n ${PKG}/.MainActivity`)).toContain('Status: ok')).toPass({timeout:6e4});
+ // Direkt nach dem Hochfahren nimmt Android 9 den Startbefehl manchmal nicht an oder meldet „ok“, ohne die App zu starten. Dann noch einmal.
+ // Ein Absturz der App zählt nicht dazu und lässt den Test sofort fehlschlagen
+ const crashes=async()=>(await sh('logcat -d -b crash')).split('Process: '+PKG).length,before=await crashes();
+ let runs=false;
+ for(const end=Date.now()+6e4;!runs&&Date.now()<end;){
+  if((await sh(`am start -W -n ${PKG}/.MainActivity`)).includes('Status: ok'))for(let i=0;i<10&&!runs;i++){await sleep(500);runs=/^\d+$/.test(await sh(`pidof ${PKG}`))}
+  if(await crashes()>before)throw Error('Die App ist beim Start abgestürzt');
+  if(!runs){console.log('Android hat die App nicht gestartet, neuer Versuch');await sleep(1000)}
+ }
+ expect(runs,'App läuft nach dem Start').toBe(true);
  page=await connect();
  if(!signin)await skip(page);
  return page;

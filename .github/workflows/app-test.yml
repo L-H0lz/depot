@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Nur Tests mit diesem Namen (Suchmuster), je 15-mal; leer = alle einmal
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -51,7 +55,8 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install platform-tools emulator "$IMAGE" >/dev/null
+          # Der Download von Google bricht gelegentlich ab
+          for i in 1 2 3; do sdkmanager --install platform-tools emulator "$IMAGE" >/dev/null && break; [ $i -lt 3 ]; sleep 10; done
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n test -k "$IMAGE" -d pixel_6
       - name: Emulator starten
@@ -71,12 +76,16 @@ jobs:
       - name: Alle Funktionen in der App testen
         if: contains(matrix.suite, 'funktionen')
         timeout-minutes: 40
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
           npx playwright install --with-deps chromium
           SUITE=${{ matrix.suite }}
-          npx firebase emulators:exec --only firestore --project demo-depot "playwright test -c tests-android/alle.config.js --shard=${SUITE##*-}/2"
+          # Seltene Fehler gezielt suchen: beide Teile wiederholen dann nur die genannten Tests
+          if [ -n "$TESTS" ]; then export AUSWAHL="$TESTS"; TEIL=--repeat-each=15; else TEIL="--shard=${SUITE##*-}/2"; fi
+          npx firebase emulators:exec --only firestore --project demo-depot "playwright test -c tests-android/alle.config.js $TEIL"
       - name: App im Emulator testen
         if: ${{ !contains(matrix.suite, 'funktionen') }}
         timeout-minutes: 15
@@ -84,6 +93,11 @@ jobs:
           # Die echten Dienste nur außerhalb von Pull Requests prüfen, damit deren Ausfall keine Änderung aufhält
           LIVE: ${{ github.event_name != 'pull_request' && '1' || '' }}
         run: npm run ${{ matrix.suite == 'android-9' && 'test:android-alt' || 'test:android' }}
+      - name: Zustand der Seite bei fehlgeschlagenen Tests ins Protokoll schreiben
+        if: failure()
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" shell dumpsys input_method | grep -m2 -E 'mInputShown|mCurMethodId' || true
+          find test-results -name error-context.md -exec head -c 6000 {} \;
       - name: Bilder verkleinert ins Protokoll schreiben
         if: always()
         run: |
