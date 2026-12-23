@@ -13,7 +13,7 @@
 <script src="start-1.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
 <script src="handy-2.js"></script>
-<script id="simcore" src="simulation-1.js"></script>
+<script id="simcore" src="simulation-2.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
@@ -53,29 +53,34 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row .rt{font-size:.92rem}
 .row .rt small{font-size:.77rem}
 form{display:grid;gap:8px}
-#hr,#hm,#simh,#sims{display:flex;gap:3px;margin-bottom:8px}
-#hr button,#hm button,#simh button,#sims button{padding:4px 8px;font-size:.72rem}
+#hr,#hm,#hp,#simh,#sims,#progh,#progs{display:flex;gap:3px;margin-bottom:8px}
+#hr button,#hm button,#hp button,#simh button,#sims button,#progh button,#progs button{padding:4px 8px;font-size:.72rem}
 #hwrap{position:relative}
 #htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
 #toollist button{display:block;width:100%;text-align:left;margin-top:4px;padding:10px 16px}
 #toollist p{margin:12px 0 4px;color:var(--mute);font-size:.85rem}
 #toollist small{display:block;margin-top:12px}
-#siminfo,#simdet{grid-template-columns:minmax(0,1fr) auto}
+#siminfo,#simdet,#proginfo,#progdet{grid-template-columns:minmax(0,1fr) auto}
+#toolprogbtn{margin:8px 0}
+#progpart{font-size:.9rem}
+.risk{margin:12px 0}
+.risk i{display:block;height:6px;border-radius:3px;margin-top:4px;min-width:2px;background:var(--mute)}
+.risk i+i{background:#c98a12}
 #simrow{margin:8px 0}
 #simbtn{padding:8px 16px;font-size:.85rem}
-#simwrap{position:relative}
-#simchart{height:300px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-#simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
-#simhint{margin:8px 0}
-#simbox summary{margin-top:12px}
+.simwrap{position:relative}
+.simchart{height:300px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
+.simhint{margin:8px 0}
+#simbox summary,#progbox summary{margin-top:12px}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort,#wsort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
 /* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
 .bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
-#posinfo,#siminfo,#simdet{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
-#posinfo b,#siminfo b,#simdet b{font-weight:600;text-align:right;white-space:nowrap}
-#posinfo>span,#siminfo>span,#simdet>span{color:var(--mute)}
+#posinfo,#siminfo,#simdet,#proginfo,#progdet{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#posinfo b,#siminfo b,#simdet b,#proginfo b,#progdet b{font-weight:600;text-align:right;white-space:nowrap}
+#posinfo>span,#siminfo>span,#simdet>span,#proginfo>span,#progdet>span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
@@ -118,7 +123,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 .app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 /* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
 @supports not (inset:0){
-#tfs>*,#hr>*,#hm>*,#simh>*,#sims>*{margin:0 3px 3px 0}
+#tfs>*,#hr>*,#hm>*,#hp>*,#simh>*,#sims>*,#progh>*,#progs>*{margin:0 3px 3px 0}
 .row .pick>*+*,#totalrow>*+*,#titlerow>*+*{margin-left:8px}
 #top>*+*,#acts>*+*,#acts2>*+*,#acts3>*+*{margin-left:6px}
 input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
@@ -147,11 +152,34 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <p><small id="fx"></small></p>
 
 <div id="histbox">
+<div id="hp" role="group" aria-label="Verlauf oder Prognose"></div>
+<div id="histview">
 <div id="hm"></div>
 <div id="hr"></div>
 <div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
 <p><small id="hnote"></small></p>
 <p><small id="hlegend"></small></p>
+</div>
+<div id="progbox" hidden>
+<div id="progh" role="group" aria-label="Zeitraum"></div>
+<div id="progs" role="group" aria-label="Szenario"></div>
+<div class="simwrap"><div id="progchart" class="simchart"></div><div id="progmsg" class="simmsg" role="status" hidden></div></div>
+<p class="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
+<div id="progout" hidden>
+<p id="progpart" hidden></p>
+<div id="proginfo"></div>
+<p><small id="progtext"></small></p>
+<div id="riskbox">
+<h3 class="sh">Woher kommt das Risiko?</h3>
+<div id="risklist"></div>
+<p><small>Der Risikoanteil zeigt, wie viel eine Position in den letzten 5 Jahren zu den Schwankungen deines heutigen Depots beigetragen hätte. Alle Anteile ergeben zusammen 100 %. In Krisen fallen Aktien oft gemeinsam, dann schützt die Streuung weniger.</small></p>
+</div>
+<details><summary>Details</summary>
+<div id="progdet"></div>
+<p><small id="prognote"></small></p>
+</details>
+</div>
+</div>
 </div>
 
 <details id="posbox" open>
@@ -226,6 +254,11 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 <div id="toolsview" hidden>
 <h2>Analysen</h2>
+<section id="toolprog">
+<h3 class="sh">Prognose für dein Depot</h3>
+<p><small>Zeigt, in welcher Spanne dein Depot in den nächsten Monaten liegen könnte und welche Position wie viel zum Risiko beiträgt. Eine Simulation, keine Vorhersage.</small></p>
+<button id="toolprogbtn" type="button">Depotprognose öffnen</button>
+</section>
 <section id="toolsim">
 <h3 class="sh">Simulation einer Aktie</h3>
 <p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Eine Simulation, keine Vorhersage. Wähle eine Aktie:</small></p>
@@ -245,8 +278,8 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div id="simbox" hidden>
 <div id="simh" role="group" aria-label="Zeitraum"></div>
 <div id="sims" role="group" aria-label="Szenario"></div>
-<div id="simwrap"><div id="simchart"></div><div id="simmsg" role="status" hidden></div></div>
-<p id="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
+<div class="simwrap"><div id="simchart" class="simchart"></div><div id="simmsg" class="simmsg" role="status" hidden></div></div>
+<p class="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
 <div id="simout" hidden>
 <div id="siminfo"></div>
 <p><small id="simtext"></small></p>
@@ -1257,15 +1290,15 @@ hchart.subscribeCrosshairMove(p=>{
 const SIM_RF=3.2,SIM_ERP=4.5,SIM_STAND='Dezember 2026';
 const simRf=()=>nn(opt(simCfg,c=>c.rf),SIM_RF),simErp=()=>nn(opt(simCfg,c=>c.erp),SIM_ERP);
 const SIM_TIME=['1 Monat','3 Monate','6 Monate','12 Monate'],SIM_CASE=[['Vorsichtig','low'],['Mittel','mid'],['Optimistisch','high']];
-let simOn=false,simNo=0,simRes=null,simRows=[],simH=load('simh',3),simCase=load('simcase','mid'),simDrawn='',simChart=null,simParts=null;
+let simOn=false,simNo=0,simRes=null,simRows=[],simH=load('simh',3),simCase=load('simcase','mid'),simDrawn='',simView=null;
 if(!SIM_TIME[simH])simH=3;
 if(!SIM_CASE.some(x=>x[1]===simCase))simCase='mid';
 
 // Tageskurse und Wechselkurse bleiben bis zum nächsten New Yorker Tag im Arbeitsspeicher
 const dailyCache=new Map();
 let fxDays=null;
-async function simData(s){
- const today=nyToday(),run=runs,from=(+today.slice(0,4)-5)+(today.slice(4)==='-02-29'?'-02-28':today.slice(4)),need=[...new Set([s,source.index])].filter(x=>opt(dailyCache.get(x),o=>o.day)!==today);
+async function simData(syms){
+ const today=nyToday(),run=runs,from=(+today.slice(0,4)-5)+(today.slice(4)==='-02-29'?'-02-28':today.slice(4)),need=[...new Set([...syms,source.index])].filter(x=>opt(dailyCache.get(x),o=>o.day)!==today);
  const loadFx=async()=>{
   // Zehn Tage früher beginnen, damit auch für den ersten Handelstag ein Wechselkurs da ist
   const r=await fetch('https://api.frankfurter.dev/v1/'+new Date(Date.parse(from)-864e6).toISOString().slice(0,10)+'..'+today+'?base=USD&symbols=EUR').catch(()=>null);
@@ -1274,13 +1307,25 @@ async function simData(s){
   if(rows.length<800)throw Error('Die früheren Wechselkurse sind unvollständig.');
   fxDays={day:today,rows};
  };
- const [got]=await Promise.all([need.length?source.daily(need,{from}):{},opt(fxDays,o=>o.day)===today?null:loadFx()]);
+ // Ein Kürzel, das die Quelle nicht kennt, lässt die ganze Abfrage scheitern. Dann einzeln fragen, damit nur dieses fehlt
+ const loadDaily=async()=>{
+  try{return await source.daily(need,{from})}
+  catch(e){
+   if(need.length<3)throw e;
+   const l=await Promise.allSettled(need.map(x=>source.daily([x],{from})));
+   if(l[need.length-1].status==='rejected'||l.filter(x=>x.status==='fulfilled').length<2)throw e;
+   return Object.assign({},...l.map(x=>x.value||{}));
+  }
+ };
+ const [got]=await Promise.all([need.length?loadDaily():{},opt(fxDays,o=>o.day)===today?null:loadFx()]);
  if(run!==runs)throw Error('');
  // Der laufende Tag fehlt absichtlich: Sein Schlusskurs steht noch nicht fest
- const past=a=>a.filter(x=>x[0]<today);
- for(const x of need)dailyCache.set(x,{day:today,total:past(got[x].total),price:past(got[x].price)});
- return{stock:dailyCache.get(s),index:dailyCache.get(source.index).total,fx:fxDays.rows};
+ const past=a=>a.filter(x=>x[0]<today),none={total:[],price:[]};
+ for(const x of need)if(got[x])dailyCache.set(x,{day:today,total:past(got[x].total),price:past(got[x].price)});
+ const of=x=>{const c=dailyCache.get(x);return c&&c.day===today?c:none};
+ return{stocks:Object.fromEntries(syms.map(x=>[x,of(x)])),index:of(source.index).total,fx:fxDays.rows};
 }
+const simFresh=rows=>rows.length>0&&Date.now()-Date.parse(rows[rows.length-1][0])<=14*864e5;
 // Rechnet im Hintergrund. Geht das nicht, rechnet die Seite selbst und steht dafür kurz still.
 let simWorker,simJobs=new Map();
 function simulate(input){
@@ -1297,7 +1342,8 @@ function simulate(input){
  if(!simWorker)return here();
  return new Promise((ok,no)=>{const id=++simNo;simJobs.set(id,{ok,no,here});simWorker.postMessage({id,input})});
 }
-function simMsg(t){$('simmsg').textContent=t;$('simmsg').hidden=!t}
+const simNote=id=>t=>{$(id).textContent=t;$(id).hidden=!t};
+const simMsg=simNote('simmsg');
 const simErrText=(e,s)=>e.code==='SHORT'||e.code==='COMMON'?'Für '+s+' gibt es noch zu wenige Kurse. Nötig sind mindestens '+Simulation.MIN_DAYS+' Handelstage, also etwa ein Jahr.':
  e.code==='INDEX'?'Die Kurse des S&P 500 zum Vergleich fehlen gerade.':e.code==='FLAT'?'Die Kurse von '+s+' haben sich nicht bewegt, eine Simulation ist nicht möglich.':e.code?'Die Berechnung hat nicht geklappt.':navigator.onLine===false?'Ohne Internet fehlen die Kurse für die Simulation.':e.message;
 let simRun=0;
@@ -1307,14 +1353,14 @@ async function runSim(){
  if(!ready())return simMsg(source.settings.missing);
  simMsg('Simulation wird berechnet …');
  try{
-  const d=await simData(s);
+  const d=await simData([s]),stock=d.stocks[s];
   if(no!==simRun)return;
-  if(!d.stock.total.length)throw Error('Keine Kursdaten für '+s);
-  const last=d.stock.total[d.stock.total.length-1][0];
-  if(Date.now()-Date.parse(last)>14*864e5)throw Error('Der letzte Schlusskurs ist vom '+deDate(last)+'. Das ist für eine Simulation zu alt.');
-  const res=await simulate({assets:[{sym:s,weight:1,total:d.stock.total,price:d.stock.price}],index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
+  if(!stock.total.length)throw Error('Keine Kursdaten für '+s);
+  const last=stock.total[stock.total.length-1][0];
+  if(!simFresh(stock.total))throw Error('Der letzte Schlusskurs ist vom '+deDate(last)+'. Das ist für eine Simulation zu alt.');
+  const res=await simulate({assets:[{sym:s,weight:1,total:stock.total,price:stock.price}],index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
   if(no!==simRun)return;
-  simRes=res;simRows=d.stock.price;simMsg('');drawSim();
+  simRes=res;simRows=stock.price;simMsg('');drawSim();
  }catch(e){if(no===simRun)simMsg(simErrText(e,s))}
 }
 function showSim(on){
@@ -1341,14 +1387,47 @@ function simBand(){
  })})};
  return{attached:p=>{host=p},detached:()=>{host=null},updateAllViews(){},paneViews:()=>[view],set(d){data=d;if(host)host.requestUpdate()}};
 }
-function makeSimChart(){
+function simPlot(id){
  // Ohne Verschieben und Zoomen: So lässt sich die Seite auch über dem Diagramm scrollen
- simChart=LightweightCharts.createChart($('simchart'),{autoSize:true,handleScroll:false,handleScale:false,localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
+ const c=LightweightCharts.createChart($(id),{autoSize:true,handleScroll:false,handleScale:false,localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
- const line=o=>simChart.addLineSeries({lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
- simParts={past:line({color:UP,lineWidth:2}),low:line({color:MUTE,lineWidth:1}),high:line({color:MUTE,lineWidth:1}),mid:line({color:css('--ink'),lineWidth:2,lineStyle:2}),band:simBand(),goal:null};
- simParts.past.attachPrimitive(simParts.band);
+ const line=o=>c.addLineSeries({lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
+ const past=line({color:UP,lineWidth:2}),low=line({color:MUTE,lineWidth:1}),high=line({color:MUTE,lineWidth:1}),mid=line({color:css('--ink'),lineWidth:2,lineStyle:2}),band=simBand();
+ past.attachPrimitive(band);
+ const v={
+  goal:null,
+  // before: Kurve bis heute, fan: ab heute [{time,low,mid,high}], goal: Kursziel oder 0. Ohne fan bleibt das Diagramm leer
+  draw(before,fan,goal){
+   const fmt={type:'custom',formatter:hide?pctAxis:eurRaw,minMove:.01};
+   for(const l of [past,low,mid,high])l.applyOptions({priceFormat:fmt});
+   past.setData(before);
+   for(const [l,k] of [[low,'low'],[mid,'mid'],[high,'high']])l.setData(fan.map(x=>({time:x.time,value:x[k]})));
+   band.set(fan);
+   if(v.goal){past.removePriceLine(v.goal);v.goal=null}
+   if(goal)v.goal=past.createPriceLine({price:goal,color:'#c98a12',title:'Ziel'});
+   c.timeScale().fitContent();
+  }
+ };
+ return v;
 }
+// Fächer ab dem Tag start; y rechnet ein Vielfaches des heutigen Werts in Euro oder Prozent um
+function simFan(res,days,start,y){
+ const fan=[{time:start,low:y(1),mid:y(1),high:y(1)}];
+ for(let d=1,t=start;d<=days;d++){do t=nextDay(t);while(!isWeekday(t));fan.push({time:t,low:y(res.low[d]),mid:y(res.mid[d]),high:y(res.high[d])})}
+ return fan;
+}
+// Zeilen, die Aktie und Depot gemeinsam haben
+const simRow=(l,r)=>`<span>${l}</span><b>${r}</b>`;
+const simRange=(end,cur)=>simRow('Mittlerer Verlauf (Median)',hide?simPct(end.mid-1):eurRaw(end.mid*cur)+`<br><small>${simPct(end.mid-1)}</small>`)
+ +simRow('90-%-Spanne',hide?simPct(end.low-1)+' bis '+simPct(end.high-1):eurRaw(end.low*cur)+' bis<br>'+eurRaw(end.high*cur)+`<br><small>${simPct(end.low-1)} bis ${simPct(end.high-1)}</small>`)
+ +simRow('Verlust&shy;wahrscheinlich&shy;keit',simProb(end.loss));
+const simNum=(v,d)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),simPc=v=>simNum(v*100,1)+' %';
+const simBase=res=>simRow('Datenbasis',res.days.toLocaleString('de-DE')+' Handelstage')+simRow('Zeitraum der Daten','<small>'+deDate(res.from)+' bis<br>'+deDate(res.to)+'</small>')+simRow('Simulierte Verläufe',res.paths.toLocaleString('de-DE'));
+const simFewText=res=>res.few?'Wenig Daten: Die Simulation stützt sich nur auf '+res.days+' Handelstage und ist deshalb unsicherer. ':'';
+const simIn=h=>'In '+SIM_TIME[h].replace(/Monate$/,'Monaten')+': ';
+const simBelow=(growth,end)=>growth>0&&end.mid<1?' Der mittlere Verlauf liegt trotzdem unter dem heutigen Wert, weil wenige starke Gewinner den Durchschnitt nach oben ziehen.':'';
+// Ergebnis der Prüfung vom 23.12.2026 (Seite pruefung/, 24 US-Aktien, 95 Stichtage seit Ende 2018)
+const SIM_CHECK='Prüfung an alten Kursen von 24 großen US-Aktien seit 2019: Der echte Kurs lag je nach Zeitraum in 87 bis 90 % der Fälle in der 90-%-Spanne. Die Verlustwahrscheinlichkeit war dabei zu hoch: Für 12 Monate zeigte die Simulation im Schnitt 52 %, wirklich waren es 34 %. Das waren allerdings starke Börsenjahre, und geprüft wurden nur Unternehmen, die es heute noch gibt.';
 const simPct=x=>pctAxis(Math.abs(x)<.0995?Math.round(x*1000)/10:Math.round(x*100));
 const simProb=x=>x<.005?'unter 1 %':x>.995?'über 99 %':Math.round(x*100)+' %';
 const isWeekday=d=>{const n=new Date(d).getUTCDay();return n>0&&n<6};
@@ -1362,40 +1441,22 @@ function drawSim(){
  const key=simRes&&cur?[sym,simRun,simH,hide,cur.toPrecision(7),goal,split].join('|'):'';
  if(key===simDrawn)return;
  simDrawn=key;
- if(!simChart)makeSimChart();
- const {past,low,mid,high,band}=simParts;
- if(!key){for(const l of [past,low,mid,high])l.setData([]);band.set([]);simParts.goal=opt(simParts.goal,g=>past.removePriceLine(g))||null;return}
+ if(!simView)simView=simPlot('simchart');
+ if(!key)return simView.draw([],[],0);
  const days=Simulation.HORIZONS[simH],end=simRes.ends[simH],info=simRes.assets[0],y=v=>hide?(v-1)*100:v*cur;
- const fmt={type:'custom',formatter:hide?pctAxis:eurRaw,minMove:.01};
- for(const l of [past,low,mid,high])l.applyOptions({priceFormat:fmt});
  // Am Wochenende gehört der letzte Kurs noch zum letzten Handelstag
  const today=nyToday(),start=isWeekday(today)?today:simRows[simRows.length-1][0];
- past.setData([...simRows.filter(x=>x[0]<start).slice(-Math.max(42,Math.min(days,126))).map(([time,c])=>({time,value:y(c*rate/cur)})),{time:start,value:y(1)}]);
- const fan=[{time:start,low:y(1),mid:y(1),high:y(1)}];
- for(let d=1,t=start;d<=days;d++){do t=nextDay(t);while(!isWeekday(t));fan.push({time:t,low:y(simRes.low[d]),mid:y(simRes.mid[d]),high:y(simRes.high[d])})}
- for(const [l,k] of [[low,'low'],[mid,'mid'],[high,'high']])l.setData(fan.map(x=>({time:x.time,value:x[k]})));
- band.set(fan);
- if(simParts.goal){past.removePriceLine(simParts.goal);simParts.goal=null}
- if(goal)simParts.goal=past.createPriceLine({price:goal,color:'#c98a12',title:'Ziel'});
- simChart.timeScale().fitContent();
-
- const row=(l,r)=>`<span>${l}</span><b>${r}</b>`,both=v=>hide?simPct(v-1):eurRaw(v*cur)+`<br><small>${simPct(v-1)}</small>`;
- let h=row('Mittlerer Verlauf (Median)',both(end.mid))+row('90-%-Spanne',(hide?'':eurRaw(end.low*cur)+' bis<br>'+eurRaw(end.high*cur)+'<br>')+(hide?simPct(end.low-1)+' bis '+simPct(end.high-1):`<small>${simPct(end.low-1)} bis ${simPct(end.high-1)}</small>`))+row('Verlust&shy;wahrscheinlich&shy;keit',simProb(end.loss));
- if(goal)h+=row('Kursziel '+eurRaw(goal)+' mindestens einmal erreicht',goal<=cur?'schon erreicht ✓':simProb(Simulation.reach(end,goal/cur)));
- setHTML($('siminfo'),h);
+ simView.draw([...simRows.filter(x=>x[0]<start).slice(-Math.max(42,Math.min(days,126))).map(([time,c])=>({time,value:y(c*rate/cur)})),{time:start,value:y(1)}],simFan(simRes,days,start,y),goal);
+ setHTML($('siminfo'),simRange(end,cur)+(goal?simRow('Kursziel '+eurRaw(goal)+' mindestens einmal erreicht',goal<=cur?'schon erreicht ✓':simProb(Simulation.reach(end,goal/cur))):''));
  const case1={low:'Vorsichtig heißt: Der Kurs bleibt im Durchschnitt stehen.',mid:'Mittel heißt: Der erwartete Zuwachs passt zum Risiko der Aktie, hier im Durchschnitt '+simPct(info.growth)+' im Jahr.',high:'Optimistisch heißt: 5 Prozentpunkte mehr Rendite als im mittleren Szenario, hier im Durchschnitt '+simPct(info.growth)+' Kurszuwachs im Jahr.'}[simCase];
- $('simtext').textContent=(simRes.few?'Wenig Daten: Die Simulation stützt sich nur auf '+simRes.days+' Handelstage und ist deshalb unsicherer. ':'')
-  +'In '+SIM_TIME[simH].replace(/Monate$/,'Monaten')+': Die Hälfte der simulierten Verläufe endet über dem mittleren Verlauf, die Hälfte darunter. 9 von 10 enden in der Spanne. Verlust heißt, dass der Kurs am Ende unter dem heutigen liegt. '
-  +case1+(info.growth>0&&end.mid<1?' Der mittlere Verlauf liegt trotzdem unter dem heutigen Kurs, weil wenige starke Gewinner den Durchschnitt nach oben ziehen.':'')
-  +(split?' Die Wahrscheinlichkeit für dein Kursziel erscheint, sobald der Aktiensplit bestätigt ist.':'');
- const n=(v,d)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),pc=v=>n(v*100,1)+' %';
- setHTML($('simdet'),row('Erwartete Jahresrendite mit Dividenden',pc(simCase==='low'?info.dividend:info.expected))+row('Dividendenrendite, zuletzt',pc(info.dividend))
-  +row('Beta zum S&amp;P 500, gemessen',n(info.measured,2))+row('Beta, geglättet',n(info.beta,2))
-  +row('Risikofreier Zins',n(simRf(),1)+' %')+row('Marktrisikoprämie',n(simErp(),1)+' %')
-  +row('Volatilität zurzeit (EWMA)',pc(info.now))+row('Volatilität, langfristig',pc(info.long))+row('Volatilität im Zeitraum',pc(info.over[simH]))
-  +row('Datenbasis',simRes.days.toLocaleString('de-DE')+' Handelstage')+row('Zeitraum der Daten','<small>'+deDate(simRes.from)+' bis<br>'+deDate(simRes.to)+'</small>')+row('Simulierte Verläufe',simRes.paths.toLocaleString('de-DE')));
+ $('simtext').textContent=simFewText(simRes)+simIn(simH)+'Die Hälfte der simulierten Verläufe endet über dem mittleren Verlauf, die Hälfte darunter. 9 von 10 enden in der Spanne. Verlust heißt, dass der Kurs am Ende unter dem heutigen liegt. '
+  +case1+simBelow(info.growth,end)+(split?' Die Wahrscheinlichkeit für dein Kursziel erscheint, sobald der Aktiensplit bestätigt ist.':'');
+ setHTML($('simdet'),simRow('Erwartete Jahresrendite mit Dividenden',simPc(simCase==='low'?info.dividend:info.expected))+simRow('Dividendenrendite, zuletzt',simPc(info.dividend))
+  +simRow('Beta zum S&amp;P 500, gemessen',simNum(info.measured,2))+simRow('Beta, geglättet',simNum(info.beta,2))
+  +simRow('Risikofreier Zins',simNum(simRf(),1)+' %')+simRow('Marktrisikoprämie',simNum(simErp(),1)+' %')
+  +simRow('Volatilität zurzeit (EWMA)',simPc(info.now))+simRow('Volatilität, langfristig',simPc(info.long))+simRow('Volatilität im Zeitraum',simPc(info.over[simH]))+simBase(simRes));
 }
-$('simnote').textContent='Für jeden simulierten Tag wird ein echter Handelstag der Aktie zufällig gezogen, zusammen mit der Veränderung des Dollarkurses an diesem Tag. Die Schwankung wird an die Volatilität angepasst, die durchschnittliche Rendite durch die Annahme oben ersetzt. Der Fächer zeigt den Kurs ohne Dividenden. Kursziele werden mit Tagesschlusskursen geprüft. Neue Ereignisse, die es in den Daten nicht gab, kann die Simulation nicht kennen.';
+$('simnote').textContent='Für jeden simulierten Tag wird ein echter Handelstag der Aktie zufällig gezogen, zusammen mit der Veränderung des Dollarkurses an diesem Tag. Die Schwankung wird an die Volatilität angepasst, die durchschnittliche Rendite durch die Annahme oben ersetzt. Der Fächer zeigt den Kurs ohne Dividenden. Kursziele werden mit Tagesschlusskursen geprüft. Neue Ereignisse, die es in den Daten nicht gab, kann die Simulation nicht kennen. '+SIM_CHECK;
 $('simbtn').onclick=()=>showSim(!simOn);
 const simPick=(box,items,now,set)=>items.forEach(([t,v])=>{
  const b=document.createElement('button');
@@ -1405,12 +1466,101 @@ const simPick=(box,items,now,set)=>items.forEach(([t,v])=>{
 });
 simPick('simh',SIM_TIME.map((t,i)=>[t,i]),simH,v=>{simH=v;save('simh',v);drawSim()});
 simPick('sims',SIM_CASE,simCase,v=>{simCase=v;save('simcase',v);runSim()});
+// ---------- Depotprognose ----------
+// Dieselbe Simulation für alle Positionen zusammen. Anteile und Bestand sind die heutigen; ändern sie sich spürbar, wird neu gerechnet.
+let progOn=false,progRun=0,progRes=null,progDrawn='',progView=null,progUsed=null,progH=load('progh',3),progCase=load('progcase','mid');
+if(!SIM_TIME[progH])progH=3;
+if(!SIM_CASE.some(x=>x[1]===progCase))progCase='mid';
+const progMsg=simNote('progmsg'),PROG_MIN=.8;
+// Heutiger Wert je Position; ohne Kurs oder mit offenem Split ist er unbekannt (0)
+const progValues=()=>pos.map(p=>({sym:p.sym,name:p.name||p.sym,qty:p.qty,cost:p.qty*p.buy,v:rate&&price[p.sym]&&!openSplit(p)?p.qty*price[p.sym]*rate:0}));
+async function runProg(){
+ const no=++progRun,scenario=progCase,all=progValues();
+ progRes=null;progUsed={all,at:Date.now()};progDrawn='';drawProg();
+ if(!pos.length)return progMsg('Lege zuerst eine Position an.');
+ if(!ready())return progMsg(source.settings.missing);
+ progMsg('Prognose wird berechnet …');
+ const known=all.filter(x=>x.v>0);
+ // Beim Start der App kommen die Kurse kurz nach der Anzeige; render() stößt die Rechnung dann erneut an
+ if(!known.length)return progMsg('Die aktuellen Kurse fehlen noch.');
+ try{
+  const d=await simData(known.map(x=>x.sym));
+  if(no!==progRun)return;
+  if(d.index.length<Simulation.MIN_DAYS)throw Object.assign(Error(''),{code:'INDEX'});
+  const used=known.filter(x=>simFresh(d.stocks[x.sym].total)&&Simulation.enough(d.stocks[x.sym].total,d.fx)),out=all.filter(x=>!used.includes(x));
+  // Fehlt der heutige Wert, zählt für die Abdeckung das eingesetzte Geld
+  const size=l=>l.reduce((n,x)=>n+(x.v||x.cost),0),part=size(used)/size(all),names=out.map(x=>x.name).join(', ');
+  if(part<PROG_MIN)return progMsg('Keine Prognose möglich: Nur '+Math.floor(part*100)+' % deines Depots haben genug Kursdaten, nötig sind '+PROG_MIN*100+' %. Es fehlen: '+names+'.');
+  const res=await simulate({assets:used.map(x=>({sym:x.sym,weight:x.v,total:d.stocks[x.sym].total,price:d.stocks[x.sym].price})),index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
+  if(no!==progRun)return;
+  progRes=res;progUsed={...progUsed,used:used.map(x=>x.sym),names,part};progMsg('');drawProg();
+ }catch(e){if(no===progRun)progMsg(simErrText(e,e.sym||'dein Depot'))}
+}
+// Hat sich der Bestand geändert oder haben sich die Anteile um mehr als zwei Prozentpunkte verschoben?
+function progStale(now){
+ const old=progUsed.all;
+ if(now.length!==old.length||now.some((x,i)=>x.sym!==old[i].sym||x.qty!==old[i].qty||!x.v!==!old[i].v))return true;
+ const sum=l=>l.reduce((n,x)=>n+x.v,0)||1,a=sum(now),b=sum(old);
+ return now.some((x,i)=>Math.abs(x.v/a-old[i].v/b)>.02);
+}
+function drawProg(){
+ if(!progOn)return;
+ const now=progValues();
+ if(progUsed&&progStale(now))return runProg();
+ const cur=progRes?now.filter(x=>progUsed.used.includes(x.sym)).reduce((n,x)=>n+x.v,0):0,key=cur?[progRun,progH,hide,cur.toFixed(2)].join('|'):'';
+ $('progout').hidden=!cur;
+ if(key===progDrawn)return;
+ progDrawn=key;
+ if(!progView)progView=simPlot('progchart');
+ if(!key)return progView.draw([],[],0);
+ const res=progRes,days=Simulation.HORIZONS[progH],end=res.ends[progH],y=v=>hide?(v-1)*100:v*cur,full=!progUsed.names;
+ const today=nyToday(),start=isWeekday(today)?today:res.to,past=new Map();
+ // Bisheriger Verlauf: letzter Wert je Tag. Deckt die Prognose nur einen Teil ab, passt der Verlauf des ganzen Depots nicht dazu
+ if(full)for(const p of hist){const d=nyDate(p.t);if(isWeekday(d)&&d<start)past.set(d,p.v)}
+ progView.draw([...[...past].slice(-Math.max(42,Math.min(days,126))).map(([time,v])=>({time,value:y(v/cur)})),{time:start,value:y(1)}],simFan(res,days,start,y),0);
+ $('progpart').hidden=full;
+ $('progpart').textContent=full?'':'Prognose deckt '+Math.floor(progUsed.part*100)+' % deines Depots ab. Nicht enthalten, weil Kurse fehlen, die Historie kürzer als ein Jahr ist oder ein Split offen ist: '+progUsed.names+'.';
+ setHTML($('proginfo'),(hide?'':simRow(full?'Depotwert heute':'Heutiger Wert dieser Positionen',eurRaw(cur)))+simRange(end,cur));
+ const g=simPct(res.growth);
+ $('progtext').textContent=simFewText(res)+simIn(progH)+'9 von 10 simulierten Verläufen enden in der Spanne. Verlust heißt, dass dein Depot am Ende weniger wert ist als heute. '
+  +{low:'Vorsichtig heißt: Die Kurse bleiben im Durchschnitt stehen.',mid:'Mittel heißt: Der erwartete Zuwachs passt zum Risiko der Aktien, hier im Durchschnitt '+g+' im Jahr.',high:'Optimistisch heißt: 5 Prozentpunkte mehr Rendite je Aktie als im mittleren Szenario, hier im Durchschnitt '+g+' Kurszuwachs im Jahr.'}[progCase]
+  +simBelow(res.growth,end)+' Gerechnet wird mit deinem heutigen Bestand, ohne spätere Käufe, Verkäufe und Dividenden.';
+ $('riskbox').hidden=res.assets.length<2;
+ const box=$('risklist'),el=(t,x)=>Object.assign(document.createElement(t),{textContent:x||''}),whole=x=>Math.round(x*100)+' %';
+ box.innerHTML='';
+ for(const a of [...res.assets].sort((x,y)=>y.risk-x.risk)){
+  const row=el('div'),w=el('i'),k=el('i');
+  row.className='risk';
+  w.style.width=a.weight*100+'%';k.style.width=Math.max(0,Math.min(1,a.risk))*100+'%';
+  row.append(el('div',now.find(x=>x.sym===a.sym).name),el('small',whole(a.weight)+' des Depots, '+(a.risk<-.005?'senkt das Risiko':whole(Math.max(0,a.risk))+' des Risikos')),w,k);
+  box.append(row);
+ }
+ const beta=res.assets.reduce((n,a)=>n+a.weight*a.beta,0);
+ setHTML($('progdet'),simRow('Volatilität des Depots, langfristig',simPc(res.vol))+simRow('Beta zum S&amp;P 500, geglättet',simNum(beta,2))
+  +simRow('Risikofreier Zins',simNum(simRf(),1)+' %')+simRow('Marktrisikoprämie',simNum(simErp(),1)+' %')+simRow('Positionen in der Prognose',res.assets.length)+simBase(res));
+}
+function showProg(on){
+ if(on===progOn)return;
+ if(on)saveHView();
+ progOn=on;progRun++;
+ [...$('hp').children].forEach((b,i)=>b.setAttribute('aria-pressed',(i===1)===on));
+ $('histview').hidden=on;$('progbox').hidden=!on;
+ if(on)return runProg();
+ progRes=null;progUsed=null;progDrawn='';
+ // Das Diagramm war ausgeblendet und hat dabei seinen Ausschnitt verloren
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!progOn)drawHist(true)}));
+}
+$('hp').hidden=!source.daily;
+simPick('hp',[['Verlauf',false],['Prognose',true]],false,showProg);
+simPick('progh',SIM_TIME.map((t,i)=>[t,i]),progH,v=>{progH=v;save('progh',v);drawProg()});
+simPick('progs',SIM_CASE,progCase,v=>{progCase=v;save('progcase',v);runProg()});
+$('prognote').textContent='Für jeden simulierten Tag wird ein echter Handelstag zufällig gezogen, für alle Aktien und den Dollarkurs derselbe. So bleibt erhalten, was sich gemeinsam bewegt. Es zählen nur Tage, an denen es für alle Aktien Kurse gibt. Die Schwankung wird je Aktie an ihre Volatilität angepasst. Risikobeitrag = Anteil × Kovarianz der Aktie mit dem Depot ÷ Varianz des Depots. '+SIM_CHECK+' Für ganze Depots steht diese Prüfung noch aus.';
 // Zins und Risikoprämie in den Einstellungen
 function showSimCfg(){
  const f=$('simform').elements,de=v=>String(v).replace('.',',');
  f.rf.value=de(simRf());f.erp.value=de(simErp());
 }
-function simCfgChanged(){showSimCfg();if(simOn)runSim()}
+function simCfgChanged(){showSimCfg();if(simOn)runSim();if(progOn)runProg()}
 $('simcfgnote').textContent='Standard: '+pctAxis(SIM_RF).slice(1)+' Zins (zehnjährige Bundesanleihen) und '+pctAxis(SIM_ERP).slice(1)+' Risikoprämie (Schätzung von Prof. Damodaran), Stand '+SIM_STAND+'. Beide gelten nur für die Simulation.';
 async function setSimCfg(rf,erp){
  refresh();
@@ -1503,7 +1653,7 @@ function showTools(){
   }
  };
  box.innerHTML='';
- $('toolsim').hidden=!source.daily;
+ $('toolsim').hidden=$('toolprog').hidden=!source.daily;
  group('Depot',[...pos].sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  group('Watchlist',watch.filter(w=>!own.has(w.sym)).sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' oben suchen und beim Chart auf „Simulation“ tippen.'}));
@@ -1657,6 +1807,7 @@ function render(){
  updatePosInfo();
  showSplits();
  drawSim();
+ drawProg();
 }
 
 TFS.forEach((t,i)=>{
@@ -1880,6 +2031,7 @@ $('toolbtn').onclick=()=>{
  if(view==='chart')saveView();
  backTo='home';showTools();setView('tools');
 };
+$('toolprogbtn').onclick=()=>{backTo='home';setView('home');showProg(true);$('histbox').scrollIntoView()};
 $('watchbtn').onclick=()=>{
  if(view==='watch')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
@@ -2497,7 +2649,7 @@ if(handy.app)$('bkfile').accept='*/*';
 $('bkload').onclick=()=>$('bkfile').click();
 $('bkfile').onchange=e=>{const f=e.target.files[0];if(f)restoreBackup(f).finally(()=>{e.target.value=''})};
 showAcct();
-function start(){started=ready();runs++;splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect()}
+function start(){started=ready();runs++;splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect();if(progOn)runProg()}
 
 if(!ready())setView('settings');
 if(handy.app&&fb&&!acct)openSignin();

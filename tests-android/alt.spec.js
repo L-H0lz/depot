@@ -329,6 +329,9 @@ test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
  await shot('alt-simulation');
  await p.tap('#simbtn');await p.see('#wrap');
  await back();await p.see('#toolsview');
+ await p.tap('#toolprogbtn');await p.see('#progout');
+ await p.has('#proginfo','€');
+ await shot('alt-prognose');
  expect(p.errors).toEqual([]);
 });
 
