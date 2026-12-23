@@ -292,6 +292,9 @@ test('Ganzer Ablauf: Zugang, Position, Konto, Neustart, Chart, Verkauf, Dividend
 
  // Live-Kurs: 300 $ sind 150 €
  await p.tap('#homebtn');
+ await p.see('#homeview');
+ // Der regelmäßige Abruf alle 30 Sekunden liefert sonst mit neuerer Uhrzeit wieder 200 $ und überschreibt den Live-Kurs zu Recht
+ p.market.stocks.AAPL.at=new Date(Date.now()-6e4).toISOString();
  p.push('AAPL',300);
  await p.has('#total','150,00');
 
