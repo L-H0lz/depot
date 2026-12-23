@@ -1,5 +1,5 @@
 // Erfundene, immer gleiche Tageskurse für die Simulation
-const {random}=require('../simulation-2.js');
+const {random}=require('../simulation-3.js');
 const DAY=864e5,iso=t=>new Date(t).toISOString().slice(0,10);
 // n Handelstage (Montag bis Freitag) bis vorgestern, aufsteigend. Gestern kann in New York noch heute sein und zählt dann nicht mit.
 function tradingDays(n,end=Date.now()-2*DAY){
