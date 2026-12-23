@@ -84,6 +84,7 @@ form{display:grid;gap:8px}
 #simbtn{padding:8px 16px;font-size:.85rem}
 .simwrap{position:relative}
 .simchart{height:300px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.simreset{position:absolute;left:10px;bottom:38px;z-index:5;width:44px;height:44px;min-height:0;padding:0;font-size:18px;opacity:.8;touch-action:manipulation}
 .simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
 .simhint{margin:8px 0}
 #buybox{min-width:0}
@@ -1734,16 +1735,36 @@ function simBand(){
  return{attached:p=>{host=p},detached:()=>{host=null},updateAllViews(){},paneViews:()=>[view],set(d){data=d;if(host)host.requestUpdate()}};
 }
 function simPlot(id){
- // Ohne Verschieben und Zoomen: So lässt sich die Seite auch über dem Diagramm scrollen
- const c=LightweightCharts.createChart($(id),{autoSize:true,handleScroll:false,handleScale:false,localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
+ // An den Achsen ziehen oder mit zwei Fingern zoomen. Mausrad und senkrechtes Wischen scrollen weiter die Seite;
+ // erst wenn die Preisachse gezoomt ist, verschiebt senkrechtes Wischen das Diagramm
+ const scroll=vert=>({mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:vert});
+ const box=$(id),again=Object.assign(document.createElement('button'),{type:'button',className:'simreset',textContent:'⟲',hidden:true});
+ again.setAttribute('aria-label','Zoom zurücksetzen');
+ const c=LightweightCharts.createChart($(id),{autoSize:true,handleScroll:scroll(false),handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},timeScale:{fixLeftEdge:true,fixRightEdge:true},localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
  const line=o=>c.addLineSeries({lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
  const past=line({color:UP,lineWidth:2}),low=line({color:MUTE,lineWidth:1}),high=line({color:MUTE,lineWidth:1}),mid=line({color:css('--ink'),lineWidth:2,lineStyle:2}),band=simBand();
- past.attachPrimitive(band);
+ // Am mittleren Verlauf, denn eine Linie außerhalb des Ausschnitts liefert keine Koordinaten
+ mid.attachPrimitive(band);
+ // home: sichtbarer Bereich ohne Zoom
+ let home=null,view='';
+ const reset=()=>{home=null;c.priceScale('right').applyOptions({autoScale:true});c.timeScale().fitContent();c.applyOptions({handleScroll:scroll(false)});again.hidden=true};
+ const check=()=>{
+  const now=c.timeScale().getVisibleLogicalRange(),tall=!c.priceScale('right').options().autoScale,wide=!!home&&!!now&&(Math.abs(now.from-home.from)>.5||Math.abs(now.to-home.to)>.5);
+  c.applyOptions({handleScroll:scroll(tall)});again.hidden=!tall&&!wide;
+ };
+ box.addEventListener('pointerdown',e=>{
+  if(again.hidden)home=c.timeScale().getVisibleLogicalRange();
+  // Die Bibliothek gibt senkrechtes Wischen sonst auch auf der Preisachse an die Seite weiter
+  if(e.clientX>box.getBoundingClientRect().right-c.priceScale('right').width())c.applyOptions({handleScroll:scroll(true)});
+ },true);
+ for(const e of ['pointerup','pointercancel','touchend'])addEventListener(e,()=>{if(home)setTimeout(check,50)},true);
+ again.onclick=reset;box.after(again);
  const v={
-  goal:null,
-  // before: Kurve bis heute, fan: ab heute [{time,low,mid,high}], goal: Kursziel oder 0. Ohne fan bleibt das Diagramm leer
-  draw(before,fan,goal){
+  goal:null,chart:c,
+  // before: Kurve bis heute, fan: ab heute [{time,low,mid,high}], goal: Kursziel oder 0. Ohne fan bleibt das Diagramm leer.
+  // what: was zu sehen ist (Zeitraum, Einheit). Bleibt es gleich, behält ein neuer Kurs den eingestellten Zoom
+  draw(before,fan,goal,what){
    const fmt={type:'custom',formatter:hide?pctAxis:eurRaw,minMove:.01};
    for(const l of [past,low,mid,high])l.applyOptions({priceFormat:fmt});
    past.setData(before);
@@ -1751,7 +1772,8 @@ function simPlot(id){
    band.set(fan);
    if(v.goal){past.removePriceLine(v.goal);v.goal=null}
    if(goal)v.goal=past.createPriceLine({price:goal,color:'#c98a12',title:'Ziel'});
-   c.timeScale().fitContent();
+   if(again.hidden||what!==view)reset();
+   view=what;
   }
  };
  return v;
@@ -1793,7 +1815,7 @@ function drawSim(){
  const days=Simulation.HORIZONS[simH],end=simRes.ends[simH],info=simRes.assets[0],y=v=>hide?(v-1)*100:v*cur;
  // Am Wochenende gehört der letzte Kurs noch zum letzten Handelstag
  const today=nyToday(),start=isWeekday(today)?today:simRows[simRows.length-1][0];
- simView.draw([...simRows.filter(x=>x[0]<start).slice(-Math.max(42,Math.min(days,126))).map(([time,c])=>({time,value:y(c*rate/cur)})),{time:start,value:y(1)}],simFan(simRes,days,start,y),goal);
+ simView.draw([...simRows.filter(x=>x[0]<start).slice(-Math.max(42,Math.min(days,126))).map(([time,c])=>({time,value:y(c*rate/cur)})),{time:start,value:y(1)}],simFan(simRes,days,start,y),goal,simH+'|'+hide);
  setHTML($('siminfo'),simRange(end,cur)+(goal?simRow('Kursziel '+eurRaw(goal)+' mindestens einmal erreicht',goal<=cur?'schon erreicht ✓':simProb(Simulation.reach(end,goal/cur))):''));
  const case1={low:'Vorsichtig heißt: Der Kurs bleibt im Durchschnitt stehen.',mid:'Mittel heißt: Der erwartete Zuwachs passt zum Risiko der Aktie, hier im Durchschnitt '+simPct(info.growth)+' im Jahr.',high:'Optimistisch heißt: 5 Prozentpunkte mehr Rendite als im mittleren Szenario, hier im Durchschnitt '+simPct(info.growth)+' Kurszuwachs im Jahr.'}[simCase];
  $('simtext').textContent=simFewText(simRes)+simIn(simH)+'Die Hälfte der simulierten Verläufe endet über dem mittleren Verlauf, die Hälfte darunter. 9 von 10 enden in der Spanne. Verlust heißt, dass der Kurs am Ende unter dem heutigen liegt. '
@@ -1869,7 +1891,7 @@ function drawProg(){
  const today=nyToday(),start=isWeekday(today)?today:res.to,past=new Map();
  // Bisheriger Verlauf: letzter Wert je Tag. Deckt die Prognose nur einen Teil ab, passt der Verlauf des ganzen Depots nicht dazu
  if(full)for(const p of hist){const d=nyDate(p.t);if(isWeekday(d)&&d<start)past.set(d,p.v)}
- progView.draw([...[...past].slice(-Math.max(42,Math.min(days,126))).map(([time,v])=>({time,value:y(v/cur)})),{time:start,value:y(1)}],simFan(res,days,start,y),0);
+ progView.draw([...[...past].slice(-Math.max(42,Math.min(days,126))).map(([time,v])=>({time,value:y(v/cur)})),{time:start,value:y(1)}],simFan(res,days,start,y),0,progH+'|'+hide);
  $('progpart').hidden=full;
  $('progpart').textContent=full?'':'Prognose deckt '+Math.floor(progUsed.part*100)+' % deines Depots ab. Nicht enthalten, weil Kurse fehlen, die Historie kürzer als ein Jahr ist oder ein Split offen ist: '+progUsed.names+'.';
  setHTML($('proginfo'),(hide?'':simRow(full?'Depotwert heute':'Heutiger Wert dieser Positionen',eurRaw(cur)))+simRange(end,cur));
