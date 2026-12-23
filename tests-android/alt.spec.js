@@ -353,7 +353,7 @@ test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
  await p.run(()=>[...document.querySelectorAll('#stpick button')].pop().click());
  await p.see('#stout');await p.has('#stres','S&P 500: −20 %');
  await p.run(()=>{pos=[pos[0]];render()});
- await p.tap('#toollist button');
+ await p.tap('#toolsim summary');await p.tap('#toollist button');
  await p.see('#simout');
  await p.has('#siminfo','Kursziel');
  expect(await p.run(()=>!!simWorker)).toBe(true);

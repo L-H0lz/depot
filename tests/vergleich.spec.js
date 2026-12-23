@@ -131,10 +131,11 @@ test('Fehlende Daten werden angezeigt',async({device})=>{
 });
 
 test.describe('Kursspeicher',()=>{
- // Abgerufene Tageskurse: [Kürzel, ab wann], nur die mit Dividenden
+ // Abgerufene Tageskurse: [Kürzel, ab wann], nur die mit Dividenden und ohne die der kleinen Kurven in der Liste (letzte 45 Tage)
+ const ago=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10);
  const watch=page=>{
   const got=[];
-  page.on('request',r=>{const u=new URL(r.url());if(u.pathname==='/v2/stocks/bars'&&u.searchParams.get('timeframe')==='1Day'&&u.searchParams.get('adjustment')==='all')got.push([u.searchParams.get('symbols'),u.searchParams.get('start')])});
+  page.on('request',r=>{const u=new URL(r.url());if(u.pathname==='/v2/stocks/bars'&&u.searchParams.get('timeframe')==='1Day'&&u.searchParams.get('adjustment')==='all'&&!(u.searchParams.get('start')>ago(48)&&u.searchParams.get('start')<ago(42)))got.push([u.searchParams.get('symbols'),u.searchParams.get('start')])});
   return got;
  };
  // Tut so, als wären die gespeicherten Kurse von gestern und reichten nur bis zum drittletzten Handelstag

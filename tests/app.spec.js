@@ -24,8 +24,8 @@ test('Position anlegen zeigt Wert und Gewinn und übersteht einen Neustart',asyn
  // 10 × 200 $ × 0,5 = 1.000 €, bezahlt 800 €
  for(let i=0;i<2;i++){
   await expect(page.locator('#total')).toHaveText('1.000,00 €');
-  await expect(page.locator('#pl')).toContainText('+200,00 € (25 %)');
-  await expect(page.locator('#pl')).toContainText('+50,00 € · +5,26 % Heute');
+  await expect(page.locator('#pl')).toContainText('Seit Kauf+200,00 €+25 %');
+  await expect(page.locator('#pl')).toContainText('Heute+50,00 €+5,26 %');
   await expect(page.locator('#list .nm')).toHaveText('Apple Inc.');
   await page.reload();
  }
@@ -115,6 +115,7 @@ test('Mehr verkaufen als vorhanden geht nicht',async({device})=>{
 test('Kursziel in Prozent zeigt den Zielkurs',async({device})=>{
  const page=await device({storage:{pos:[AAPL]}});
  await openPosition(page,'AAPL');
+ await page.getByRole('button',{name:'Kursziel setzen'}).click();
  await page.locator('#goal [name=target]').fill('50');
  await page.locator('#goal [name=unit]').selectOption('pct');
  await page.locator('#goal button').click();
@@ -125,6 +126,7 @@ test('Kursziel in Prozent zeigt den Zielkurs',async({device})=>{
 test('Löschen entfernt nur nach Bestätigung',async({device})=>{
  const page=await device({storage:{pos:[AAPL]}}),del=page.locator('#actDel');
  await openPosition(page,'AAPL');
+ await page.locator('#actEdit').click();
  page.accept=false;
  await del.click();
  expect(await local(page,'pos')).toHaveLength(1);
@@ -140,8 +142,9 @@ test('Suche öffnet die Aktie und legt sie auf die Watchlist',async({device})=>{
  await page.locator('#q').fill('micro');
  await page.locator('#results button',{hasText:'MSFT'}).click();
  await expect(page.locator('#title')).toHaveText('Microsoft Corporation (MSFT)');
+ const star=page.locator('#actWatch');
  await page.getByRole('button',{name:'Zur Watchlist'}).click();
- await expect(page.getByRole('button',{name:'Auf Watchlist ✓'})).toBeDisabled();
+ await expect(star).toHaveAttribute('aria-pressed','true');
  await page.locator('#watchbtn').click();
  await expect(page.locator('#wlist')).toContainText('200,00 €');
 });
@@ -159,5 +162,5 @@ test('Ausgeblendete Beträge sind unleserlich',async({device})=>{
  await expect(page.locator('#total')).toHaveText('1.000,00 €');
  await page.locator('#eyebtn').click();
  await expect(page.locator('#total .bl')).toHaveCSS('filter',/blur/);
- await expect(page.locator('#pl')).toHaveText('Seit Kauf + (25 %)');
+ await expect(page.locator('#pl')).toHaveText('Seit Kauf+25 %Eingezahlt800,00 €');
 });

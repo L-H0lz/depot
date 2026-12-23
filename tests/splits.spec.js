@@ -17,7 +17,7 @@ test('Split wird erst nach Bestätigung und nur einmal umgerechnet',async({devic
  await yes(page).click();
  for(let i=0;i<2;i++){
   await expect(page.locator('#total')).toHaveText('12.000,00 €');
-  await expect(page.locator('#pl')).toContainText('(20 %)');
+  await expect(page.locator('#pl')).toContainText('+20 %');
   await expect(box(page)).toBeHidden();
   expect(await first(page)).toMatchObject({qty:100,buy:100,target:200,sd:ny()});
   await page.reload();

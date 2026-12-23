@@ -10,11 +10,11 @@ test('Depot sortieren, auch nach einem Neustart',async({device})=>{
  // Wert 1000/400/600 €, Gewinn +25/+5/-25 %, heute +5,3/-2,4/0 %
  await expect(page.locator('#total')).toHaveText('2.000,00 €');
  for(const [by,want] of [['wert',['Apple','Tesla','Microsoft']],['gewinn',['Apple','Microsoft','Tesla']],['heute',['Apple','Tesla','Microsoft']],['name',['Apple','Microsoft','Tesla']]]){
-  await page.locator('#sort').selectOption(by);
+  await page.locator(`#sort [value=${by}]`).click();
   await expect.poll(()=>order(page,'#list')).toEqual(want);
  }
  await page.reload();
- await expect(page.locator('#sort')).toHaveValue('name');
+ await expect(page.locator('#sort [aria-pressed=true]')).toHaveText('Position');
  await expect.poll(()=>order(page,'#list')).toEqual(['Apple','Microsoft','Tesla']);
 });
 
@@ -88,7 +88,8 @@ test('Firmenlogos erscheinen mit öffentlichem Schlüssel, ein geheimer wird abg
  await f.locator('[name=lkey]').fill('pk_test');
  await f.locator('button').click();
  await page.locator('#homebtn').click();
- await expect.poll(()=>page.locator('#list img').first().evaluate(i=>i.naturalWidth)).toBe(180);
+ await openPosition(page,'AAPL');
+ await expect.poll(()=>page.locator('#title img').first().evaluate(i=>i.naturalWidth)).toBe(180);
 });
 
 test('Passwort vergessen: erst E-Mail verlangen, dann bestätigen',async({device})=>{
@@ -168,4 +169,11 @@ test('Leiste unten verschwindet bei offener Tastatur und kommt danach wieder',as
  // Fenster kleiner, ohne dass getippt wird
  await height(844);await height(500);
  await expect(nav).toBeVisible();
+});
+
+test('Ein Ausschnitt aus dem fast leeren Verlauf gilt nicht mehr, wenn mehr Punkte da sind',async({device})=>{
+ const now=Date.now(),hist=Array.from({length:14},(_,i)=>({t:now-(14-i)*DAY/2,v:900+i*5,c:800}));
+ // So stand es gespeichert, als es nur einen Punkt gab
+ const page=await device({storage:{pos:[AAPL],hist,hrange:'1w',hviews:{'1w€':{from:-65,to:-1,price:null}}}});
+ await expect.poll(()=>page.evaluate(()=>hchart.timeScale().getVisibleLogicalRange().from)).toBeGreaterThan(-3);
 });

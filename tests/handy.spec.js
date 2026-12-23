@@ -41,7 +41,7 @@ test('Zurück-Taste schließt immer nur das Oberste und verlässt die App erst a
  await expect(page.locator('#modal')).toBeVisible();
  await back(page);
  await expect(page.locator('#modal')).toBeHidden();
- await expect(page.locator('#list')).not.toContainText('MSFT');
+ await expect(page.locator('#list')).not.toContainText('Microsoft');
 
  expect(await minimized(page)).toBe(0);
  await back(page);

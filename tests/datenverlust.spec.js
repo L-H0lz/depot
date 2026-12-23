@@ -196,6 +196,7 @@ test.describe('Zwei Geräte',()=>{
  test('Kursziel auf einem Gerät und Kauf auf dem anderen passen zusammen',async({device})=>{
   const {a,b,uid}=await pair(device,{pos:[AAPL]});
   await openPosition(a,'AAPL');
+  await a.locator('#actEdit').click();
   await a.locator('#goal [name=target]').fill('150');
   await a.getByRole('button',{name:'Ziel speichern'}).click();
   await buyMore(b,'AAPL','5','80');
