@@ -262,6 +262,7 @@ test('Depotprognose: Umschalter, Spanne in Euro, Risikobeitrag und zurück zum V
  await prog(page);await progDone(page);
  await expect(page.locator('#histview')).toBeHidden();
  await expect(page.locator('#progbox')).toContainText('Simulation, keine Vorhersage.');
+ await expect(page.locator('#prognote')).toContainText('30 zufällig gemischten Depots');
  // 1.000 € je Position, gegen eine eigene Rechnung geprüft
  const want=Simulation.run({assets:['AAPL','MSFT'].map(s=>({sym:s,weight:1000,...m.daily[s]})),index:m.daily.SPY.total,fx:m.fx,rf:.032,erp:.045}),euro=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
  await expect(pinfo(page)).toContainText('2.000,00 €');

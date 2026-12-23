@@ -1772,8 +1772,9 @@ const simBase=res=>simRow('Datenbasis',res.days.toLocaleString('de-DE')+' Handel
 const simFewText=res=>res.few?'Wenig Daten: Die Simulation stützt sich nur auf '+res.days+' Handelstage und ist deshalb unsicherer. ':'';
 const simIn=h=>'In '+SIM_TIME[h].replace(/Monate$/,'Monaten')+': ';
 const simBelow=(growth,end)=>growth>0&&end.mid<1?' Der mittlere Verlauf liegt trotzdem unter dem heutigen Wert, weil wenige starke Gewinner den Durchschnitt nach oben ziehen.':'';
-// Ergebnis der Prüfung vom 23.12.2026 (Seite pruefung/, 24 US-Aktien, 95 Stichtage seit Ende 2018)
-const SIM_CHECK='Prüfung an alten Kursen von 24 großen US-Aktien seit 2019: Der echte Kurs lag je nach Zeitraum in 87 bis 90 % der Fälle in der 90-%-Spanne. Die Verlustwahrscheinlichkeit war dabei zu hoch: Für 12 Monate zeigte die Simulation im Schnitt 52 %, wirklich waren es 34 %. Das waren allerdings starke Börsenjahre, und geprüft wurden nur Unternehmen, die es heute noch gibt.';
+// Ergebnis der Prüfung vom 23.12.2026 (Seite pruefung/, 24 US-Aktien und 30 Depots daraus, 95 Stichtage seit Ende 2018)
+const simCheck=(what,hits,said,real)=>'Prüfung an alten Kursen seit 2019 mit '+what+' lag je nach Zeitraum in '+hits+' % der Fälle in der 90-%-Spanne. Die Verlustwahrscheinlichkeit war dabei zu hoch: Für 12 Monate zeigte die Simulation im Schnitt '+said+' %, wirklich waren es '+real+' %. Das waren allerdings starke Börsenjahre, und geprüft wurden nur Unternehmen, die es heute noch gibt.';
+const SIM_CHECK=simCheck('24 großen US-Aktien: Der echte Kurs','87 bis 90',52,34),PROG_CHECK=simCheck('30 zufällig gemischten Depots aus 24 großen US-Aktien: Der echte Wert','89 bis 94',48,17);
 const simPct=x=>pctAxis(Math.abs(x)<.0995?Math.round(x*1000)/10:Math.round(x*100));
 const simProb=x=>x<.005?'unter 1 %':x>.995?'über 99 %':Math.round(x*100)+' %';
 const isWeekday=d=>{const n=new Date(d).getUTCDay();return n>0&&n<6};
@@ -1905,7 +1906,7 @@ $('hp').hidden=!source.daily;
 simPick('hp',[['Verlauf',false],['Prognose',true]],false,showProg);
 simPick('progh',SIM_TIME.map((t,i)=>[t,i]),progH,v=>{progH=v;save('progh',v);drawProg()});
 simPick('progs',SIM_CASE,progCase,v=>{progCase=v;save('progcase',v);runProg()});
-$('prognote').textContent='Für jeden simulierten Tag wird ein echter Handelstag zufällig gezogen, für alle Aktien und den Dollarkurs derselbe. So bleibt erhalten, was sich gemeinsam bewegt. Es zählen nur Tage, an denen es für alle Aktien Kurse gibt. Die Schwankung wird je Aktie an ihre Volatilität angepasst. Risikobeitrag = Anteil × Kovarianz der Aktie mit dem Depot ÷ Varianz des Depots. '+SIM_CHECK+' Für ganze Depots steht diese Prüfung noch aus.';
+$('prognote').textContent='Für jeden simulierten Tag wird ein echter Handelstag zufällig gezogen, für alle Aktien und den Dollarkurs derselbe. So bleibt erhalten, was sich gemeinsam bewegt. Es zählen nur Tage, an denen es für alle Aktien Kurse gibt. Die Schwankung wird je Aktie an ihre Volatilität angepasst. Risikobeitrag = Anteil × Kovarianz der Aktie mit dem Depot ÷ Varianz des Depots. '+PROG_CHECK;
 // ---------- Kaufvorschau ----------
 // Zeigt in „Position hinzufügen“ und „Nachkauf erfassen“, wie der Kauf die Spanne des Depots verändert. Speichert nichts.
 // Beide Seiten rechnen mit denselben Handelstagen und Zufallszahlen: vorher hat die neue Aktie den Anteil 0. So zeigt der Unterschied nur den Kauf.
