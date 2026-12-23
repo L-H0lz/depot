@@ -1,6 +1,6 @@
 // Rechenkern der Monte-Carlo-Simulation. Kennt weder Oberfläche noch Kursquelle: Zahlen hinein, Zahlen heraus.
 // Läuft als normales Skript, als Web Worker (Berechnung im Hintergrund) und in Node (Tests).
-// Bei jeder Änderung einen neuen Dateinamen vergeben (simulation-3.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
+// Bei jeder Änderung einen neuen Dateinamen vergeben (simulation-4.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
 // Nur Schreibweisen bis Chromium 66, siehe start-1.js. Im Worker fehlen die Ergänzungen aus start-1.js.
 //
 // Methode (angelehnt an die gefilterte historische Simulation):
@@ -93,12 +93,12 @@ const Simulation=(()=>{
   let v=0;for(const x of all)v+=x*x;
   return{share:dev.map((a,k)=>{let c=0;for(let j=0;j<D;j++)c+=a[j]*all[j];return weight[k]*c/v}),vol:Math.sqrt(v/(D-1)*YEAR)};
  }
- // assets: [{sym,weight,total,price}], eine einzelne Aktie ist ein Depot mit einer Position. index: Schlusskurse des S&P-500-ETF mit Dividenden.
+ // assets: [{sym,weight,total,price}], eine einzelne Aktie ist ein Depot mit einer Position. weight 0: zählt nur bei den gemeinsamen Tagen mit. index: Schlusskurse des S&P-500-ETF mit Dividenden.
  // fx: [[Tag, Euro je Dollar]]. rf und erp als Bruchteil (0,032). scenario: low, mid, high.
  // Alle Kurse im Ergebnis sind Vielfache des heutigen Werts (1 = unverändert).
  function run({assets,index,fx,rf,erp,scenario='mid',paths=PATHS,seed=20261223}){
   const info=assets.map(a=>analyse(a,index,{fx,rf,erp,scenario})),K=info.length;
-  const all=assets.reduce((s,a)=>s+(a.weight||1),0),weight=assets.map(a=>(a.weight||1)/all);
+  const own=a=>a.weight===undefined?1:a.weight,all=assets.reduce((s,a)=>s+own(a),0),weight=assets.map(a=>own(a)/all);
   // Nur Tage, an denen es für alle Aktien eine Rendite gibt: So bleiben die Zusammenhänge erhalten
   const days=[...info[0].r.keys()].filter(d=>info.every(x=>x.r.has(d))).sort(),D=days.length;
   if(D<MIN_DAYS)throw fail('COMMON');

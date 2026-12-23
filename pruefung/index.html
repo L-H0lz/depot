@@ -34,7 +34,7 @@ th:first-child,td:first-child{text-align:left}
 <div id="tables"></div>
 </div>
 </main>
-<script src="../simulation-2.js"></script>
+<script src="../simulation-3.js"></script>
 <script src="pruefung-2.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -70,7 +70,7 @@ async function loadData(){
 }
 // Verteilt die Rechnungen auf mehrere Prozessorkerne
 async function compute(data){
- const core=await text('../simulation-2.js'),check=await text('pruefung-2.js'),mark='HALF=42,';
+ const core=await text('../simulation-3.js'),check=await text('pruefung-2.js'),mark='HALF=42,';
  if(core.split(mark).length!==2)throw Error('Der Rechenkern passt nicht zu dieser Prüfung.');
  const url=new Map(VARIANTS.map(([,half])=>[half,URL.createObjectURL(new Blob([core.replace(mark,'HALF='+half+','),'\n',check,'\nonmessage=e=>{try{postMessage({rows:Pruefung.forecast(Simulation,e.data)})}catch(x){postMessage({error:String(x&&x.stack||x)})}};'],{type:'text/javascript'}))]));
  const jobs=[],out=VARIANTS.map(()=>({}));

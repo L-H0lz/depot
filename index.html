@@ -13,7 +13,7 @@
 <script src="start-1.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
 <script src="handy-2.js"></script>
-<script id="simcore" src="simulation-2.js"></script>
+<script id="simcore" src="simulation-3.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
@@ -53,14 +53,14 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row .rt{font-size:.92rem}
 .row .rt small{font-size:.77rem}
 form{display:grid;gap:8px}
-#hr,#hm,#hp,#simh,#sims,#progh,#progs{display:flex;gap:3px;margin-bottom:8px}
-#hr button,#hm button,#hp button,#simh button,#sims button,#progh button,#progs button{padding:4px 8px;font-size:.72rem}
+#hr,#hm,#hp,#simh,#sims,#progh,#progs,#buyh{display:flex;gap:3px;margin-bottom:8px}
+#hr button,#hm button,#hp button,#simh button,#sims button,#progh button,#progs button,#buyh button{padding:4px 8px;font-size:.72rem}
 #hwrap{position:relative}
 #htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
 #toollist button{display:block;width:100%;text-align:left;margin-top:4px;padding:10px 16px}
 #toollist p{margin:12px 0 4px;color:var(--mute);font-size:.85rem}
 #toollist small{display:block;margin-top:12px}
-#siminfo,#simdet,#proginfo,#progdet{grid-template-columns:minmax(0,1fr) auto}
+#siminfo,#simdet,#proginfo,#progdet,#buydet{grid-template-columns:minmax(0,1fr) auto}
 #toolprogbtn{margin:8px 0}
 #progpart{font-size:.9rem}
 .risk{margin:12px 0}
@@ -72,15 +72,23 @@ form{display:grid;gap:8px}
 .simchart{height:300px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
 .simhint{margin:8px 0}
+#buybox{min-width:0}
+#buybox h3{margin:8px 0}
+#buymsg{color:var(--mute);margin:0}
+#buyinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:12px;border:1px solid var(--line);border-radius:12px}
+#buyinfo>small,#buyinfo>span{color:var(--mute)}
+#buyinfo>span{grid-column:1/-1;margin-top:8px;font-size:.85rem}
+#buyinfo b{font-weight:600;font-size:.92rem}
+#buyinfo i{font-style:normal;white-space:nowrap}
 #simbox summary,#progbox summary{margin-top:12px}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort,#wsort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
 /* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
 .bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
-#posinfo,#siminfo,#simdet,#proginfo,#progdet{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
-#posinfo b,#siminfo b,#simdet b,#proginfo b,#progdet b{font-weight:600;text-align:right;white-space:nowrap}
-#posinfo>span,#siminfo>span,#simdet>span,#proginfo>span,#progdet>span{color:var(--mute)}
+#posinfo,#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#posinfo b,#siminfo b,#simdet b,#proginfo b,#progdet b,#buydet b{font-weight:600;text-align:right;white-space:nowrap}
+#posinfo>span,#siminfo>span,#simdet>span,#proginfo>span,#progdet>span,#buydet>span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
@@ -88,6 +96,7 @@ form{display:grid;gap:8px}
 textarea{resize:vertical;font-size:.8rem}
 .sh{font-size:.95rem;margin:20px 0 8px}
 #addbtn{display:flex;align-items:center;justify-content:center;margin:8px 0 0;width:44px;height:44px;padding:0}
+#modal{overflow:auto}
 #modal,#ask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:40px 16px 16px;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
 #modal .card,#ask .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
 #modal h2,#ask h2{margin:0 0 4px}
@@ -123,7 +132,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 .app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 /* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
 @supports not (inset:0){
-#tfs>*,#hr>*,#hm>*,#hp>*,#simh>*,#sims>*,#progh>*,#progs>*{margin:0 3px 3px 0}
+#tfs>*,#hr>*,#hm>*,#hp>*,#simh>*,#sims>*,#progh>*,#progs>*,#buyh>*{margin:0 3px 3px 0}
 .row .pick>*+*,#totalrow>*+*,#titlerow>*+*{margin-left:8px}
 #top>*+*,#acts>*+*,#acts2>*+*,#acts3>*+*{margin-left:6px}
 input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
@@ -313,6 +322,20 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Eine Gebühr zählt zum Kaufkurs. Zum Korrigieren oder Verkaufen die Position in der Liste antippen.</small>
 </form>
 <button id="cancel" type="button">Abbrechen</button>
+<div id="buybox" hidden>
+<h3 class="sh">Vorschau: dein Depot mit dem Kauf</h3>
+<p id="buymsg" role="status" hidden></p>
+<div id="buyout" hidden>
+<div id="buyh" role="group" aria-label="Zeitraum"></div>
+<div id="buyinfo"></div>
+<p class="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
+<p><small id="buytext"></small></p>
+<details><summary>Details</summary>
+<div id="buydet"></div>
+<p><small id="buynote"></small></p>
+</details>
+</div>
+</div>
 </div>
 </div>
 <div id="signin" hidden>
@@ -1640,6 +1663,13 @@ if(!SIM_CASE.some(x=>x[1]===progCase))progCase='mid';
 const progMsg=simNote('progmsg'),PROG_MIN=.8;
 // Heutiger Wert je Position; ohne Kurs oder mit offenem Split ist er unbekannt (0)
 const progValues=()=>pos.map(p=>({sym:p.sym,name:p.name||p.sym,qty:p.qty,cost:p.qty*p.buy,v:rate&&price[p.sym]&&!openSplit(p)?p.qty*price[p.sym]*rate:0}));
+// Positionen mit genug Kursdaten, die Namen der übrigen und die Abdeckung. more = weiterer Wert, der sicher dabei ist
+function progPick(d,all,more){
+ const used=all.filter(x=>x.v>0&&simFresh(d.stocks[x.sym].total)&&Simulation.enough(d.stocks[x.sym].total,d.fx));
+ // Fehlt der heutige Wert, zählt für die Abdeckung das eingesetzte Geld
+ const size=l=>l.reduce((n,x)=>n+(x.v||x.cost),more);
+ return{used,names:all.filter(x=>!used.includes(x)).map(x=>x.name).join(', '),part:size(used)/size(all)};
+}
 async function runProg(){
  const no=++progRun,scenario=progCase,all=progValues();
  progRes=null;progUsed={all,at:Date.now()};progDrawn='';drawProg();
@@ -1653,9 +1683,7 @@ async function runProg(){
   const d=await simData(known.map(x=>x.sym));
   if(no!==progRun)return;
   if(d.index.length<Simulation.MIN_DAYS)throw Object.assign(Error(''),{code:'INDEX'});
-  const used=known.filter(x=>simFresh(d.stocks[x.sym].total)&&Simulation.enough(d.stocks[x.sym].total,d.fx)),out=all.filter(x=>!used.includes(x));
-  // Fehlt der heutige Wert, zählt für die Abdeckung das eingesetzte Geld
-  const size=l=>l.reduce((n,x)=>n+(x.v||x.cost),0),part=size(used)/size(all),names=out.map(x=>x.name).join(', ');
+  const {used,names,part}=progPick(d,all,0);
   if(part<PROG_MIN)return progMsg('Keine Prognose möglich: Nur '+Math.floor(part*100)+' % deines Depots haben genug Kursdaten, nötig sind '+PROG_MIN*100+' %. Es fehlen: '+names+'.');
   const res=await simulate({assets:used.map(x=>({sym:x.sym,weight:x.v,total:d.stocks[x.sym].total,price:d.stocks[x.sym].price})),index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
   if(no!==progRun)return;
@@ -1721,6 +1749,85 @@ simPick('hp',[['Verlauf',false],['Prognose',true]],false,showProg);
 simPick('progh',SIM_TIME.map((t,i)=>[t,i]),progH,v=>{progH=v;save('progh',v);drawProg()});
 simPick('progs',SIM_CASE,progCase,v=>{progCase=v;save('progcase',v);runProg()});
 $('prognote').textContent='Für jeden simulierten Tag wird ein echter Handelstag zufällig gezogen, für alle Aktien und den Dollarkurs derselbe. So bleibt erhalten, was sich gemeinsam bewegt. Es zählen nur Tage, an denen es für alle Aktien Kurse gibt. Die Schwankung wird je Aktie an ihre Volatilität angepasst. Risikobeitrag = Anteil × Kovarianz der Aktie mit dem Depot ÷ Varianz des Depots. '+SIM_CHECK+' Für ganze Depots steht diese Prüfung noch aus.';
+// ---------- Kaufvorschau ----------
+// Zeigt in „Position hinzufügen“ und „Nachkauf erfassen“, wie der Kauf die Spanne des Depots verändert. Speichert nichts.
+// Beide Seiten rechnen mit denselben Handelstagen und Zufallszahlen: vorher hat die neue Aktie den Anteil 0. So zeigt der Unterschied nur den Kauf.
+let buyH=load('buyh',3),buyKey='',buyRun=0,buyTimer=0,buyBase=null,buyRes=null;
+if(!SIM_TIME[buyH])buyH=3;
+const buyMsg=simNote('buymsg'),buySym=t=>t.trim().toUpperCase().replace(/^\$/,'').replace('-','.');
+// Das offene Kauf-Formular mit Kürzel und eingetippter Stückzahl
+function buyForm(){
+ const id=!$('modal').hidden?'add':view==='chart'&&!$('qform').hidden&&sym?'qform':'';
+ return id&&{id,sym:id==='add'?buySym($('add').elements.sym.value):sym,qty:$(id).elements.qty.value.trim()};
+}
+// Nach jeder Eingabe und jeder neuen Anzeige: Hat sich etwas geändert, das die Vorschau betrifft?
+function checkBuy(){
+ const f=buyForm(),q=f?readNum(f.qty):[],on=!!f&&!!source.daily&&ready()&&/^[A-Z]{1,5}(\.[A-Z])?$/.test(f.sym)&&q[0]>0;
+ const base=on?[f.sym,progCase,runs,nyToday(),simRf(),simErp(),JSON.stringify(pos.map(p=>[p.sym,p.qty,!!openSplit(p)]))].join('|'):'',key=on?[f.id,base,f.qty].join('|'):'';
+ if(key===buyKey)return drawBuy();
+ buyKey=key;buyRes=null;
+ clearTimeout(buyTimer);
+ const no=++buyRun;
+ $('buybox').hidden=!on;$('buyout').hidden=true;
+ if(!on)return;
+ // Unter den Knöpfen, damit beim Tippen nichts verrutscht
+ const above=f.id==='add'?$('cancel'):$('qform');
+ if(above.nextElementSibling!==$('buybox'))above.after($('buybox'));
+ if(q.length>1)return buyMsg('Die Stückzahl „'+f.qty+'“ ist nicht eindeutig. Schreibe zum Beispiel '+q.map(v=>plainNum(v,3)).join(' oder ')+'.');
+ buyMsg('Vorschau wird berechnet …');
+ buyTimer=setTimeout(()=>runBuy(no,f.sym,q[0],base),600);
+}
+async function buyStart(s,key){
+ const p=pos.find(x=>x.sym===s),all=progValues(),others=all.filter(x=>x.sym!==s),stop=t=>{throw Error(t)};
+ if(p&&openSplit(p))stop('Bestätige zuerst den Aktiensplit, dann erscheint hier die Vorschau.');
+ const name=p?p.name||s:await lookup(s);
+ if(name===null)stop(source.name+' kennt den Ticker '+s+' nicht.');
+ const d=await simData([...others.filter(x=>x.v>0).map(x=>x.sym),s]),rows=d.stocks[s];
+ if(!rate)stop('Der Wechselkurs fehlt noch.');
+ if(!rows.price.length)stop('Keine Kursdaten für '+s+'.');
+ if(!simFresh(rows.total))stop('Der letzte Schlusskurs von '+s+' ist zu alt für eine Vorschau.');
+ if(!Simulation.enough(rows.total,d.fx))throw Object.assign(Error(''),{code:'SHORT'});
+ if(d.index.length<Simulation.MIN_DAYS)throw Object.assign(Error(''),{code:'INDEX'});
+ // Für Aktien außerhalb von Depot und Watchlist ist noch kein Kurs geladen. Klappt auch das nicht, zählt der letzte Schlusskurs
+ const quote=price[s]?null:await source.quotes([s]).catch(()=>null),now=price[s]||opt(opt(quote,q=>q.quotes[s]),x=>x.price);
+ const px=(now||rows.price[rows.price.length-1][1])*rate,own=p?p.qty*px:0,{used,names,part}=progPick(d,others,own);
+ if(pos.length&&part<PROG_MIN)stop('Keine Vorschau möglich: Nur '+Math.floor(part*100)+' % deines Depots haben genug Kursdaten, nötig sind '+PROG_MIN*100+' %. Es fehlen: '+names+'.');
+ const list=[...used,{sym:s,v:own}],cur=list.reduce((n,x)=>n+x.v,0);
+ const calc=add=>simulate({assets:list.map(x=>({sym:x.sym,weight:x.v+(x.sym===s?add:0),total:d.stocks[x.sym].total,price:d.stocks[x.sym].price})),index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario:progCase});
+ return{key,at:Date.now(),sym:s,name:name||s,px,cur,names,calc,before:cur?await calc(0):null};
+}
+async function runBuy(no,s,qty,key){
+ try{
+  let b=buyBase;
+  // Beim Ändern der Stückzahl bleibt der Stand davor gleich
+  if(!b||b.key!==key||Date.now()-b.at>3e5)b=await buyStart(s,key);
+  if(no!==buyRun)return;
+  buyBase=b;
+  const add=qty*b.px,after=await b.calc(add);
+  if(no!==buyRun)return;
+  buyRes={...b,add,after};buyMsg('');drawBuy();
+ }catch(e){if(no===buyRun)buyMsg(simErrText(e,e.sym||s))}
+}
+function drawBuy(){
+ $('buyout').hidden=!buyRes;
+ if(!buyRes)return;
+ const {before,after,cur,add,px,name,names,sym:s}=buyRes,a=after.ends[buyH],b=before&&before.ends[buyH],whole=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0,minimumFractionDigits:0});
+ const row=(label,f)=>`<span>${label}</span><b>${before?f(before,b,cur):'–'}</b><b>${f(after,a,cur+add)}</b>`,own=r=>r.assets.find(x=>x.sym===s),pc=v=>Math.round(Math.max(0,v)*100)+' %';
+ setHTML($('buyinfo'),'<small>Bisher</small><small>Mit dem Kauf</small>'
+  +row('90-%-Spanne nach '+SIM_TIME[buyH].replace(/Monate$/,'Monaten'),(r,e,v)=>'<i>'+simPct(e.low-1)+' bis</i> <i>'+simPct(e.high-1)+'</i>'+(hide?'':`<br><small>${whole(e.low*v)} bis<br>${whole(e.high*v)}</small>`))
+  +row('Verlustwahrscheinlichkeit',(r,e)=>simProb(e.loss))
+  +row('Anteil dieser Aktie am Depot',r=>pc(own(r).weight))
+  +row('Anteil dieser Aktie am Risiko',r=>pc(own(r).risk)));
+ const wider=b?(a.high-a.low)-(b.high-b.low):0;
+ $('buytext').textContent=(!b?'':Math.abs(wider)<.01?'Mit dem Kauf schwankt dein Depot in der Simulation etwa so stark wie bisher. ':'Mit dem Kauf schwankt dein Depot in der Simulation '+(wider>0?'stärker':'weniger stark')+' als bisher. ')
+  +'9 von 10 simulierten Verläufen enden in der Spanne. '
+  +(hide?'Gerechnet wird mit dem aktuellen Kurs, nicht mit deinem Kaufkurs.':'Gerechnet wird mit dem aktuellen Kurs von '+eurRaw(px)+', nicht mit deinem Kaufkurs. Der Kauf zählt also '+eurRaw(add)+'.'+(b?' Dadurch steckt mehr Geld im Depot. Vergleiche deshalb die Prozente, nicht die Eurobeträge.':''))
+  +(names?' Nicht enthalten, weil Kursdaten fehlen: '+names+'.':'');
+ setHTML($('buydet'),simRow('Szenario',SIM_CASE.find(x=>x[1]===progCase)[0])+(before?simRow('Volatilität bisher, langfristig',simPc(before.vol)):'')+simRow('Volatilität mit dem Kauf, langfristig',simPc(after.vol))+simBase(after));
+ $('buynote').textContent=simFewText(after)+'Beide Seiten nutzen dieselben Handelstage und Zufallszahlen, der Unterschied kommt also nur vom Kauf. Gibt es für '+name+' weniger Kurse als für dein Depot, zählen nur die gemeinsamen Tage. Die Zahlen für „Bisher“ können dann etwas von der Depotprognose abweichen. Zeitraum und Szenario gelten ohne spätere Käufe, Verkäufe und Dividenden.';
+}
+simPick('buyh',SIM_TIME.map((t,i)=>[t,i]),buyH,v=>{buyH=v;save('buyh',v);drawBuy()});
+for(const id of ['add','qform']){$(id).addEventListener('input',checkBuy);$(id).addEventListener('reset',()=>setTimeout(checkBuy))}
 // Zins und Risikoprämie in den Einstellungen
 function showSimCfg(){
  const f=$('simform').elements,de=v=>String(v).replace('.',',');
@@ -1827,7 +1934,7 @@ function showTools(){
 function goBack(){if(view==='chart')saveView();if(backTo==='tools')showTools();setView(backTo);backTo='home'}
 // In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
 const FORMS=['qform','sform','eform','dform'];
-function showForm(id){for(const f of FORMS)$(f).hidden=f!==id}
+function showForm(id){for(const f of FORMS)$(f).hidden=f!==id;checkBuy()}
 function updateActs(){
  const has=!!sym&&pos.some(p=>p.sym===sym);
  $('goal').hidden=hide||!has;
@@ -1974,6 +2081,7 @@ function render(){
  showSplits();
  drawSim();
  drawProg();
+ checkBuy();
 }
 
 TFS.forEach((t,i)=>{
@@ -2176,8 +2284,8 @@ $('goal').onsubmit=async e=>{
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;
  if(savePos())render();
 };
-function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus()}
-function closeAdd(){$('modal').hidden=true}
+function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus();checkBuy()}
+function closeAdd(){$('modal').hidden=true;checkBuy()}
 $('addbtn').onclick=openAdd;
 $('cancel').onclick=closeAdd;
 $('modal').onclick=e=>{if(e.target===$('modal'))closeAdd()};

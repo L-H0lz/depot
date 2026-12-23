@@ -335,6 +335,11 @@ test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
  await p.tap('#toolprogbtn');await p.see('#progout');
  await p.has('#proginfo','€');
  await shot('alt-prognose');
+ await p.tap('#homebtn');await p.tap('#addbtn');await p.see('#modal');
+ await p.fill('#add [name=sym]','AAPL');await p.fill('#add [name=qty]','5');
+ await p.see('#buyout');
+ await p.has('#buyinfo','%');
+ await shot('alt-kaufvorschau');
  expect(p.errors).toEqual([]);
 });
 
