@@ -2158,6 +2158,19 @@ function showNav(){
  for(const id of Object.values(NAV))if(id===on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
 }
 showNav();
+// Android verkleinert bei offener Tastatur das Fenster. Die Leiste säße dann über der Tastatur, nähme Platz weg und rutschte beim Schließen
+// unter dem Finger weg. Sie bleibt deshalb verborgen, bis das Fenster wieder seine Höhe hat (oder kurz nachdem kein Feld mehr gewählt ist).
+{
+ let wide=innerWidth,full=innerHeight,timer=0;
+ const typing=()=>/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),small=()=>full-innerHeight>150;
+ addEventListener('resize',()=>{
+  if(innerWidth!==wide){wide=innerWidth;full=innerHeight}
+  full=Math.max(full,innerHeight);
+  if(!small())$('nav').hidden=false;
+  else if('ontouchstart' in window&&typing())$('nav').hidden=true;
+ });
+ addEventListener('focusout',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!typing())$('nav').hidden=false},1000)});
+}
 function setView(v){
  if(view==='home'&&v!=='home')saveHView();
  view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('toolsview').hidden=v!=='tools';$('chartview').hidden=v!=='chart';$('searchview').hidden=v!=='search';

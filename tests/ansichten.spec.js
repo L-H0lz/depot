@@ -150,3 +150,21 @@ test('Statuszeile: im Normalfall kurz, eine Störung steht offen da',async({devi
  await page.evaluate(()=>{priceErr='Test';showStatus()});
  await expect(page.locator('#stwarn')).toContainText('Kursabruf gestört: Test');
 });
+
+test('Leiste unten verschwindet bei offener Tastatur und kommt danach wieder',async({device})=>{
+ const page=await device({storage:{pos:[AAPL]}}),nav=page.locator('#nav'),height=h=>page.setViewportSize({width:390,height:h});
+ await page.evaluate(()=>{window.ontouchstart=null});
+ await page.locator('#searchbtn').click();
+ await height(500);
+ await expect(nav).toBeHidden();
+ await height(844);
+ await expect(nav).toBeVisible();
+ // Geteilter Bildschirm: Ohne gewähltes Feld bleibt die Leiste erreichbar
+ await height(500);
+ await expect(nav).toBeHidden();
+ await page.locator('#q').blur();
+ await expect(nav).toBeVisible();
+ // Fenster kleiner, ohne dass getippt wird
+ await height(844);await height(500);
+ await expect(nav).toBeVisible();
+});
