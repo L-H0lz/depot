@@ -42,6 +42,8 @@ test('Testseite rechnet mit dem gespeicherten Zugang und zeigt das Ergebnis',asy
  const fx=[...Array.from({length:1000},(_,i)=>[new Date(Date.parse(w.fx[0][0])-(1000-i)*864e5).toISOString().slice(0,10),.9]),...w.fx];
  const page=await device({market:{rate:.5,stocks:{},fx,daily:{SPY:{total:w.index,price:w.index},...Object.fromEntries(syms.map(s=>[s,same]))}}});
  await page.route('**/pruefung/index.html',async r=>{const x=await r.fetch();r.fulfill({response:x,body:(await x.text()).replace(/const SYMS=\[.*?\]/,'const SYMS='+JSON.stringify(syms))})});
+ // Die App speichert nach dem Start noch Suchliste und Wechselkurs
+ await page.waitForLoadState('networkidle');
  const before=await page.evaluate(()=>JSON.stringify(localStorage));
  await page.goto('/pruefung/index.html');
  await page.locator('#go').click();
