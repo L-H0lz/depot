@@ -55,7 +55,8 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install platform-tools emulator "$IMAGE" >/dev/null
+          # Der Download von Google bricht gelegentlich ab
+          for i in 1 2 3; do sdkmanager --install platform-tools emulator "$IMAGE" >/dev/null && break; [ $i -lt 3 ]; sleep 10; done
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n test -k "$IMAGE" -d pixel_6
           # Die Web-Tests klicken mit der Maus: Schon beim Drücken verliert ein Feld den Fokus, die Bildschirmtastatur schließt sich, die Seite
