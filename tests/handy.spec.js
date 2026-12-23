@@ -174,3 +174,14 @@ test('Die Website zeigt kein Anmelde-Fenster',async({device})=>{
  await expect(page.locator('#list')).toContainText('Apple');
  await expect(popup(page)).toBeHidden();
 });
+
+test('Eine Rückfrage liegt über dem Anmelde-Fenster und lässt sich zuerst beantworten',async({device})=>{
+ const page=await device({native:true,keys:null});
+ await page.evaluate(()=>{ask('Frage','','A','B').then(x=>{window.picked=x})});
+ await expect(page.locator('#askt')).toHaveText('Frage');
+ await page.locator('#aska').click();
+ await expect.poll(()=>page.evaluate(()=>window.picked)).toBe('a');
+ await page.locator('#homebtn').click();
+ await expect(page.locator('#signin')).toBeHidden();
+ await expect(page.locator('#homeview')).toBeVisible();
+});
