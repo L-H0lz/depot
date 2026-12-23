@@ -150,6 +150,17 @@ async function openSimulated(services){
  return page;
 }
 const back=()=>sh('input keyevent 4');
+// Tippt in einem Dialog von Android auf das Element mit dieser Kennung. Die Hilfs-App von Playwright findet es auf Android 9 nicht zuverlässig
+async function tapDialog(id,before){
+ let m;
+ await expect(async()=>{
+  await sh('rm -f /sdcard/dialog.xml; uiautomator dump /sdcard/dialog.xml');
+  m=(await sh('cat /sdcard/dialog.xml')).match(new RegExp('resource-id="'+id+'"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"'));
+  expect(m,id+' im Dialog').toBeTruthy();
+ }).toPass({timeout:6e4});
+ if(before)await before();
+ await sh(`input tap ${(+m[1]+ +m[3])>>1} ${(+m[2]+ +m[4])>>1}`);
+}
 const front=async()=>(await sh('dumpsys activity activities | grep -m1 mResumedActivity')).includes(PKG);
 
 test.beforeAll(async()=>{
@@ -282,11 +293,7 @@ test('Ganzer Ablauf: Zugang, Position, Konto, Neustart, Chart, Verkauf, Dividend
  // Sicherung über den Speicherdialog von Android
  await p.tap('#setbtn');
  await p.tap('#bksave');
- await dev.wait({res:'android:id/button1'});
- await sleep(2000);
- await shot('alt-speicherdialog');
- const {x,y,width,height}=(await dev.info({res:'android:id/button1'})).bounds;
- await sh(`input tap ${Math.round(x+width/2)} ${Math.round(y+height/2)}`);
+ await tapDialog('android:id/button1',()=>shot('alt-speicherdialog'));
  await p.has('#bkmsg','Sicherung gespeichert.');
  const file=await sh('find /sdcard/ -name "depot-sicherung-*.json" 2>/dev/null | head -1'),text=await sh(`cat "${file}"`);
  expect(JSON.parse(text).data.pos[0].sym).toBe('AAPL');
