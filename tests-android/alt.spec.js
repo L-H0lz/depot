@@ -110,6 +110,10 @@ async function connect(){
   // Echter Fingertipp auf die Mitte. Ist die Tastatur offen oder das Element verdeckt, wird erst gerollt und gewartet
   async tap(sel){
    let at;
+   // Die Tastatur fährt erst kurz nach dem Wählen oder Verlassen eines Felds ein oder aus. Bis dahin träfe der Finger sie statt der Seite
+   const typing=await run(()=>/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+   const settled=async()=>/mInputShown=true/.test(await sh('dumpsys input_method'))===typing;
+   if(!await settled()){for(let i=0;i<15&&!await settled();i++)await sleep(200);await sleep(500)}
    await expect(async()=>{
     const spot=()=>run(s=>{
      const e=document.querySelector(s);
@@ -127,6 +131,7 @@ async function connect(){
    await sh(`input tap ${at.x} ${at.y}`);
    // Trifft der Finger etwas anderes, hat sich die Seite dazwischen verschoben. Manche Knöpfe tauschen ihr Symbol beim Tippen aus
    const got=await run(s=>{const e=document.querySelector(s),h=window.hit;return!h||!e||!h.isConnected||e.contains(h)||h.contains(e)?'':`${h.tagName}#${h.id} statt ${s}, scrollY ${scrollY}, screenY ${screenY}, innerHeight ${innerHeight}`},sel);
+   if(await run(()=>window.hit===null)){await sleep(1000);if(await run(()=>window.hit===null))throw Error('Fingertipp auf '+sel+' kam nicht auf der Seite an '+JSON.stringify(at))}
    if(got)throw Error('Fingertipp traf '+got+' '+JSON.stringify(at));
   },
   close(){stop=true;ws.close()}
