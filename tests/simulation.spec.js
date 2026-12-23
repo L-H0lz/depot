@@ -351,7 +351,8 @@ test('Beide Achsen des Fächers lassen sich zoomen, ein neuer Kurs behält den Z
  await expect(reset).toBeVisible();
  expect((await zoomState(page,'progView')).auto).toBe(false);
  // Zeitachse
- await drag(page,[b.x+200,b.y+b.height-12],[b.x+80,b.y+b.height-12]);
+ // Anteilig zur Breite, denn dieselbe Strecke zoomt in einem breiteren Diagramm weniger
+ await drag(page,[b.x+b.width*.6,b.y+b.height-12],[b.x+b.width*.2,b.y+b.height-12]);
  const zoomed=await zoomState(page,'progView');
  expect(Math.abs(zoomed.width-z.width)).toBeGreaterThan(5);
  // Die Fläche des Fächers ist auch zu sehen, wenn der bisherige Verlauf aus dem Bild ist: grüner Punkt nahe dem rechten Rand
