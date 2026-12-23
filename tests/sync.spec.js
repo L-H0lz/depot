@@ -62,7 +62,8 @@ test('Ohne Verbindung bleibt die Änderung auf dem Gerät und wird später hochg
 
 test('Beim ersten Anmelden kommen verschiedene Aktien zusammen',async({device})=>{
  const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
- const b=await device({storage:{pos:[MSFT]}});
+ // Ohne Kurszugang misst b keinen eigenen Verlauf. Sonst käme je nach Uhrzeit die Frage nach dem Depotverlauf dazu
+ const b=await device({keys:null,storage:{pos:[MSFT]}});
  await login(b);await synced(b);
  expect(symbols(await stored(uid))).toEqual(['AAPL','MSFT']);
  expect(symbols(await local(b,'pos'))).toEqual(['AAPL','MSFT']);
@@ -70,7 +71,8 @@ test('Beim ersten Anmelden kommen verschiedene Aktien zusammen',async({device})=
 
 test('Beim ersten Anmelden mit anderem Bestand derselben Aktie wird gefragt, nichts still überschrieben',async({device})=>{
  const a=await device({storage:{pos:[AAPL]}}),uid=await register(a);
- const b=await device({storage:{pos:[{...AAPL,qty:7}]}});
+ // Ohne Kurszugang misst b keinen eigenen Verlauf. Sonst käme je nach Uhrzeit die Frage nach dem Depotverlauf dazu
+ const b=await device({keys:null,storage:{pos:[{...AAPL,qty:7}]}});
  await login(b);
  await expect(b.locator('#askt')).toHaveText('Apple Inc.: Welcher Stand gilt?');
  expect((await stored(uid))[0].qty).toBe(10);
@@ -78,6 +80,32 @@ test('Beim ersten Anmelden mit anderem Bestand derselben Aktie wird gefragt, nic
  await b.getByRole('button',{name:'Stand aus dem Konto'}).click();
  await synced(b);
  expect(await local(b,'pos')).toEqual([AAPL]);
+});
+
+// Älterer Verlaufspunkt im Konto; das zweite Gerät misst danach selbst und hat damit einen Punkt, den das Konto nicht kennt
+const T=Math.floor(Date.now()/6e5)*6e5-36e5,measured=page=>expect.poll(async()=>(await local(page,'hist')||[]).length).toBe(1);
+test('Ein neues Gerät mit demselben Bestand fragt nicht nach dem Depotverlauf und behält den aus dem Konto',async({device})=>{
+ const uid=await register(await device({keys:null,storage:{pos:[AAPL],hist:[{t:T,v:1000,c:AAPL.qty*AAPL.buy}]}}));
+ const b=await device({storage:{pos:[AAPL]}});
+ await measured(b);
+ await login(b);await synced(b);
+ await expect(b.locator('#ask')).toBeHidden();
+ expect((await local(b,'hist')).map(p=>p.t)).toContain(T);
+ const saved=await stored(uid,'hist');
+ expect(saved).toHaveLength(2);
+ expect(saved[0]).toEqual([T/1e3,1000,AAPL.qty*AAPL.buy]);
+});
+
+test('Ein Depotverlauf aus einem anderen Bestand wird nicht ungefragt vermischt',async({device})=>{
+ const uid=await register(await device({keys:null,storage:{pos:[AAPL],hist:[{t:T,v:1000,c:AAPL.qty*AAPL.buy}]}}));
+ const b=await device({storage:{pos:[MSFT]}});
+ await measured(b);
+ await login(b);
+ await expect(b.locator('#askt')).toHaveText('Welcher Depotverlauf gilt?');
+ expect(await stored(uid,'hist')).toHaveLength(1);
+ await b.getByRole('button',{name:'Verlauf aus dem Konto'}).click();
+ await synced(b);
+ expect((await local(b,'hist')).map(p=>p.t)).toContain(T);
 });
 
 test('Gleichzeitige Änderungen auf zwei Geräten werden zusammengeführt',async({device})=>{

@@ -2431,7 +2431,8 @@ async function syncHist(who){
  // Erster Abgleich dieses Geräts mit eigenem, abweichendem Verlauf: nicht ungefragt vermischen
  const own=ex.rh;
  if(own)by=new Map();
- else if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3))){
+ // Ausnahme: Punkte zum Einstand des eben abgeglichenen Bestands gehören zu diesem Depot (neues Gerät, das schon einmal gemessen hat)
+ else if(!ex.h&&remote.length&&hist.some(p=>!by.has(Math.round(p.t/1e3)*1e3)&&Math.abs(p.c-pos.reduce((n,x)=>n+x.qty*x.buy,0))>=.02)){
   const since=h=>h.length+(h.length===1?' Punkt':' Punkte')+' seit '+new Date(h[0].t).toLocaleDateString('de-DE');
   if((histPick==null?undefined:histPick.uid)!==who.uid){const v=stand;return async()=>{const c=await ask('Welcher Depotverlauf gilt?','Im Konto: '+since(remote)+'. Auf diesem Gerät: '+since(hist)+'. Zusammenführen passt nur, wenn beide Verläufe dasselbe Depot zeigen.','Verlauf aus dem Konto','Verlauf von diesem Gerät','Beide zusammenführen',v);if(c)histPick={uid:who.uid,c}}}
   const c=histPick.c;histPick=null;
