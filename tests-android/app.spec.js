@@ -17,6 +17,10 @@ async function open({signin}={}){
  const t=Date.now();
  await expect.poll(()=>page.evaluate(()=>window.depotReady===true),{timeout:6e4,message:'App ist vollständig gestartet'}).toBe(true);
  if(Date.now()-t>2000)console.log('Start der App dauerte nach dem Laden noch '+(Date.now()-t)+' ms');
+ // Beim ersten Start nach dem Hochfahren kann die Seite schon laufen, bevor ihr Fenster eine Größe hat. Dann liegt jeder Knopf außerhalb
+ let size;
+ await expect(async()=>{size=await page.evaluate(()=>[innerWidth,innerHeight]);expect(Math.min(...size),'Fenstergröße '+size).toBeGreaterThan(200)}).toPass({timeout:6e4});
+ if(Date.now()-t>2000)console.log('Fenster bereit nach '+(Date.now()-t)+' ms: '+size);
  if(!signin)await skipSignin(page);
  return page;
 }
