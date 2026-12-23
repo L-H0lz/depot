@@ -1,4 +1,4 @@
-// Risikoprofil je Aktie und fürs Depot
+// Risikoprofil je Aktie und fürs Depot, Klumpenrisiko
 const {test,expect,local,openPosition}=require('./helpers');
 const {world,tradingDays,Kennzahlen}=require('./kurse');
 const Simulation=require('../simulation-4.js');
@@ -71,6 +71,34 @@ test.describe('Formeln',()=>{
   expect(young.days).toBe(399);
   expect(young.short).toEqual({sym:'B',from:b.total[b.total.length-400][0]});
   expect(Kennzahlen.depotRisk({assets:[{sym:'A',weight:3,total:a.total},{sym:'B',weight:1,total:b.total.slice(-400)}],index,fx,span:'1y'}).short).toBeNull();
+ });
+ test('Klumpenrisiko: identische Aktien zählen als eine, die Beiträge ergeben 100 %',()=>{
+  const w=world(),f=l=>Kennzahlen.clusterRisk({assets:l.map(([t,weight],i)=>({sym:'S'+i,weight,total:t})),index:w.index,fx:w.fx,span:'5y'});
+  const same=f([[w.total,5],[w.total,5]]);
+  expect(same.count).toBeCloseTo(1,10);
+  expect(same.pairs).toEqual([{a:'S0',b:'S1',value:expect.closeTo(1,10)}]);
+  const b=world({own:.02,seed:9}),c=world({own:.03,seed:20,beta:.2}),mix=f([[w.total,5],[b.total,2],[c.total,3]]);
+  expect(mix.parts.reduce((n,x)=>n+x.risk,0)).toBeCloseTo(1,12);
+  expect(mix.pairs).toHaveLength(3);
+  expect(mix.pairs.map(x=>x.value)).toEqual(mix.pairs.map(x=>x.value).sort((x,y)=>y-x));
+  // Dieselben Beiträge wie in der Depotprognose
+  const sim=Simulation.run({assets:[[w,5],[b,2],[c,3]].map(([x,weight],i)=>({sym:'S'+i,weight,total:x.total,price:x.price})),index:w.index,fx:w.fx,rf:.03,erp:.04,paths:100});
+  mix.parts.forEach((x,i)=>expect(x.risk).toBeCloseTo(sim.assets[i].risk,12));
+  expect(f([[w.total,5],[b.total.slice(-250),5]])).toEqual({days:249});
+ });
+ test('Klumpenrisiko: 6 gleiche Aktien mit Korrelation 0,4 streuen wie 2 unabhängige',()=>{
+  // Exakt konstruiert: Zeilen einer Hadamard-Matrix sind unabhängig, haben den Mittelwert 0 und dieselbe Varianz.
+  // Aktie i = √0,4 × gemeinsame Bewegung + √0,6 × eigene Bewegung, also Korrelation 0,4 zwischen allen Paaren
+  const bit=x=>{let n=0;for(;x;x&=x-1)n++;return n%2?-1:1},H=(row,t)=>bit(row&t),n=256,days=tradingDays(n+1);
+  const rows=i=>{let v=0;return days.map((d,t)=>{if(t)v+=.01*(Math.sqrt(.4)*H(1,t-1)+Math.sqrt(.6)*H(2+i,t-1));return[d,100*Math.exp(v)]})};
+  const r=Kennzahlen.clusterRisk({assets:Array.from({length:6},(_,i)=>({sym:'S'+i,weight:1,total:rows(i)})),index:rows(9),fx:days.map(d=>[d,1]),span:'max'});
+  expect(r.count).toBeCloseTo(2,9);
+  r.pairs.forEach(x=>expect(x.value).toBeCloseTo(.4,9));
+  r.parts.forEach(x=>expect(x.risk).toBeCloseTo(1/6,9));
+ });
+ test('Korrelation von Hand: gegenläufig −1, halb gemeinsam 0,5',()=>{
+  expect(Kennzahlen.correlation([1,2,3],[3,2,1])).toBeCloseTo(-1,12);
+  expect(Kennzahlen.correlation([1,2,3],[1,3,2])).toBeCloseTo(.5,12);
  });
 });
 
@@ -150,4 +178,37 @@ test('Fehlende Daten werden angezeigt und nicht ständig neu angefragt',async({d
  const p3=await device({storage:{pos:[]}});
  await p3.locator('#toolbtn').click();
  await expect(p3.locator('#drmsg')).toHaveText('Lege zuerst eine Position an.');
+});
+
+test('Klumpenrisiko: Kernaussage, Paare, Balken, Details und Zeitraum',async({device})=>{
+ const m=market(),c=world({own:.012,seed:1});
+ m.daily.TSLA={total:c.total,price:c.price};m.stocks.TSLA={name:'Tesla, Inc.',price:300,prev:300};
+ const page=await device({market:m,storage:{pos:[AAPL,MSFT,{sym:'TSLA',name:'Tesla, Inc.',qty:10,buy:100}]}}),box=page.locator('#toolcluster');
+ await page.locator('#toolbtn').click();
+ const f=span=>Kennzahlen.clusterRisk({assets:[['AAPL',1000],['MSFT',1000],['TSLA',1500]].map(([sym,weight])=>({sym,weight,total:m.daily[sym].total})),index:m.daily.SPY.total,fx:m.fx,span}),r=f('5y');
+ await expect(page.locator('#clmain')).toHaveText('Deine 3 Aktien streuen etwa so wie '+(Math.round(r.count)===1?'eine einzige.':Math.round(r.count)+' unabhängige.'));
+ await expect(page.locator('#clpairs p')).toHaveCount(3);
+ await expect(page.locator('#clpairs p').first()).toHaveText('Apple Inc. und Tesla, Inc.: laufen meist gemeinsam');
+ await expect(box).toContainText('In Krisen bewegen sich Aktien meist stärker gemeinsam.');
+ const top=[...r.parts].sort((a,b)=>b.risk-a.risk)[0];
+ await expect(page.locator('#clparts .risk')).toHaveCount(3);
+ await expect(page.locator('#clparts .risk small').first()).toHaveText(Math.round(top.weight*100)+' % des Depots, '+Math.round(top.risk*100)+' % des Risikos');
+ await expect(page.locator('#clall')).toBeHidden();
+ await box.locator('summary').click();
+ await expect(page.locator('#clall')).toContainText('AAPL und TSLA');
+ await page.locator('#clspan button',{hasText:'1 Jahr'}).click();
+ await expect(page.locator('#clnote')).toContainText('252 gemeinsamen Handelstagen');
+ await expect(page.locator('#drspan button',{hasText:'1 Jahr'})).toHaveAttribute('aria-pressed','true');
+ expect(await box.innerText()).not.toContain('€');
+});
+
+test('Klumpenrisiko erst ab zwei Positionen, sonst mit Hinweis',async({device})=>{
+ const one=await device({market:market(),storage:{pos:[AAPL]}});
+ await one.locator('#toolbtn').click();
+ await expect(one.locator('#drout')).toBeVisible();
+ await expect(one.locator('#toolcluster')).toBeHidden();
+ const m=market();m.daily.MSFT.total=m.daily.MSFT.total.slice(-100);
+ const page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
+ await page.locator('#toolbtn').click();
+ await expect(page.locator('#clmsg')).toHaveText('Dafür braucht es mindestens zwei Positionen mit genug Kursen. Nicht enthalten: Microsoft Corporation (weniger als 250 Handelstage).');
 });

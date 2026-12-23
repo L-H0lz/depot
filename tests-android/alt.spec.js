@@ -326,6 +326,10 @@ test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
  await p.tap('#toolbtn');await p.see('#toolsview');
  await p.has('#drout','Größter Rückgang');
  await shot('alt-risikoprofil');
+ // Klumpenrisiko braucht zwei Positionen
+ await p.run(()=>{price.SPY=100;pos=[pos[0],{sym:'SPY',name:'ETF auf den S&P 500',qty:5,buy:50}];render()});
+ await p.see('#clout');await p.has('#clmain','Deine 2 Aktien streuen');
+ await p.run(()=>{pos=[pos[0]];render()});
  await p.tap('#toollist button');
  await p.see('#simout');
  await p.has('#siminfo','Kursziel');
