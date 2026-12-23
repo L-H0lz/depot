@@ -183,7 +183,7 @@ test('Analysen: Aktien aus Depot und Watchlist, Zurück führt wieder dorthin',a
  await expect(info(page)).not.toContainText('Kursziel');
  await page.goBack();
  await expect(page.locator('#toolsview')).toBeVisible();
- await page.locator('#toolbtn').click();
+ await page.locator('#homebtn').click();
  await expect(page.locator('#homeview')).toBeVisible();
  // Eine andere Aktie öffnet wieder den normalen Chart
  await openPosition(page,'AAPL');
@@ -193,6 +193,7 @@ test('Analysen: Aktien aus Depot und Watchlist, Zurück führt wieder dorthin',a
 
 test('Nur gesuchte Aktie: letzter Kurs aus dem Chart',async({device})=>{
  const page=await device({market:market()});
+ await page.locator('#searchbtn').click();
  await page.locator('#q').fill('micro');
  await page.locator('#results button',{hasText:'MSFT'}).click();
  await expect.poll(()=>page.evaluate('bars.length')).toBeGreaterThan(0);
@@ -275,7 +276,7 @@ test('Depotprognose: Umschalter, Spanne in Euro, Risikobeitrag und zurück zum V
  const text=await pinfo(page).innerText();
  await page.locator('#progh button',{hasText:'3 Monate'}).click();
  await expect(pinfo(page)).not.toHaveText(text);
- await page.locator('#hp button',{hasText:'Verlauf'}).click();
+ await page.locator('#hm button',{hasText:'Wert'}).click();
  await expect(page.locator('#histview')).toBeVisible();
  await expect(page.locator('#progbox')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>!!hchart.timeScale().getVisibleLogicalRange())).toBe(true);

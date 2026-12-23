@@ -4,7 +4,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),{createHash}=re
 const ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 const LIB=read('index.html').match(/<script src="(lightweight[^"]+)"/)[1];
 const version=n=>read('index.html').replace('<title>Depot</title>',`<title>V${n}</title>`);
-const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80};
 
 // Server wie GitHub Pages (Unterordner, 10 Minuten Browser-Cache, ETag), dessen Dateien sich im Test austauschen lassen
@@ -95,7 +95,7 @@ test('Im Cache liegen nur Dateien der App und keine Schlüssel',async({site})=>{
  await site.install(1);
  await site.expectVersion(1,async page=>{
   const c=await cached(page);
-  expect(Object.keys(c).map(u=>u.replace(site.url,'')).sort()).toEqual(['',LIB,'start-1.js','handy-2.js','simulation-4.js','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].sort());
+  expect(Object.keys(c).map(u=>u.replace(site.url,'')).sort()).toEqual(['',LIB,'start-1.js','handy-2.js','simulation-4.js','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest','inter-tight-5.woff2'].sort());
   expect(JSON.stringify(c)).not.toContain('GEHEIM');
  });
 });

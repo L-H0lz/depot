@@ -240,6 +240,7 @@ async function addPosition(page,sym,qty,buy){
  await f.getByRole('button',{name:'Position speichern'}).click();
 }
 const openPosition=(page,sym)=>page.locator('#list .row',{hasText:sym}).locator('.pick').click();
+async function deletePosition(page,sym){await openPosition(page,sym);await page.locator('#actDel').click();await expect(page.locator('#homeview')).toBeVisible()}
 // Klickt button und liefert die Datei, die dabei gespeichert wird. In der echten App ersetzt dies den Speicherdialog von Android,
 // den tests-android/app.spec.js mit dem Gerät prüft.
 async function download(page,button){
@@ -253,4 +254,4 @@ async function download(page,button){
  return{name:d.suggestedFilename(),text:fs.readFileSync(await d.path(),'utf8')};
 }
 
-module.exports={skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition};
+module.exports={skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};

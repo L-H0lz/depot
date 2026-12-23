@@ -121,3 +121,32 @@ test('Abmelden behält die Daten auf dem Gerät und fragt bei offenen Änderunge
  expect((await local(page,'pos'))[0].qty).toBe(11);
  expect(await local(page,'acct')).toBeFalsy();
 });
+
+test('Leiste unten: jeder Bereich ist erreichbar und markiert, nichts ragt seitlich heraus',async({device})=>{
+ const page=await device({storage:{pos:[AAPL,MSFT],watch:[{sym:'TSLA',name:'Tesla, Inc.'}]}}),nav=page.locator('#nav [aria-current]');
+ const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.setViewportSize({width:320,height:568});
+ await expect(nav).toHaveText('Depot');
+ for(const [id,box,name] of [['watchbtn','watchview','Watchlist'],['searchbtn','searchview','Suche'],['toolbtn','toolsview','Analysen'],['setbtn','settingsview','Mehr'],['homebtn','homeview','Depot']]){
+  await page.locator('#'+id).click();
+  await expect(page.locator('#'+box)).toBeVisible();
+  await expect(nav).toHaveText(name);
+  await fits();
+ }
+ // Eine Aktie aus der Watchlist gehört weiter zur Watchlist, der Pfeil führt dorthin zurück
+ await page.locator('#watchbtn').click();
+ await page.locator('#wlist .pick').click();
+ await expect(page.locator('#cprice')).toHaveText('150,00 €');
+ await expect(nav).toHaveText('Watchlist');
+ await fits();
+ await page.locator('#backbtn').click();
+ await expect(page.locator('#watchview')).toBeVisible();
+});
+
+test('Statuszeile: im Normalfall kurz, eine Störung steht offen da',async({device})=>{
+ const page=await device({storage:{pos:[AAPL]}});
+ await expect(page.locator('#stat')).toContainText('Kurse von');
+ await expect(page.locator('#stwarn')).toBeHidden();
+ await page.evaluate(()=>{priceErr='Test';showStatus()});
+ await expect(page.locator('#stwarn')).toContainText('Kursabruf gestört: Test');
+});

@@ -1,4 +1,4 @@
-const {test,expect,FIRESTORE,stored,local,download}=require('./helpers');
+const {test,expect,FIRESTORE,stored,local,download,deletePosition}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:200,sd:'2026-11-11',sf:2},BRK={sym:'BRK.B',name:'Berkshire',qty:1.25,buy:300,pct:30};
 const SALE={id:1700000000000,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:2,price:250,buy:200,more:[4.9]},DIV={id:1700000000001,d:'2026-02-03',sym:'AAPL',name:'Apple Inc.',amount:12.34};
 const DAY=864e5,T=Math.floor(Date.now()/6e5)*6e5;
@@ -54,7 +54,7 @@ test('Sicherung auf einem leeren Gerät wiederherstellen; Abbrechen ändert nich
 test('Gelöschte Position kommt zurück, der Alpaca-Zugang bleibt',async({device})=>{
  const page=await device({storage:STORE}),{text}=await saveFile(page);
  await page.locator('#homebtn').click();
- await page.locator('#list .row',{hasText:'AAPL'}).locator('.del').click();
+ await deletePosition(page,'AAPL');
  await expect(page.locator('#list')).not.toContainText('AAPL');
  await restore(page,text);
  await page.locator('#homebtn').click();

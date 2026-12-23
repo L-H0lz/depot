@@ -23,9 +23,12 @@ test('Zurück-Taste schließt immer nur das Oberste und verlässt die App erst a
   await expect(page.locator('#homeview')).toBeVisible();
  }
  // Suche
+ await page.locator('#searchbtn').click();
  await page.locator('#q').fill('App');
  await back(page);
  await expect(page.locator('#q')).toHaveValue('');
+ await back(page);
+ await expect(page.locator('#homeview')).toBeVisible();
  // Fenster und Rückfrage übereinander
  await page.locator('#addbtn').click();
  await page.locator('#add [name=sym]').fill('MSFT');

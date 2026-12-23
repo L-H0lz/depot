@@ -115,7 +115,7 @@ async function connect(){
      const e=document.querySelector(s);
      if(!e||!e.getClientRects().length)return null;
      let r=e.getBoundingClientRect();
-     if(r.top<60||r.bottom>innerHeight-10){e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}
+     if(r.top<60||r.bottom>innerHeight-90){e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}
      // So alte Fassungen melden screenY immer als 0, obwohl die Seite unter der 24 Punkte hohen Statusleiste beginnt
      const x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);
      return{x:Math.round((x+screenX)*devicePixelRatio),y:Math.round((y+(screenY||24))*devicePixelRatio),free:!!top&&(e.contains(top)||top.contains(e))};
