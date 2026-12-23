@@ -72,6 +72,8 @@ test('Knöpfe stehen über der Leiste, bei offenem Formular darunter im Text; de
  const page=await device({market:market(),storage:{pos:[AAPL]}});
  await page.setViewportSize({width:360,height:560});
  await openPosition(page,'AAPL');
+ // Im echten Handy lässt sich das Fenster nicht verkleinern, darum die Seite künstlich verlängern
+ await page.evaluate(()=>{$('riskprof').after(Object.assign(document.createElement('div'),{style:'height:600px'}))});
  const gap=()=>page.evaluate(()=>Math.round($('nav').getBoundingClientRect().top-$('acts').getBoundingClientRect().bottom));
  await expect.poll(gap).toBe(0);
  await page.locator('#actSell').click();
