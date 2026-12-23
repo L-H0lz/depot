@@ -75,9 +75,11 @@ test('Zurück-Taste führt durch die App und verlässt sie erst auf der Startsei
 test('Inhalt liegt nicht unter Statusleiste oder Navigationsleiste',async()=>{
  const page=await open();
  // Entweder hält die App Abstand über das CSS oder Android rückt die ganze Ansicht ein
- const m=await page.evaluate(()=>({top:document.getElementById('top').getBoundingClientRect().top,pad:parseFloat(getComputedStyle(document.body).paddingTop),h:innerHeight*devicePixelRatio,screen:screen.height*devicePixelRatio}));
+ const m=await page.evaluate(()=>({top:document.querySelector('main').getBoundingClientRect().top,nav:innerHeight-document.getElementById('homebtn').getBoundingClientRect().bottom,below:parseFloat(getComputedStyle(document.body).paddingBottom),pad:parseFloat(getComputedStyle(document.body).paddingTop),h:innerHeight*devicePixelRatio,screen:screen.height*devicePixelRatio}));
  console.log('Ränder '+JSON.stringify(m));
  expect(m.pad>0||m.h<m.screen-50).toBe(true);
+ // Die Leiste unten endet über der Navigationsleiste von Android
+ expect(m.nav).toBeGreaterThanOrEqual(m.below-1);
 });
 test('Sicherung speichern und wieder einlesen',async()=>{
  let page=await open();
