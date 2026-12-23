@@ -1,5 +1,5 @@
 const {readFileSync}=require('fs');
-const {test,expect,openPosition}=require('./helpers');
+const {test,expect,openPosition,local,FIRESTORE}=require('./helpers');
 const POS=[{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80}];
 const back=page=>page.evaluate(()=>phone.back());
 const minimized=page=>page.evaluate(()=>phone.calls.filter(c=>c==='App.minimizeApp').length);
@@ -56,7 +56,8 @@ test('Aus der Watchlist geöffnete Aktie führt zurück zur Watchlist',async({de
 });
 
 test('Rückfrage ohne Abbrechen wird von der Zurück-Taste nicht beantwortet',async({device})=>{
- const page=await device({native:true});
+ const page=await device({native:true,signin:true});
+ await page.locator('#signskip').click();
  await page.evaluate(()=>{window.answer=0;ask('Welcher Stand gilt?','','Konto','Gerät').then(r=>{answer=r})});
  await expect(page.locator('#ask')).toBeVisible();
  await back(page);
@@ -119,4 +120,57 @@ test('Website bleibt unverändert: Download statt Speicherdialog, kein App-Layou
  await settings(page);
  const [d]=await Promise.all([page.waitForEvent('download'),page.locator('#bksave').click()]);
  expect(JSON.parse(readFileSync(await d.path(),'utf8')).app).toBe('depot');
+});
+
+const popup=page=>page.locator('#signin');
+test('Anmelde-Fenster erscheint in der App bei jedem Öffnen ohne Konto und lässt sich überspringen',async({device})=>{
+ const page=await device({native:true,signin:true,storage:{pos:POS}});
+ await expect(popup(page)).toBeVisible();
+ await page.getByRole('button',{name:'Ohne Konto weiter'}).click();
+ await expect(popup(page)).toBeHidden();
+ await expect(page.locator('#list')).toContainText('Apple');
+ // Das Formular steht danach wieder in den Einstellungen
+ await settings(page);
+ await expect(page.locator('#settingsview #login')).toBeVisible();
+ await page.reload();
+ await expect(popup(page)).toBeVisible();
+ await back(page);
+ await expect(popup(page)).toBeHidden();
+ expect(await minimized(page)).toBe(0);
+});
+test('Anmelde-Fenster zeigt Fehler und blockiert den Start ohne Internet nicht',async({device})=>{
+ const page=await device({native:true,signin:true,storage:{pos:POS}});
+ const f=popup(page).locator('#login');
+ await f.locator('[name=email]').fill('niemand@example.com');
+ await f.locator('[name=pw]').fill('falsch-123');
+ await f.getByRole('button',{name:'Anmelden',exact:true}).click();
+ await expect(popup(page).locator('#acctmsg')).toHaveText('E-Mail oder Passwort stimmt nicht.');
+ page.net.offline=true;
+ await f.getByRole('button',{name:'Anmelden',exact:true}).click();
+ await expect(popup(page).locator('#acctmsg')).toHaveText('Keine Verbindung zum Konto-Dienst.');
+ await page.locator('#signskip').click();
+ await expect(page.locator('#list')).toContainText('Apple');
+});
+test('Nach der Anmeldung schließt sich das Fenster und kommt erst nach dem Abmelden wieder',async({device})=>{
+ test.skip(!FIRESTORE,'braucht den Firestore-Emulator (npm test)');
+ const page=await device({native:true,signin:true,storage:{pos:POS}});
+ const f=popup(page).locator('#login');
+ await f.locator('[name=email]').fill('neu@example.com');
+ await f.locator('[name=pw]').fill('geheim-123');
+ await f.getByRole('button',{name:'Neues Konto anlegen'}).click();
+ await expect(popup(page)).toBeHidden();
+ await expect.poll(async()=>(await local(page,'sync'))?.dirty).toBe(false);
+ await page.reload();
+ await expect(page.locator('#list')).toContainText('Apple');
+ await expect(popup(page)).toBeHidden();
+ await settings(page);
+ await page.locator('#logout').click();
+ await expect(page.locator('#login')).toBeVisible();
+ await page.reload();
+ await expect(popup(page)).toBeVisible();
+});
+test('Die Website zeigt kein Anmelde-Fenster',async({device})=>{
+ const page=await device({signin:true,storage:{pos:POS}});
+ await expect(page.locator('#list')).toContainText('Apple');
+ await expect(popup(page)).toBeHidden();
 });

@@ -129,24 +129,29 @@ async function connect(){
  await p.ready();
  return p;
 }
-async function open(){
+// Schließt das Anmelde-Fenster wie ein Nutzer ohne Konto
+async function skip(p){if(await p.visible('#signin')){await p.tap('#signskip');await p.see('#signin',false)}}
+async function open({signin}={}){
  if(page)page.close();
  page=null;
  await sh(`am force-stop ${PKG}`);
  await sh(`am start -W -n ${PKG}/.MainActivity`);
- return page=await connect();
+ page=await connect();
+ if(!signin)await skip(page);
+ return page;
 }
 const net=async on=>{for(const x of['wifi','data'])await sh(`svc ${x} ${on?'enable':'disable'}`)};
 // Startet ohne Internet, bis die Dienste nachgebaut sind: Das echte Firebase würde das Testkonto abmelden
-async function openSimulated(services){
+async function openSimulated(services,{signin}={}){
  await net(false);
  try{
-  const p=await open();
+  const p=await open({signin});
   await simulate(p.context,p,services);
   await p.intercept();
  }finally{await net(true)}
  await expect.poll(()=>page.run(()=>navigator.onLine),{timeout:3e4}).toBe(true);
  await page.reload();
+ if(!signin)await skip(page);
  return page;
 }
 const back=()=>sh('input keyevent 4');
@@ -318,4 +323,34 @@ test('Ohne Internet: Daten bleiben und die App reagiert',async()=>{
   await p.tap('#setbtn');await p.see('#settingsview');
   expect(p.errors).toEqual([]);
  }finally{await net(true)}
+});
+test('Anmelde-Fenster: anmelden mit Fingertipps, danach bleibt es weg; Zurück-Taste führt ohne Konto weiter',async()=>{
+ const services={accounts:new Map(),problems:[]};
+ let p=await openSimulated(services,{signin:true});
+ await p.see('#signin');
+ await sleep(1000);
+ await shot('alt-anmeldung');
+ await back();
+ await p.see('#signin',false);
+ expect(await front()).toBe(true);
+
+ p=await openSimulated(services,{signin:true});
+ await p.see('#signin');
+ await p.tap('#login [name=email]');
+ await sh('input text fenster@example.com');
+ await expect.poll(()=>p.run(()=>document.querySelector('#login [name=email]').value)).toBe('fenster@example.com');
+ await p.tap('#login [name=pw]');
+ await sh('input text geheim-123');
+ await expect.poll(()=>p.run(()=>document.querySelector('#login [name=pw]').value)).toBe('geheim-123');
+ await shot('alt-anmeldung-tastatur');
+ await p.tap('#signup');
+ await p.see('#signin',false);
+ await p.has('#acctstate','Abgeglichen um');
+ await sleep(6000);
+
+ p=await openSimulated(services,{signin:true});
+ await p.has('#acctmail','fenster@example.com');
+ expect(await p.visible('#signin')).toBe(false);
+ expect(p.errors).toEqual([]);
+ expect(services.problems).toEqual([]);
 });
