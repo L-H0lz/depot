@@ -181,7 +181,8 @@ async function openPhone(phone){
  await page.waitForLoadState();
  return page;
 }
-const skipSignin=page=>page.addLocatorHandler(page.locator('#signskip'),b=>b.click());
+// Eine offene Rückfrage liegt über dem Anmelde-Fenster und muss zuerst beantwortet werden
+const skipSignin=page=>page.addLocatorHandler(page.locator('body:not(:has(#ask:not([hidden]))) #signskip'),b=>b.click());
 const test=base.test.extend({
  phone:[async({},use)=>{
   if(!process.env.ANDROID)return use(null);
