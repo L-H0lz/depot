@@ -58,6 +58,10 @@ jobs:
           sdkmanager --install platform-tools emulator "$IMAGE" >/dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n test -k "$IMAGE" -d pixel_6
+          # Die Web-Tests klicken mit der Maus: Schon beim Drücken verliert ein Feld den Fokus, die Bildschirmtastatur schließt sich, die Seite
+          # verrutscht, und das Loslassen trifft etwas anderes. Mit angeschlossener Tastatur erscheint keine auf dem Bildschirm.
+          # Die Bildschirmtastatur prüfen app.spec.js und alt.spec.js mit echten Fingertipps
+          case "${{ matrix.suite }}" in funktionen*) sed -i '/^hw.keyboard *=/d' "$ANDROID_AVD_HOME/test.avd/config.ini"; echo 'hw.keyboard=yes' >> "$ANDROID_AVD_HOME/test.avd/config.ini";; esac
       - name: Emulator starten
         timeout-minutes: 10
         run: |
@@ -80,9 +84,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-          # Diese Tests klicken mit der Maus. Schließt sich dabei die Bildschirmtastatur, verrutscht die Seite mitten im Klick.
-          # Die Tastatur prüfen app.spec.js und alt.spec.js mit echten Fingertipps
-          for i in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$i"; done
+          adb shell settings put secure show_ime_with_hard_keyboard 0
           npx playwright install --with-deps chromium
           SUITE=${{ matrix.suite }}
           # Seltene Fehler gezielt suchen: beide Teile wiederholen dann nur die genannten Tests
