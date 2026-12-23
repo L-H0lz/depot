@@ -1,5 +1,5 @@
 const {test,expect,FIRESTORE,stored,local,openPosition,download,appHtml,SOURCE}=require('./helpers');
-const Simulation=require('../simulation-2.js'),{world,tradingDays,normal}=require('./kurse');
+const Simulation=require('../simulation-3.js'),{world,tradingDays,normal}=require('./kurse');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:120},MSFT={sym:'MSFT',name:'Microsoft Corporation'};
 const input=(w,o={})=>({assets:[{sym:'AAPL',weight:1,total:w.total,price:w.price}],index:w.index,fx:w.fx,rf:.032,erp:.045,scenario:'mid',...o});
 const flatFx=w=>w.fx.map(([d])=>[d,.9]);
@@ -83,6 +83,11 @@ test.describe('Rechenkern',()=>{
   expect(res.assets[0].risk+res.assets[1].risk).toBeCloseTo(1,12);
   expect(res.assets[1].risk).toBeGreaterThan(.25);
   expect(Simulation.run(input(w)).assets[0].risk).toBeCloseTo(1,12);
+ });
+ test('Anteil 0 verändert das Ergebnis nicht, solange die Handelstage gleich bleiben',()=>{
+  const w=world(),b=world({own:.03}),A={sym:'A',weight:3,total:w.total,price:w.price},alone=Simulation.run(input(w,{assets:[A]})),r=Simulation.run(input(w,{assets:[A,{sym:'B',weight:0,total:b.total,price:b.price}]}));
+  expect(r.ends.map(e=>[e.low,e.mid,e.high,e.loss])).toEqual(alone.ends.map(e=>[e.low,e.mid,e.high,e.loss]));
+  expect(r.assets[1].weight).toBe(0);expect(r.assets[1].risk).toBe(0);
  });
  test('Zu kurze Historie wird abgelehnt, eine knappe markiert',()=>{
   const cut=n=>{const w=world();return input({...w,total:w.total.slice(-n),price:w.price.slice(-n)})};
@@ -326,6 +331,103 @@ test('Analysen führt direkt zur Depotprognose',async({device})=>{
  await page.locator('#toolprogbtn').click();
  await expect(page.locator('#homeview')).toBeVisible();
  await progDone(page);
+});
+
+// ---------- Kaufvorschau ----------
+const buyInfo=page=>page.locator('#buyinfo');
+const buyDone=page=>expect(page.locator('#buyout')).toBeVisible();
+const fillAdd=async(page,sym,qty)=>{await page.locator('#addbtn').click();await page.locator('#add [name=sym]').fill(sym);await page.locator('#add [name=qty]').fill(qty)};
+const signed=v=>{const x=Math.abs(v)<.0995?Math.round(v*1000)/10:Math.round(v*100);return(x<0?'−':'+')+Math.abs(x).toLocaleString('de-DE')+' %'};
+const span=e=>signed(e.low-1)+' bis '+signed(e.high-1);
+const whole=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const mixed=(m,a,b)=>Simulation.run({assets:[{sym:'AAPL',weight:a,...m.daily.AAPL},{sym:'MSFT',weight:b,...m.daily.MSFT}],index:m.daily.SPY.total,fx:m.fx,rf:.032,erp:.045});
+const plain=t=>t.replace(/\s+/g,' ');
+
+test('Kaufvorschau in „Position hinzufügen“: vorher und nachher, ohne etwas zu speichern',async({device})=>{
+ const m=two(),page=await device({market:m,storage:{pos:[AAPL]}});
+ await expect(page.locator('#total')).toHaveText('1.000,00 €');
+ await page.locator('#addbtn').click();
+ await expect(page.locator('#buybox')).toBeHidden();
+ await page.locator('#add [name=sym]').fill('msft');
+ await expect(page.locator('#buybox')).toBeHidden();
+ await page.locator('#add [name=qty]').fill('5');
+ await buyDone(page);
+ // 5 Stück zu 200 € kommen zu 1.000 € Apple dazu, gegen eine eigene Rechnung geprüft
+ const before=mixed(m,1000,0),after=mixed(m,1000,1000),text=async()=>plain(await buyInfo(page).innerText());
+ let t=await text();
+ expect(t).toContain(span(before.ends[3]));expect(t).toContain(span(after.ends[3]));
+ expect(t).toContain(plain(whole(before.ends[3].low*1000)));expect(t).toContain(plain(whole(after.ends[3].high*2000)));
+ expect(t).toContain('Anteil dieser Aktie am Depot 0 % 50 %');
+ expect(t).toContain('Anteil dieser Aktie am Risiko 0 % '+Math.round(after.assets[1].risk*100)+' %');
+ await expect(page.locator('#buybox')).toContainText('Simulation, keine Vorhersage.');
+ await expect(page.locator('#buytext')).toContainText('stärker als bisher');
+ await page.locator('#buyh button',{hasText:'3 Monate'}).click();
+ expect(await text()).toContain(span(after.ends[1]));
+ // Andere Stückzahl rechnet neu
+ await page.locator('#add [name=qty]').fill('1,25');
+ await expect(buyInfo(page)).toContainText('20 %');
+ await page.locator('#add [name=qty]').fill('');
+ await expect(page.locator('#buybox')).toBeHidden();
+ expect((await local(page,'pos')).map(p=>p.sym)).toEqual(['AAPL']);
+ // Speichern geht wie bisher, danach ist die Vorschau weg
+ await page.locator('#add [name=qty]').fill('5');await page.locator('#add [name=buy]').fill('150');
+ await buyDone(page);
+ await page.locator('#add button').click();
+ await expect(page.locator('#modal')).toBeHidden();
+ await expect(page.locator('#total')).toHaveText('2.000,00 €');
+ await page.locator('#addbtn').click();
+ await expect(page.locator('#buybox')).toBeHidden();
+});
+
+test('Kaufvorschau in „Nachkauf erfassen“, inkognito ohne Eurobeträge',async({device})=>{
+ const m=two(),page=await device({market:m,storage:{pos:[AAPL,MS]}});
+ await expect(page.locator('#total')).toHaveText('2.000,00 €');
+ await openPosition(page,'Microsoft');
+ await page.locator('#actPos').click();
+ await page.locator('#qform [name=qty]').fill('10');
+ await buyDone(page);
+ let t=plain(await buyInfo(page).innerText());
+ expect(t).toContain(span(mixed(m,1000,1000).ends[3]));expect(t).toContain(span(mixed(m,1000,3000).ends[3]));
+ expect(t).toContain('Anteil dieser Aktie am Depot 50 % 75 %');
+ expect(t).toContain('€');
+ await page.locator('#eyebtn2').click();
+ await buyDone(page);
+ await expect(page.locator('#buybox')).not.toContainText('€');
+ await expect(buyInfo(page)).toContainText('75 %');
+ // Formular zu: Vorschau weg
+ await page.locator('#actPos').click();
+ await expect(page.locator('#buybox')).toBeHidden();
+});
+
+test('Kaufvorschau: erste Position, mehrdeutige Zahl, unbekannte und junge Aktie',async({device})=>{
+ const m=two(),b=m.daily.MSFT,page=await device({market:m}),msg=page.locator('#buymsg');
+ m.daily.MSFT={total:b.total.slice(-100),price:b.price.slice(-100)};
+ await fillAdd(page,'AAPL','3');
+ await buyDone(page);
+ // Ohne Depot gibt es kein „Bisher“
+ await expect(buyInfo(page)).toContainText('–');
+ await expect(page.locator('#buytext')).not.toContainText('als bisher');
+ await expect(buyInfo(page)).toContainText('100 %');
+ await page.locator('#add [name=qty]').fill('1.250');
+ await expect(msg).toContainText('nicht eindeutig');
+ await expect(page.locator('#buyout')).toBeHidden();
+ await page.locator('#add [name=sym]').fill('MSFT');await page.locator('#add [name=qty]').fill('2');
+ await expect(msg).toContainText('noch zu wenige Kurse');
+ await page.locator('#add [name=sym]').fill('ZZZZ');
+ await expect(msg).toContainText('kennt den Ticker ZZZZ nicht');
+});
+
+test('Kaufvorschau: unter 80 % Abdeckung keine, fehlende Position wird genannt',async({device})=>{
+ const m=two(),b=m.daily.MSFT;m.daily.MSFT={total:b.total.slice(-100),price:b.price.slice(-100)};
+ const page=await device({market:m,storage:{pos:[AAPL,{...MS,qty:1}]}});
+ await expect(page.locator('#total')).toHaveText('1.200,00 €');
+ await fillAdd(page,'AAPL','2');
+ await buyDone(page);
+ await expect(page.locator('#buytext')).toContainText('Nicht enthalten, weil Kursdaten fehlen: Microsoft Corporation');
+ await page.locator('#cancel').click();
+ await page.evaluate(()=>{pos.find(p=>p.sym==='MSFT').qty=5;savePos();render()});
+ await page.locator('#addbtn').click();
+ await expect(page.locator('#buymsg')).toContainText('Keine Vorschau möglich: Nur 50 %');
 });
 
 const setValues=async(page,rf,erp)=>{
