@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Nur Tests mit diesem Namen (Suchmuster), je 15-mal; leer = alle einmal
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -71,6 +75,8 @@ jobs:
       - name: Alle Funktionen in der App testen
         if: contains(matrix.suite, 'funktionen')
         timeout-minutes: 40
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
@@ -79,7 +85,9 @@ jobs:
           for i in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$i"; done
           npx playwright install --with-deps chromium
           SUITE=${{ matrix.suite }}
-          npx firebase emulators:exec --only firestore --project demo-depot "playwright test -c tests-android/alle.config.js --shard=${SUITE##*-}/2"
+          # Seltene Fehler gezielt suchen: beide Teile wiederholen dann nur die genannten Tests
+          if [ -n "$TESTS" ]; then export AUSWAHL="$TESTS"; TEIL=--repeat-each=15; else TEIL="--shard=${SUITE##*-}/2"; fi
+          npx firebase emulators:exec --only firestore --project demo-depot "playwright test -c tests-android/alle.config.js $TEIL"
       - name: App im Emulator testen
         if: ${{ !contains(matrix.suite, 'funktionen') }}
         timeout-minutes: 15

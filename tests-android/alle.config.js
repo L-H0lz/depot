@@ -6,4 +6,5 @@ const base=require('../playwright.config');
 module.exports={...base,testDir:'../tests',outputDir:'../test-results',workers:1,fullyParallel:false,timeout:12e4,expect:{timeout:15e3},reporter:'list',
  testIgnore:['handy.spec.js','quelle.spec.js','regeln.spec.js','pruefung.spec.js'],
  grepInvert:/neue Version kommt|Langsames Netz|Serverfehler|wechseln nur gemeinsam|Im Cache liegen|Service Worker|Weiterleitung|Offline: letzte Kurse|Zwei Tabs|in einem Tab|der andere Tab/,
+ ...(process.env.AUSWAHL&&{grep:RegExp(process.env.AUSWAHL)}),
  webServer:{...base.webServer,cwd:require('path').join(__dirname,'..')}};
