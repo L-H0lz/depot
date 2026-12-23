@@ -9,7 +9,12 @@ const PKG='io.github.lh0lz.depot',APK=path.join(__dirname,'../android/app/build/
 const SHOTS=path.join(__dirname,'../test-results/bilder');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let dev,page;
-const sh=async c=>(await dev.shell(c)).toString().trim();
+// Antwortet der Emulator nicht, steht so wenigstens der Befehl in der Meldung statt nur „Zeit abgelaufen“
+const sh=async c=>{
+ let t;
+ const late=new Promise((_,no)=>{t=setTimeout(()=>no(Error('Keine Antwort vom Emulator auf: '+c)),6e4)});
+ try{return(await Promise.race([dev.shell(c),late])).toString().trim()}finally{clearTimeout(t)}
+};
 const shot=async name=>{fs.mkdirSync(SHOTS,{recursive:true});await dev.screenshot({path:path.join(SHOTS,name+'.png')})};
 
 // Läuft in der Seite vor der App: reicht alle Abrufe nach außen an den Test weiter, der sie alle 100 ms abholt
@@ -136,7 +141,8 @@ async function open({signin}={}){
  if(page)page.close();
  page=null;
  await sh(`am force-stop ${PKG}`);
- await sh(`am start -W -n ${PKG}/.MainActivity`);
+ // Direkt nach dem Hochfahren nimmt Android 9 den Startbefehl manchmal nicht an. Stürzt die App ab, fällt das weiter in connect() auf
+ await expect(async()=>expect(await sh(`am start -W -n ${PKG}/.MainActivity`)).toContain('Status: ok')).toPass({timeout:6e4});
  page=await connect();
  if(!signin)await skip(page);
  return page;
@@ -175,6 +181,7 @@ test.beforeAll(async()=>{
  dev.setDefaultTimeout(3e4);
  await sh(`pm uninstall ${PKG}`);
  await dev.installApk(APK);
+ await expect.poll(()=>sh(`pm path ${PKG}`),{timeout:6e4,message:'App ist installiert'}).toContain('package:');
 });
 test.beforeEach(()=>sh(`pm clear ${PKG}`));
 test.afterEach(async({},info)=>{
