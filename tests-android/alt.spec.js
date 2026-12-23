@@ -329,6 +329,9 @@ test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
  // Klumpenrisiko braucht zwei Positionen
  await p.run(()=>{price.SPY=100;pos=[pos[0],{sym:'SPY',name:'ETF auf den S&P 500',qty:5,buy:50}];render()});
  await p.see('#clout');await p.has('#clmain','Deine 2 Aktien streuen');
+ // Stresstest mit eigenem Szenario, denn die nachgebauten Kurse reichen nicht sicher bis 2020 zurück
+ await p.run(()=>[...document.querySelectorAll('#stpick button')].pop().click());
+ await p.see('#stout');await p.has('#stres','S&P 500: −20 %');
  await p.run(()=>{pos=[pos[0]];render()});
  await p.tap('#toollist button');
  await p.see('#simout');

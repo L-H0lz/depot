@@ -1,4 +1,4 @@
-// Risikoprofil je Aktie und fürs Depot, Klumpenrisiko
+// Risikoprofil je Aktie und fürs Depot, Klumpenrisiko, Stresstest
 const {test,expect,local,openPosition}=require('./helpers');
 const {world,tradingDays,Kennzahlen}=require('./kurse');
 const Simulation=require('../simulation-4.js');
@@ -99,6 +99,38 @@ test.describe('Formeln',()=>{
  test('Korrelation von Hand: gegenläufig −1, halb gemeinsam 0,5',()=>{
   expect(Kennzahlen.correlation([1,2,3],[3,2,1])).toBeCloseTo(-1,12);
   expect(Kennzahlen.correlation([1,2,3],[1,3,2])).toBeCloseTo(.5,12);
+ });
+ test('Stresstest: ein Depot nur aus SPY zeigt genau die Marktveränderung',()=>{
+  const w=world({n:2000});
+  for(const o of [{from:'2020-02-19',to:'2020-03-23'},{from:'2022-01-03',to:'2022-10-12'},{move:-.2}]){
+   const beta=Kennzahlen.stockRisk({total:w.index,index:w.index,fx:w.fx,span:'5y'}).beta,r=Kennzahlen.stress({assets:[{sym:'SPY',value:1000,total:w.index,beta}],index:w.index,fx:w.fx,...o});
+   expect(r.depot).toBeCloseTo(r.market,12);
+   expect(r.depotDollar).toBeCloseTo(r.marketDollar,12);
+   expect(r.effect).toBeCloseTo(1000*r.market,9);
+   expect(r.parts[0].guess).toBe('move' in o);
+  }
+ });
+ test('Stresstest von Hand: echte Kurse, Schätzung, Dollar und Grenze bei −100 %',()=>{
+  const from='2020-02-19',to='2020-03-23',rows=(a,b)=>[['2020-02-18',1],[from,a],['2020-03-02',1],[to,b],['2020-03-24',1]];
+  const o={index:rows(100,70),fx:[['2020-02-19',.8],['2020-03-20',.88]],from,to};
+  const r=Kennzahlen.stress({...o,assets:[{sym:'A',value:1000,total:rows(50,40),beta:9},{sym:'B',value:3000,total:[[to,5]],beta:1.5},{sym:'C',value:500,total:[],beta:4}]});
+  expect(r.dollar).toBeCloseTo(.1,12);
+  expect(r.market).toBeCloseTo(.7*1.1-1,12);
+  expect(r.parts.map(x=>[x.sym,x.guess])).toEqual([['B',true],['C',true],['A',false]]);
+  const change=k=>r.parts.find(x=>x.sym===k).change;
+  expect(change('A')).toBeCloseTo(.8*1.1-1,12);
+  expect(change('B')).toBeCloseTo(.55*1.1-1,12);
+  expect(change('C')).toBe(-1);
+  expect(r.effect).toBeCloseTo(-120-1185-500,9);
+  expect(r.depot).toBeCloseTo(-1805/4500,12);
+  // Eigenes Szenario: alles geschätzt, Dollar unverändert
+  const own=Kennzahlen.stress({index:o.index,fx:o.fx,move:-.2,assets:[{sym:'A',value:1000,total:rows(50,40),beta:1.5}]});
+  expect(own.depot).toBeCloseTo(-.3,12);
+  expect(own.market).toBeCloseTo(-.2,12);
+  expect([own.dollar,own.parts[0].guess]).toEqual([0,true]);
+  // Ohne Marktkurse oder Wechselkurs für den Zeitraum kein Ergebnis
+  expect(Kennzahlen.stress({...o,index:[[to,70]],assets:[]})).toBe(null);
+  expect(Kennzahlen.stress({...o,fx:[[to,.9]],assets:[]})).toBe(null);
  });
 });
 
@@ -211,4 +243,45 @@ test('Klumpenrisiko erst ab zwei Positionen, sonst mit Hinweis',async({device})=
  const page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
  await page.locator('#toolbtn').click();
  await expect(page.locator('#clmsg')).toHaveText('Dafür braucht es mindestens zwei Positionen mit genug Kursen. Nicht enthalten: Microsoft Corporation (weniger als 250 Handelstage).');
+});
+
+test('Stresstest: Krisen, eigenes Szenario, Schätzung und Inkognitomodus',async({device})=>{
+ const m=market(),a=world({n:2000}),b=world({n:2000,own:.02,seed:9,beta:.6});
+ m.fx=a.fx;
+ m.daily={AAPL:{total:a.total,price:a.price},MSFT:{total:b.total.slice(-1400),price:b.price.slice(-1400)},SPY:{total:a.index,price:a.index}};
+ const page=await device({market:m,storage:{pos:[AAPL,MSFT]}}),rows=page.locator('#stparts .risk');
+ await page.locator('#toolbtn').click();
+ const assets=['AAPL','MSFT'].map(sym=>({sym,value:1000,total:m.daily[sym].total,beta:Kennzahlen.stockRisk({total:m.daily[sym].total,index:a.index,fx:a.fx,span:'5y'}).beta}));
+ const want=o=>Kennzahlen.stress({assets,index:a.index,fx:a.fx,...o}),pc=v=>{const n=Math.round(v*100);return(n<0?'−':n?'+':'')+Math.abs(n)+' %'},eur=v=>{const n=Math.round(v);return' ('+(n<0?'−':n?'+':'')+Math.abs(n).toLocaleString('de-DE')+' €)'};
+ const shows=async(r,mark)=>{
+  await expect(page.locator('#stres b')).toHaveText(['Dein heutiges Depot: '+pc(r.depot)+eur(r.effect)+mark,'S&P 500: '+pc(r.market)]);
+  await expect(rows.locator('small')).toHaveText(r.parts.map(x=>pc(x.change)+eur(x.effect)+(x.guess?', geschätzt':'')));
+ };
+ // Microsoft hat hier erst ab 2021 Kurse
+ const corona=want({from:'2020-02-19',to:'2020-03-23'});
+ expect(corona.parts.filter(x=>x.guess).map(x=>x.sym)).toEqual(['MSFT']);
+ await shows(corona,', zum Teil geschätzt');
+ await expect(page.locator('#stout')).toContainText('So hätte sich dein heutiges Depot damals entwickelt. Die nächste Krise verläuft anders.');
+ await expect(page.locator('#stres')).toContainText('Ohne den Dollar: Depot '+pc(corona.depotDollar)+', S&P 500 '+pc(corona.marketDollar)+'.');
+ await page.locator('#stpick button',{hasText:'Zinsschock'}).click();
+ await shows(want({from:'2022-01-03',to:'2022-10-12'}),'');
+ await expect(page.locator('#stmove')).toBeHidden();
+ await page.locator('#stpick button',{hasText:'Eigenes'}).click();
+ await shows(want({move:-.2}),', geschätzt');
+ await page.locator('#stmove').fill('-40');
+ await expect(page.locator('#stval')).toHaveText('−40 %');
+ await shows(want({move:-.4}),', geschätzt');
+ await expect(page.locator('#sthint')).toContainText('Der Dollar bleibt dabei unverändert.');
+ await page.evaluate(()=>{hide=true;render()});
+ await expect(page.locator('#stres b').first()).toHaveText('Dein heutiges Depot: '+pc(want({move:-.4}).depot)+', geschätzt');
+ expect(await page.locator('#toolstress').innerText()).not.toContain('€');
+});
+
+test('Stresstest: reichen die Kurse nicht so weit zurück, steht das da',async({device})=>{
+ const m=market(),page=await device({market:m,storage:{pos:[AAPL]}});
+ await page.locator('#toolbtn').click();
+ await expect(page.locator('#stmsg')).toHaveText('Für diesen Zeitraum fehlen Kurse des S&P 500. Sie beginnen erst am '+de(m.daily.SPY.total[0][0])+'.');
+ await expect(page.locator('#stout')).toBeHidden();
+ await page.locator('#stpick button',{hasText:'Eigenes'}).click();
+ await expect(page.locator('#stres')).toContainText('S&P 500: −20 %');
 });
