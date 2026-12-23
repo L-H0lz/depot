@@ -54,7 +54,15 @@ function alpaca(url,headers,m){
   return[200,{corporate_actions:{forward_splits:of(x=>x.new_rate>x.old_rate),reverse_splits:of(x=>x.new_rate<x.old_rate)},next_page_token:null}];
  }
  if(p==='/v2/stocks/snapshots')return[200,Object.fromEntries(list().filter(s=>m.stocks[s]).map(s=>[s,{latestTrade:{p:m.stocks[s].price,t:m.stocks[s].at||new Date().toISOString()},prevDailyBar:{c:m.stocks[s].prev,t:m.stocks[s].prevAt||new Date().toISOString()}}]))];
- if(p==='/v2/stocks/bars')return[200,{bars:{},next_page_token:null}];
+ if(p==='/v2/stocks/bars'){
+  // Tageskurse für die Simulation: market.daily={AAPL:{total:[[Tag,Kurs]],price:[…]}}, market.sipStatus=403 sperrt die Kurse aller Börsen
+  if(url.searchParams.get('timeframe')==='1Day'&&m.daily){
+   if(m.sipStatus&&url.searchParams.get('feed')==='sip')return[m.sipStatus,{message:'subscription does not permit querying recent SIP data'}];
+   const kind=url.searchParams.get('adjustment')==='all'?'total':'price',from=url.searchParams.get('start');
+   return[200,{bars:Object.fromEntries(list().filter(s=>m.daily[s]).map(s=>[s,m.daily[s][kind].filter(x=>x[0]>=from).map(([d,c])=>({t:d+'T05:00:00Z',o:c,h:c,l:c,c,v:100}))])),next_page_token:null}];
+  }
+  return[200,{bars:{},next_page_token:null}];
+ }
  const bars=p.match(/^\/v2\/stocks\/([A-Z.]+)\/bars$/);
  if(bars){
   const s=m.stocks[bars[1]],t0=Math.floor(Date.now()/3e5)*3e5;
@@ -137,6 +145,7 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
   if(net.offline)return route.abort('internetdisconnected');
   if(h==='img.logo.dev')return route.fulfill({path:path.join(__dirname,'..','icon-180.png'),headers:CORS});
   if(!source&&(h==='data.alpaca.markets'||h==='paper-api.alpaca.markets'))res=alpaca(url,req.headers(),m);
+  else if(h==='api.frankfurter.dev'&&url.pathname.includes('..'))res=[200,{rates:Object.fromEntries((m.fx||[]).map(([d,r])=>[d,{EUR:r}]))}];
   else if(h==='api.frankfurter.dev')res=[200,{date:new Date().toISOString().slice(0,10),rates:{EUR:m.rate}}];
   else if(h==='identitytoolkit.googleapis.com'||h==='securetoken.googleapis.com')res=identity(url,req.postData(),accounts);
   else if(h==='firestore.googleapis.com'){

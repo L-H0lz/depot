@@ -4,6 +4,7 @@
 const {test,expect,_android}=require('@playwright/test');
 const {execFileSync}=require('child_process'),fs=require('fs'),path=require('path');
 const {simulate,KEYS,stored}=require('../tests/helpers');
+const {world}=require('../tests/kurse');
 const PKG='io.github.lh0lz.depot',APK=path.join(__dirname,'../android/app/build/outputs/apk/debug/app-debug.apk');
 const SHOTS=path.join(__dirname,'../test-results/bilder');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -311,6 +312,26 @@ test('Ganzer Ablauf: Zugang, Position, Konto, Neustart, Chart, Verkauf, Dividend
  expect(p.errors).toEqual([]);
  expect(services.problems).toEqual([]);
 });
+test('Simulation rechnet im Hintergrund und zeigt den Fächer',async()=>{
+ const w=world(),scale=a=>{const k=200/a[a.length-1][1];return a.map(([d,c])=>[d,c*k])},aapl={total:scale(w.total),price:scale(w.price)};
+ const p=await openSimulated({market:{rate:.5,fx:w.fx,stocks:{AAPL:{name:'Apple Inc.',price:200,prev:190}},daily:{AAPL:aapl,SPY:{total:w.index,price:w.index}}}});
+ await p.run((keys,pos)=>{localStorage.setItem('keys',JSON.stringify(keys));localStorage.setItem('pos',JSON.stringify(pos))},KEYS,[{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:120}]);
+ await p.reload();await skip(p);
+ await p.has('#total','000,00');
+ await p.tap('#toolbtn');await p.see('#toolsview');
+ await p.tap('#toollist button');
+ await p.see('#simout');
+ await p.has('#siminfo','Kursziel');
+ expect(await p.run(()=>!!simWorker)).toBe(true);
+ await p.run(()=>{window.simStart=performance.now();window.simTook=0;new MutationObserver(()=>{if(!window.simTook&&!document.getElementById('simout').hidden)window.simTook=performance.now()-window.simStart}).observe(document.getElementById('simout'),{attributes:true});document.querySelector('#sims button:nth-child(1)').click()});
+ await expect.poll(()=>p.run(()=>window.simTook)).toBeGreaterThan(0);
+ console.log('Simulation auf Android 9: '+Math.round(await p.run(()=>window.simTook))+' ms');
+ await shot('alt-simulation');
+ await p.tap('#simbtn');await p.see('#wrap');
+ await back();await p.see('#toolsview');
+ expect(p.errors).toEqual([]);
+});
+
 test('Ohne Internet: Daten bleiben und die App reagiert',async()=>{
  let p=await open();
  await p.run(()=>localStorage.setItem('pos',JSON.stringify([{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80}])));

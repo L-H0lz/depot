@@ -29,6 +29,7 @@ Zurück kommt ein Objekt. Zeitpunkte sind Millisekunden seit 1970, Kerzen verwen
 | --- | --- |
 | `name` | Name für Meldungen, z. B. „Alpaca kennt den Ticker … nicht.“ |
 | `feed` | Zusatz hinter „Live verbunden“, darf leer sein |
+| `index` | Kürzel eines ETF auf den S&P 500 in dieser Quelle, Vergleich für die Simulation |
 | `liveMax` | So viele Aktien nimmt die Live-Verbindung höchstens an |
 | `settings` | `{title,fields,note,missing}` für den Abschnitt in den Einstellungen. `fields`: Eingabefelder `[{name,placeholder,type}]`, leer = kein eigener Zugang nötig. `missing`: Hinweis in der Suche, solange `ready()` falsch ist |
 | `ready()` | Kann die Quelle jetzt liefern? Solange nicht, ruft die App nichts ab |
@@ -39,6 +40,7 @@ Zurück kommt ein Objekt. Zeitpunkte sind Millisekunden seit 1970, Kerzen verwen
 | `quotes(syms)` | `{quotes,rejected,error}`. `quotes`: `{AAPL:{price,at,prev,prevAt}}` mit letztem Kurs und Vortagesschluss. `rejected`: Kürzel, die die Quelle ablehnt. `error`: Fehlertext oder `''`; Teilergebnisse trotz Fehler sind erlaubt |
 | `candles(sym,{interval,from,limit})` | Die **neuesten** `limit` Kerzen, aufsteigend: `[{time,o,h,l,c,v}]`, `time` = Beginn. `interval`: `1Min`, `5Min`, `10Min`, `1Hour`, `1Day`, `1Week`, `1Month`, `12Month`. `from` = 0: so weit zurück wie möglich |
 | `history(syms,{interval,from})` | Alle Kerzen mehrerer Aktien seit `from`, aufsteigend: `{AAPL:[{time,c}]}` |
+| `daily(syms,{from})` | Tagesschlusskurse für die Simulation seit `from` (`JJJJ-MM-TT`), aufsteigend: `{AAPL:{total:[[Tag,Kurs]],price:[[Tag,Kurs]]}}`. `price` ist um Splits und Abspaltungen bereinigt, `total` zusätzlich um Dividenden. Darf fehlen: Dann blendet die App die Simulation aus |
 | `symbols()` | Suchliste `[[Kürzel,Firmenname]]` |
 | `companyName(sym)` | Firmenname, `null` = Kürzel unbekannt, `''` = gerade nicht abrufbar |
 | `splits(syms,{from,to})` | `[{sym,ex,f}]`: Ex-Tag `JJJJ-MM-TT` (New York), `f` = neue je alte Aktie. `from` und `to` in derselben Schreibweise |

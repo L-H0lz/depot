@@ -17,7 +17,7 @@ test('Alle Skripte sind für alte Browser lesbar',()=>{
 });
 
 test('Keine Funktionen, die alte Browser nicht kennen und start-N.js nicht nachrüstet',()=>{
- const code=[...inline,...files.filter(f=>/^handy/.test(f)).map(read)].join('\n');
+ const code=[...inline,...files.filter(f=>/^(handy|simulation)/.test(f)).map(read)].join('\n');
  for(const re of [/\.replaceAll\(/,/\.at\(/,/\.flatMap\(/,/\.findLast/,/\.toSorted\(/,/\.toReversed\(/,/\.matchAll\(/,/structuredClone/,/randomUUID/,/Promise\.any\(/,/replaceChildren/,/globalThis/,/groupBy/,/queueMicrotask/,/hourCycle/,/\.showModal\(/])expect(code).not.toMatch(re);
  const css=html.match(/<style>([\s\S]*?)<\/style>/)[1];
  expect(css.replace(/@supports not \(inset:0\)/,'')).not.toMatch(/inset:|aspect-ratio|:is\(|:where\(|:has\(|:focus-visible|dvh|clamp\(/);
