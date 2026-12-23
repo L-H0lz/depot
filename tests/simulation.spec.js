@@ -334,6 +334,83 @@ test('Analysen führt direkt zur Depotprognose',async({device})=>{
  await progDone(page);
 });
 
+// ---------- Zoom im Fächer ----------
+const zoomState=(page,view)=>page.evaluate(v=>{const c=(v==='simView'?simView:progView).chart,p=c.priceScale('right'),r=c.timeScale().getVisibleLogicalRange();return{auto:p.options().autoScale,width:r.to-r.from,axis:p.width()}},view);
+const drag=async(page,from,to)=>{await page.mouse.move(...from);await page.mouse.down();await page.mouse.move((from[0]+to[0])/2,(from[1]+to[1])/2,{steps:4});await page.mouse.move(...to,{steps:4});await page.mouse.up()};
+
+test('Beide Achsen des Fächers lassen sich zoomen, ein neuer Kurs behält den Zoom',async({device})=>{
+ const page=await device({market:two(),storage:{pos:[AAPL,MS]}}),reset=page.locator('#progbox .simreset');
+ await prog(page);await progDone(page);
+ await page.locator('#progchart').scrollIntoViewIfNeeded();
+ await expect.poll(async()=>(await zoomState(page,'progView')).width).toBeGreaterThan(100);
+ const b=await page.locator('#progchart').boundingBox(),z=await zoomState(page,'progView'),x=b.x+b.width-z.axis/2;
+ await expect(reset).toBeHidden();
+ // Preisachse
+ await drag(page,[x,b.y+100],[x,b.y+180]);
+ await expect(reset).toBeVisible();
+ expect((await zoomState(page,'progView')).auto).toBe(false);
+ // Zeitachse
+ await drag(page,[b.x+200,b.y+b.height-12],[b.x+80,b.y+b.height-12]);
+ const zoomed=await zoomState(page,'progView');
+ expect(Math.abs(zoomed.width-z.width)).toBeGreaterThan(5);
+ // Die Fläche des Fächers ist auch zu sehen, wenn der bisherige Verlauf aus dem Bild ist: grüner Punkt nahe dem rechten Rand
+ expect(await page.evaluate(()=>progView.chart.timeScale().getVisibleLogicalRange().from)).toBeGreaterThan(130);
+ const green=()=>page.evaluate(()=>{const s=progView.chart.takeScreenshot(),k=s.width/document.getElementById('progchart').clientWidth,d=s.getContext('2d').getImageData(Math.round(s.width-(progView.chart.priceScale('right').width()+12)*k),0,1,s.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+1]>d[i]+12)n++;return n/s.height});
+ expect(await green()).toBeGreaterThan(.2);
+ // Neuer Kurs zeichnet neu, der Ausschnitt bleibt
+ const drawn=await page.evaluate(()=>progDrawn);
+ page.push('AAPL',201);
+ await expect.poll(()=>page.evaluate(()=>progDrawn)).not.toBe(drawn);
+ const kept=await zoomState(page,'progView');
+ expect(kept.auto).toBe(false);expect(kept.width).toBeCloseTo(zoomed.width,1);
+ await reset.click();
+ await expect(reset).toBeHidden();
+ await expect.poll(async()=>(await zoomState(page,'progView')).width).toBeGreaterThan(z.width-1);
+ expect((await zoomState(page,'progView')).auto).toBe(true);
+ // Ein anderer Zeitraum beginnt wieder ohne Zoom
+ await drag(page,[x,b.y+100],[x,b.y+180]);
+ await expect(reset).toBeVisible();
+ await page.locator('#progh button',{hasText:'3 Monate'}).click();
+ await expect(reset).toBeHidden();
+});
+
+test('Fächer am Handy: Achse mit dem Finger zoomen, senkrechtes Wischen scrollt die Seite',async({browser},info)=>{
+ test.skip(!!process.env.ANDROID,'Den Finger bildet hier nur der Browser am Rechner nach');
+ const context=await browser.newContext({baseURL:info.project.use.baseURL,viewport:{width:360,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'}),page=await context.newPage(),m=two();
+ const {simulate,KEYS}=require('./helpers');
+ await simulate(context,page,{accounts:new Map(),problems:[],market:m});
+ await page.goto('/index.html');
+ await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{keys:KEYS,pos:[AAPL,MS]});
+ await page.reload();
+ await openPosition(page,'Apple');
+ await page.locator('#simbtn').click();
+ await expect(page.locator('#simout')).toBeVisible();
+ await page.locator('#simchart').evaluate(e=>scrollTo(0,e.getBoundingClientRect().top+scrollY-120));
+ const cdp=await context.newCDPSession(page),reset=page.locator('#simbox .simreset');
+ const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
+ const swipe=async(from,to)=>{await touch('touchStart',[from]);for(let i=1;i<=8;i++){await touch('touchMove',[[from[0]+(to[0]-from[0])*i/8,from[1]+(to[1]-from[1])*i/8]]);await page.waitForTimeout(16)}await touch('touchEnd',[])};
+ let b=await page.locator('#simchart').boundingBox(),z=await zoomState(page,'simView');
+ // Über dem Diagramm wischen scrollt die Seite
+ const top=await page.evaluate(()=>scrollY);
+ await swipe([b.x+100,b.y+200],[b.x+100,b.y+80]);
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(top+50);
+ expect((await zoomState(page,'simView')).auto).toBe(true);
+ await page.waitForTimeout(300);
+ await page.evaluate(y=>scrollTo(0,y),top);
+ b=await page.locator('#simchart').boundingBox();
+ await swipe([b.x+b.width-z.axis/2,b.y+100],[b.x+b.width-z.axis/2,b.y+180]);
+ await expect(reset).toBeVisible();
+ expect((await zoomState(page,'simView')).auto).toBe(false);
+ await reset.tap();
+ await expect(reset).toBeHidden();
+ // Zeitachse
+ z=await zoomState(page,'simView');
+ await swipe([b.x+200,b.y+b.height-12],[b.x+60,b.y+b.height-12]);
+ await expect(reset).toBeVisible();
+ expect(Math.abs((await zoomState(page,'simView')).width-z.width)).toBeGreaterThan(5);
+ await context.close();
+});
+
 // ---------- Kaufvorschau ----------
 const buyInfo=page=>page.locator('#buyinfo');
 const buyDone=page=>expect(page.locator('#buyout')).toBeVisible();
