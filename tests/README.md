@@ -38,7 +38,6 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `vergleich.spec.js` | Marktvergleich mit dem S&P 500 und der gemeinsame Speicher für Tageskurse |
 | `risiko.spec.js` | Risikoprofil je Aktie und fürs Depot, Klumpenrisiko, Stresstest: Formeln an kleinen Beispielen und Anzeige |
 | `pruefung.spec.js` | Prüfung der Simulation an alten Kursen, einzelne Aktien und ganze Depots (`pruefung/`) |
-| `monitor.spec.js` | Überwachungsseite (`monitor/`) mit nachgebauter GitHub-Schnittstelle |
 | `kurse.js` | Erfundene Tageskurse und die Formeln der Analysen aus `index.html` |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
