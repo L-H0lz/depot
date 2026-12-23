@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Depot – Überwachung</title>
+<link rel="icon" href="../icon-192.png">
+<!-- Übersicht über den Zustand der App. Nur Lesen, ohne Anmeldung: Alle Zahlen sind öffentlich, denn auch diese Seite ist es.
+     Hier nie Schlüssel, Zugänge oder Kontodaten einbauen. Anleitung: docs/ueberwachung.md -->
+<style>
+@font-face{font-family:"Inter Tight";src:url(../inter-tight-5.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--bg:#000;--ink:#e8eff4;--mute:#a3b1bc;--line:#23282d;--edge:#59646d;--soft:#1c2227;--bar:#35c2a3;--test:#59646d;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Inter Tight",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:1.75rem;line-height:1.15;letter-spacing:-.01em;margin:0}
+h2{font-size:1.06rem;margin:0 0 12px}
+p{margin:4px 0}small,.mute{color:var(--mute);font-size:.88rem}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--edge)}
+a:hover{text-decoration-color:currentColor}
+button{font:inherit;font-weight:600;color:var(--ink);background:none;border:1px solid var(--edge);border-radius:999px;padding:8px 18px;min-height:44px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#sum{margin:20px 0 28px;padding:16px 0;border:solid var(--line);border-width:1px 0}
+#sum>p{font-size:1.2rem;font-weight:600}
+#sum ul{list-style:none;margin:8px 0 0;padding:0}
+#sum li{padding:4px 0}
+.grid{display:grid;gap:36px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+section{min-width:0}
+.big{font-size:2.8rem;line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0}
+.it{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.it>:first-child{min-width:0;overflow-wrap:anywhere}
+.it>:last-child{flex:none;max-width:60%;text-align:right}
+.st{white-space:nowrap}
+.st::before{display:inline-block;margin-right:.35em;text-align:center;width:1em;font-weight:700;content:"–";color:var(--mute)}
+.st.good::before{content:"✓";color:var(--good)}
+.st.warn::before{content:"!";color:var(--warn)}
+.st.bad::before{content:"✕";color:var(--bad)}
+.st.run::before{content:"…"}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center;margin:16px 0 8px;font-variant-numeric:tabular-nums}
+.bar{display:flex;gap:2px;height:14px}
+.bar i{display:block;min-width:2px}
+.bar i:last-child{border-radius:0 4px 4px 0}
+.own{background:var(--bar)}.auto{background:var(--test)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.runs{display:flex;gap:4px;margin-top:6px}
+.runs a{width:22px;height:24px;line-height:22px;border:1px solid var(--line);border-radius:4px;text-align:center;text-decoration:none;font-size:.8rem;font-weight:700;color:var(--mute)}
+.runs .good{color:var(--good)}.runs .bad{color:var(--ink);background:var(--bad);border-color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Depot – Überwachung</h1><small id="at"></small></div><button id="go">Aktualisieren</button></header>
+<div id="sum" role="status"></div>
+<div class="grid">
+<section id="dl"><h2>Downloads der Android-App</h2><div></div></section>
+<section id="ver"><h2>Veröffentlichte Versionen</h2><div></div></section>
+<section id="tests"><h2>Automatische Prüfungen</h2><div></div></section>
+<section id="net"><h2>Dienste, die die App braucht</h2><div></div></section>
+<section id="open"><h2>Offen auf GitHub</h2><div></div></section>
+<section id="hand"><h2>Nur mit Anmeldung sichtbar</h2><div>
+<div class="it"><a href="https://console.firebase.google.com/project/depot-3e6b7/authentication/users">Angemeldete Nutzer</a><small>Firebase</small></div>
+<div class="it"><a href="https://console.firebase.google.com/project/depot-3e6b7/firestore/databases/-default-/usage">Speicher und Zugriffe</a><small>Firebase, kostenlose Grenze beachten</small></div>
+<div class="it"><a href="https://github.com/L-H0lz/depot/graphs/traffic">Besucher der GitHub-Seite</a><small>GitHub, letzte 14 Tage</small></div>
+<div class="it"><a href="https://github.com/L-H0lz/depot/security">Sicherheitshinweise</a><small>GitHub</small></div>
+</div></section>
+</div>
+</main>
+<script>
+const REPO='L-H0lz/depot',API='https://api.github.com/repos/'+REPO,WEB='https://github.com/'+REPO;
+const $=s=>document.querySelector(s),day=864e5;
+// Texte aus dem Netz (Titel, Namen) kommen nur als Text in die Seite, nie als HTML
+function el(tag,attrs,...kids){
+ const e=document.createElement(tag);
+ for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,v);
+ e.append(...kids.filter(k=>k!=null));return e;
+}
+const link=(url,text)=>el('a',{href:/^https:\/\//.test(url)?url:WEB},text);
+const item=(left,right)=>el('div',{class:'it'},el('div',{},...[].concat(left)),el('div',{},...[].concat(right)));
+const st=(kind,text)=>el('span',{class:'st '+kind},text);
+const br=()=>el('br'),small=t=>el('small',{},t);
+const when=t=>new Date(t).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const count=(n,one,many)=>n+' '+(n===1?one:many);
+const name=r=>'1.0.'+r.tag_name.replace('android-','');
+
+async function get(url,opt){
+ const stop=new AbortController(),t=setTimeout(()=>stop.abort(),12e3);
+ try{return await fetch(url,{cache:'no-store',...opt,signal:stop.signal})}finally{clearTimeout(t)}
+}
+async function gh(path){
+ const r=await get(API+path,{headers:{Accept:'application/vnd.github+json'}});
+ if((r.status===403||r.status===429)&&r.headers.get('x-ratelimit-remaining')==='0'){
+  const at=+r.headers.get('x-ratelimit-reset');
+  throw Error('GitHub erlaubt 60 Abfragen pro Stunde. Wieder möglich ab '+new Date(at*1e3).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.');
+ }
+ if(!r.ok)throw Error('GitHub antwortet mit Fehler '+r.status+'.');
+ return r.json();
+}
+
+let notes,failed;
+const note=(kind,...parts)=>notes.push(el('li',{},st(kind,''),...parts));
+
+const releases=()=>gh('/releases?per_page=100').then(a=>a.filter(r=>/^android-\d+$/.test(r.tag_name)&&!r.draft).sort((a,b)=>new Date(b.published_at)-new Date(a.published_at)));
+
+// Jede Veröffentlichung lädt zum Testen einmal die vorige Version herunter. Diese Abrufe sind keine Nutzer.
+function split(rel,runs){
+ return rel.map((r,i)=>{
+  const total=r.assets.filter(a=>a.name.endsWith('.apk')).reduce((s,a)=>s+a.download_count,0),from=new Date(r.published_at),to=i?new Date(rel[i-1].published_at):Infinity;
+  const auto=Math.min(total,runs.filter(x=>x.conclusion==='success'&&new Date(x.created_at)>from&&new Date(x.created_at)<to).length);
+  return{r,total,auto,own:total-auto};
+ });
+}
+async function downloads(rel){
+ const [list,runs]=await Promise.all([rel,gh('/actions/workflows/android.yml/runs?event=workflow_dispatch&per_page=100')]);
+ if(!list.length)return[el('p',{},'Noch keine Version veröffentlicht.')];
+ const rows=split(list,runs.workflow_runs),own=rows.reduce((s,x)=>s+x.own,0),auto=rows.reduce((s,x)=>s+x.auto,0),max=Math.max(1,...rows.map(x=>x.total));
+ let last=null;try{last=JSON.parse(localStorage.getItem('monitor'))}catch{}
+ const news=last&&Number.isFinite(last.own)&&own!==last.own?(own>last.own?'+':'')+(own-last.own)+' seit '+when(last.t)+' (letzter Besuch in diesem Browser)':null;
+ try{localStorage.setItem('monitor',JSON.stringify({own,t:Date.now()}))}catch{}
+ const bars=el('div',{class:'bars'});
+ for(const x of rows.slice(0,8)){
+  const bar=el('div',{class:'bar',title:name(x.r)+': '+count(x.own,'Download','Downloads')+', dazu '+x.auto+' durch automatische Tests'});
+  for(const k of ['own','auto'])if(x[k])bar.append(el('i',{class:k,style:'width:'+x[k]/max*100+'%'}));
+  bars.append(el('span',{},name(x.r)),bar,el('span',{},x.auto?x.own+' + '+x.auto:''+x.own));
+ }
+ const key=(c,t)=>el('small',{},el('i',{class:c}),t);
+ return[el('p',{class:'big'},''+own),el('p',{class:'mute'},'Downloads insgesamt, ohne '+auto+' durch automatische Tests'),news&&el('p',{},news),
+  bars,el('div',{class:'key'},key('own','Downloads'),key('auto','automatische Tests')),
+  rows.length>8&&small('Gezeigt sind die letzten 8 von '+rows.length+' Versionen.'),
+  el('p',{class:'mute'},'Gezählt werden Abrufe der Datei, nicht Personen. Updates und wiederholtes Laden zählen mit.')].filter(Boolean);
+}
+
+async function sha(buf){
+ const head=new TextEncoder().encode('blob '+buf.byteLength+'\0'),all=new Uint8Array(head.length+buf.byteLength);
+ all.set(head);all.set(new Uint8Array(buf),head.length);
+ return[...new Uint8Array(await crypto.subtle.digest('SHA-1',all))].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+// Was in der Android-App steckt; Tests und Anleitungen zählen nicht als Unterschied
+const inApp=f=>/^(index\.html|[\w.-]+\.(js|woff2|webmanifest|png)|android\/.*|package(-lock)?\.json|capacitor\.config\.json)$/.test(f)&&!/^(sw|playwright\.config)\.js$/.test(f);
+async function versions(rel){
+ const [list,tree,live,main]=await Promise.all([rel,gh('/git/trees/main'),get('../index.html'),gh('/commits?sha=main&path=index.html&per_page=1').then(a=>a[0])]);
+ const out=[];
+ let state;
+ if(!live.ok){state=st('bad','nicht erreichbar');note('bad','Die Web-App antwortet mit Fehler '+live.status+'.')}
+ else if(await sha(await live.arrayBuffer())===tree.tree.find(f=>f.path==='index.html').sha)state=st('good','aktuell');
+ else{
+  // Nach einem Merge braucht GitHub Pages ein paar Minuten
+  const fresh=Date.now()-new Date(main.commit.committer.date)<15*6e4;
+  state=st(fresh?'run':'warn',fresh?'wird gerade veröffentlicht':'veraltet');
+  if(!fresh)note('warn','Die Web-App zeigt nicht den neuesten Stand von GitHub.');
+ }
+ out.push(item(['Web-App',br(),small('Letzte Änderung '+when(main.commit.committer.date)+': '+main.commit.message.split('\n')[0])],state));
+ const top=list[0];
+ if(top){
+  const cmp=await gh('/compare/'+top.tag_name+'...main'),apk=top.assets.find(a=>a.name.endsWith('.apk')),n=cmp.files.some(f=>inApp(f.filename))?cmp.ahead_by:0;
+  if(!apk)note('bad','Bei der neuesten Android-Version fehlt die Datei zum Herunterladen.');
+  out.push(item([link(top.html_url,'Android '+name(top)),br(),small('Veröffentlicht '+when(top.published_at)+(apk?', '+(apk.size/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})+' MB':''))],n?st('','Web-App ist neuer'):st('good','wie Web-App')));
+  if(n)out.push(el('p',{class:'mute'},'Seit dieser Android-Version gab es '+count(n,'Änderung','Änderungen')+' auf GitHub, darunter welche an der App.'));
+ }
+ return out;
+}
+
+const FLOWS=[['tests.yml','Tests der Web-App'],['app-test.yml','Tests der Android-App']];
+async function tests(){
+ return Promise.all(FLOWS.map(async([file,label])=>{
+  const runs=(await gh('/actions/workflows/'+file+'/runs?branch=main&per_page=20')).workflow_runs.filter(r=>r.conclusion!=='cancelled').slice(0,10);
+  const kind=r=>r.status!=='completed'?'run':r.conclusion==='success'?'good':'bad',word={good:'bestanden',bad:'fehlgeschlagen',run:'läuft'};
+  if(!runs.length)return item(label,st('','noch kein Lauf'));
+  const done=runs.find(r=>r.status==='completed'),now=runs[0];
+  if(done&&kind(done)==='bad'){
+   const ok=runs.findIndex(r=>kind(r)==='good'),n=runs.slice(0,ok<0?undefined:ok).filter(r=>kind(r)==='bad').length;
+   note('bad',link(done.html_url,label),n>1?' sind '+n+'-mal in Folge fehlgeschlagen.':' sind zuletzt fehlgeschlagen.');
+  }
+  const strip=el('div',{class:'runs'},...[...runs].reverse().map(r=>{
+   const k=kind(r),t=when(r.created_at)+': '+word[k]+', '+r.display_title;
+   return el('a',{class:k,href:r.html_url,title:t,'aria-label':t},{good:'✓',bad:'✕',run:'…'}[k]);
+  }));
+  return item([label,strip],[st(kind(now),word[kind(now)]),br(),small(when(now.created_at))]);
+ })).then(a=>[...a,el('p',{class:'mute'},'Die letzten Läufe auf dem veröffentlichten Stand, der neueste rechts. Antippen öffnet den Lauf.')]);
+}
+
+// Ohne Zugang lässt sich nur prüfen, ob ein Dienst antwortet, nicht ob er richtig antwortet
+const PLAIN=[['Aktienkurse','Alpaca','https://data.alpaca.markets/'],['Anmeldung','Firebase','https://identitytoolkit.googleapis.com/'],['Abgleich zwischen Geräten','Firestore','https://firestore.googleapis.com/'],['Firmenlogos','logo.dev','https://img.logo.dev/']];
+async function services(){
+ const plain=PLAIN.map(async([what,who,url])=>{
+  let ok=true;try{await get(url,{mode:'no-cors'})}catch{ok=false}
+  if(!ok)note('warn',what+' ('+who+') antwortet von diesem Gerät aus nicht. Ein Werbeblocker kann der Grund sein.');
+  return item([what,br(),small(who)],ok?st('good','erreichbar'):st('warn','keine Antwort'));
+ });
+ const fx=(async()=>{
+  let s;
+  try{
+   const r=await get('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');if(!r.ok)throw 0;
+   const j=await r.json(),old=Date.now()-new Date(j.date)>6*day,d=new Date(j.date).toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+   if(!(j.rates.EUR>0))throw 0;
+   if(old)note('warn','Der Wechselkurs ist vom '+d+' und damit veraltet.');
+   s=st(old?'warn':'good','Kurs vom '+d);
+  }catch{s=st('bad','keine Antwort');note('bad','Der Wechselkurs lässt sich nicht laden.')}
+  return item(['Wechselkurs',br(),small('Frankfurter')],s);
+ })();
+ return Promise.all([plain[0],fx,...plain.slice(1)]);
+}
+
+async function open(){
+ const all=await gh('/issues?state=open&per_page=100');
+ if(!all.length)return[el('p',{class:'mute'},'Keine offenen Änderungen oder Meldungen.')];
+ return all.slice(0,8).map(i=>item([link(i.html_url,i.title),br(),small((i.pull_request?'Änderung':'Meldung')+' #'+i.number)],small('seit '+when(i.created_at)))).concat(all.length>8?[link(WEB+'/issues','Alle anzeigen')]:[]);
+}
+
+async function load(){
+ $('#go').disabled=true;notes=[];failed=0;
+ $('#sum').replaceChildren(el('p',{},'Wird geprüft …'));
+ const rel=releases();rel.catch(()=>{});
+ await Promise.all(Object.entries({dl:()=>downloads(rel),ver:()=>versions(rel),tests,net:services,open}).map(async([id,job])=>{
+  const box=$('#'+id+'>div');
+  try{box.replaceChildren(...await job())}
+  catch(e){failed++;box.replaceChildren(el('p',{class:'mute'},'Nicht geladen. '+(/^GitHub/.test(e.message)?e.message:'Keine Verbindung.')))}
+ }));
+ const head=notes.length?count(notes.length,'Punkt braucht','Punkte brauchen')+' Aufmerksamkeit':failed?'Nicht alles konnte geprüft werden':'Alles in Ordnung';
+ $('#sum').replaceChildren(el('p',{},st(notes.length?'warn':failed?'':'good',''),head),...(notes.length?[el('ul',{},...notes)]:[]),...(notes.length&&failed?[small('Nicht alles konnte geprüft werden.')]:[]));
+ $('#at').textContent='Stand '+when(Date.now());
+ $('#go').disabled=false;
+}
+$('#go').addEventListener('click',load);
+load();
+</script>
+</body>
+</html>
