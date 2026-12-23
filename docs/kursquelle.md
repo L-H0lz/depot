@@ -29,7 +29,7 @@ Zurück kommt ein Objekt. Zeitpunkte sind Millisekunden seit 1970, Kerzen verwen
 | --- | --- |
 | `name` | Name für Meldungen, z. B. „Alpaca kennt den Ticker … nicht.“ |
 | `feed` | Zusatz hinter „Live verbunden“, darf leer sein |
-| `index` | Kürzel eines ETF auf den S&P 500 in dieser Quelle, Vergleich für die Simulation |
+| `index` | Kürzel eines ETF auf den S&P 500 in dieser Quelle, Vergleich für Simulation und Marktvergleich |
 | `liveMax` | So viele Aktien nimmt die Live-Verbindung höchstens an |
 | `settings` | `{title,fields,note,missing}` für den Abschnitt in den Einstellungen. `fields`: Eingabefelder `[{name,placeholder,type}]`, leer = kein eigener Zugang nötig. `missing`: Hinweis in der Suche, solange `ready()` falsch ist |
 | `ready()` | Kann die Quelle jetzt liefern? Solange nicht, ruft die App nichts ab |
@@ -40,13 +40,15 @@ Zurück kommt ein Objekt. Zeitpunkte sind Millisekunden seit 1970, Kerzen verwen
 | `quotes(syms)` | `{quotes,rejected,error}`. `quotes`: `{AAPL:{price,at,prev,prevAt}}` mit letztem Kurs und Vortagesschluss. `rejected`: Kürzel, die die Quelle ablehnt. `error`: Fehlertext oder `''`; Teilergebnisse trotz Fehler sind erlaubt |
 | `candles(sym,{interval,from,limit})` | Die **neuesten** `limit` Kerzen, aufsteigend: `[{time,o,h,l,c,v}]`, `time` = Beginn. `interval`: `1Min`, `5Min`, `10Min`, `1Hour`, `1Day`, `1Week`, `1Month`, `12Month`. `from` = 0: so weit zurück wie möglich |
 | `history(syms,{interval,from})` | Alle Kerzen mehrerer Aktien seit `from`, aufsteigend: `{AAPL:[{time,c}]}` |
-| `daily(syms,{from})` | Tagesschlusskurse für die Simulation seit `from` (`JJJJ-MM-TT`), aufsteigend: `{AAPL:{total:[[Tag,Kurs]],price:[[Tag,Kurs]]}}`. `price` ist um Splits und Abspaltungen bereinigt, `total` zusätzlich um Dividenden. Darf fehlen: Dann blendet die App die Simulation aus |
+| `daily(syms,{from})` | **Alle** Tagesschlusskurse für Simulation und Marktvergleich seit `from` (`JJJJ-MM-TT`, frühestens `2016-01-01`), aufsteigend: `{AAPL:{total:[[Tag,Kurs]],price:[[Tag,Kurs]],all:true}}`. `price` ist um Splits und Abspaltungen bereinigt, `total` zusätzlich um Dividenden. `all`: Kurse aller US-Börsen (`true`) oder nur von `feed` (`false`), darf fehlen. Darf ganz fehlen: Dann blendet die App Simulation und Vergleich aus |
 | `symbols()` | Suchliste `[[Kürzel,Firmenname]]` |
 | `companyName(sym)` | Firmenname, `null` = Kürzel unbekannt, `''` = gerade nicht abrufbar |
 | `splits(syms,{from,to})` | `[{sym,ex,f}]`: Ex-Tag `JJJJ-MM-TT` (New York), `f` = neue je alte Aktie. `from` und `to` in derselben Schreibweise |
 | `live(on)` | Live-Verbindung, siehe unten. `null` statt einer Funktion = keine, die App fragt dann nur alle 30 Sekunden ab |
 
 **Splits und Kurse:** `candles` und `history` liefern split-bereinigte Kurse. `quotes` liefert Kurse so, wie sie zum Zeitpunkt `at` bzw. `prevAt` gehandelt wurden, also **nicht** bereinigt; die App rechnet sie selbst um. Bereinigt eine Quelle auch hier, muss sie als `prevAt` die aktuelle Zeit angeben, sonst wird doppelt umgerechnet.
+
+**Kursspeicher:** Die Tageskurse aus `daily` hebt die App in IndexedDB auf dem Gerät auf (Datenbank `kurse`) und lädt danach nur die letzten Tage nach. Weichen die sich überschneidenden Tage ab, etwa nach einer Dividende oder einem Split, lädt sie die Aktie ganz neu, spätestens nach 30 Tagen ohnehin. Beim Wechsel der Quelle deshalb die Versionsnummer der Datenbank erhöhen und den alten Inhalt löschen (`openDaily`).
 
 **Fehler:** Funktionen schlagen mit `Error(text)` fehl, der Text ist deutsch und wird bei `candles` und `symbols` angezeigt. Darf die Quelle keine Splits liefern, wirft `splits` einen Fehler mit `code:'DENIED'`; sein Text steht dann in den Einstellungen.
 

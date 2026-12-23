@@ -63,7 +63,8 @@ test('Depotverlauf: Zeiträume, Wert oder Gewinn',async({device})=>{
  const T=Math.floor(Date.now()/6e5)*6e5,hist=[200,40,10,2].map(d=>({t:T-d*DAY,v:900,c:800}));
  const page=await device({storage:{pos:[AAPL],hist}});
  await expect(page.locator('#total')).toHaveText('1.000,00 €');
- for(const box of ['#hr','#hm'])for(const b of await page.locator(box+' button').all()){
+ // „Vergleich“ braucht Tageskurse und wird in vergleich.spec.js geprüft
+ for(const box of ['#hr','#hm'])for(const b of await page.locator(box+' button',{hasNotText:'Vergleich'}).all()){
   await b.click();
   await expect(b).toHaveAttribute('aria-pressed','true');
   expect((await pressed(page,box)).length).toBe(1);
