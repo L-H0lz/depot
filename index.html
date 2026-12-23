@@ -13,6 +13,7 @@
 <script src="start-1.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
 <script src="handy-2.js"></script>
+<script id="simcore" src="simulation-1.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
@@ -52,18 +53,29 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row .rt{font-size:.92rem}
 .row .rt small{font-size:.77rem}
 form{display:grid;gap:8px}
-#hr,#hm{display:flex;gap:3px;margin-bottom:8px}
-#hr button,#hm button{padding:4px 8px;font-size:.72rem}
+#hr,#hm,#simh,#sims{display:flex;gap:3px;margin-bottom:8px}
+#hr button,#hm button,#simh button,#sims button{padding:4px 8px;font-size:.72rem}
 #hwrap{position:relative}
 #htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
+#toollist button{display:block;width:100%;text-align:left;margin-top:4px;padding:10px 16px}
+#toollist p{margin:12px 0 4px;color:var(--mute);font-size:.85rem}
+#toollist small{display:block;margin-top:12px}
+#siminfo,#simdet{grid-template-columns:minmax(0,1fr) auto}
+#simrow{margin:8px 0}
+#simbtn{padding:8px 16px;font-size:.85rem}
+#simwrap{position:relative}
+#simchart{height:300px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
+#simhint{margin:8px 0}
+#simbox summary{margin-top:12px}
 #hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 #sort,#wsort{width:100%;margin-bottom:8px}
 [hidden]{display:none!important}
 /* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
 .bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
-#posinfo{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
-#posinfo b{font-weight:600;text-align:right;white-space:nowrap}
-#posinfo>span{color:var(--mute)}
+#posinfo,#siminfo,#simdet{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#posinfo b,#siminfo b,#simdet b{font-weight:600;text-align:right;white-space:nowrap}
+#posinfo>span,#siminfo>span,#simdet>span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
@@ -82,10 +94,11 @@ textarea{resize:vertical;font-size:.8rem}
 #signskip{justify-self:center}
 #top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 #q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
+@media(max-width:380px){#q{padding:10px 6px 10px 12px;font-size:.88rem}}
 #totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
 #titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#homebtn,#watchbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
+#homebtn,#watchbtn,#toolbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
 #results{margin-bottom:4px}
 #histbox{margin-top:8px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
@@ -105,7 +118,7 @@ summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
 .app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 /* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
 @supports not (inset:0){
-#tfs>*,#hr>*,#hm>*{margin:0 3px 3px 0}
+#tfs>*,#hr>*,#hm>*,#simh>*,#sims>*{margin:0 3px 3px 0}
 .row .pick>*+*,#totalrow>*+*,#titlerow>*+*{margin-left:8px}
 #top>*+*,#acts>*+*,#acts2>*+*,#acts3>*+*{margin-left:6px}
 input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
@@ -117,6 +130,7 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div id="top"><button id="homebtn" type="button" aria-label="Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
 <input id="q" type="search" placeholder="Aktie suchen" autocomplete="off" autocapitalize="off" enterkeyhint="search">
 <button id="watchbtn" type="button" aria-label="Watchlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
+<button id="toolbtn" type="button" aria-label="Analysen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 17v-5M12 17V4M18 17V9"/></svg></button>
 <button id="setbtn" type="button" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div id="results"></div>
@@ -166,7 +180,7 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
-<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist und der Depotverlauf. Zugangsschlüssel bleiben auf diesem Gerät.</small>
+<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist, der Depotverlauf und die Werte für die Simulation. Zugangsschlüssel bleiben auf diesem Gerät.</small>
 </form>
 <div id="acct" hidden>
 <p id="acctmail"></p>
@@ -184,12 +198,19 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div class="two"><button id="bksave" type="button">Als Datei sichern</button><button id="bkload" type="button">Wiederherstellen</button></div>
 <input id="bkfile" type="file" accept="application/json,.json" aria-label="Sicherungsdatei" hidden>
 <p id="bkmsg" role="status"></p>
-<small>Die Datei enthält Positionen, Verkäufe, Dividenden, Watchlist und Depotverlauf, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
+<small>Die Datei enthält Positionen, Verkäufe, Dividenden, Watchlist, Depotverlauf und die Werte für die Simulation, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
 <h3 class="sh" id="srctitle"></h3>
 <form id="keys">
 <button>Zugang speichern</button>
 <small id="srcnote"></small>
 <small id="splitstate"></small>
+</form>
+<h3 class="sh">Simulation</h3>
+<form id="simform" class="two">
+<label><small>Risikofreier Zins in %</small><input name="rf" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
+<label><small>Risikoprämie in %</small><input name="erp" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
+<button>Speichern</button><button id="simdef" type="button">Standardwerte</button>
+<small id="simcfgnote" style="grid-column:1/-1"></small>
 </form>
 <h3 class="sh">Firmenlogos</h3>
 <form id="lform">
@@ -203,6 +224,14 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <select id="wsort" aria-label="Sortierung der Watchlist"><option value="neu">Zuletzt hinzugefügt</option><option value="abc">Alphabet</option><option value="wert_ab">Wert (absteigend)</option><option value="wert_auf">Wert (aufsteigend)</option><option value="aenderung">Größte Veränderung (24 h)</option></select>
 <div id="wlist"></div>
 </div>
+<div id="toolsview" hidden>
+<h2>Analysen</h2>
+<section id="toolsim">
+<h3 class="sh">Simulation einer Aktie</h3>
+<p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Eine Simulation, keine Vorhersage. Wähle eine Aktie:</small></p>
+<div id="toollist"></div>
+</section>
+</div>
 <div id="chartview" hidden>
 <div id="titlerow"><h2 id="title">Chart</h2><button id="eyebtn2" type="button"></button></div>
 <div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
@@ -212,6 +241,21 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
 <form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
 <form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
+<div id="simrow" hidden><button id="simbtn" type="button" aria-pressed="false">Simulation</button></div>
+<div id="simbox" hidden>
+<div id="simh" role="group" aria-label="Zeitraum"></div>
+<div id="sims" role="group" aria-label="Szenario"></div>
+<div id="simwrap"><div id="simchart"></div><div id="simmsg" role="status" hidden></div></div>
+<p id="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
+<div id="simout" hidden>
+<div id="siminfo"></div>
+<p><small id="simtext"></small></p>
+<details><summary>Details</summary>
+<div id="simdet"></div>
+<p><small id="simnote"></small></p>
+</details>
+</div>
+</div>
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
 <div id="posinfo" hidden></div>
@@ -287,6 +331,7 @@ const createSource=ctx=>{
  return{
   name:'Alpaca',
   feed:'IEX',
+  index:'SPY',
   liveMax:30,
   settings:{
    title:'Alpaca-Zugang',
@@ -326,6 +371,26 @@ const createSource=ctx=>{
     if(!tok)break;
    }
    return out;
+  },
+  // Tagesschlusskurse für die Simulation. Kurse aller US-Börsen gibt Alpaca kostenlos heraus, wenn sie älter als 15 Minuten sind.
+  // Lehnt Alpaca das ab, kommen sie wie im Chart nur von der Börse IEX.
+  async daily(syms,{from}){
+   const load=async(adjustment,feed)=>{
+    const out={};
+    let tok='';
+    for(let n=0;n<40;n++){
+     const j=await api('bars?symbols='+syms.join(',')+'&timeframe=1Day&start='+from+'&end='+new Date(Date.now()-16*6e4).toISOString()+'&limit=10000&feed='+feed+'&adjustment='+adjustment+'&sort=asc'+(tok?'&page_token='+encodeURIComponent(tok):''));
+     // Tageskerzen beginnen um Mitternacht in New York, das UTC-Datum ist also derselbe Tag
+     for(const s in j.bars||{})(out[s]=out[s]||[]).push(...j.bars[s].map(b=>[b.t.slice(0,10),b.c]));
+     tok=j.next_page_token;
+     if(!tok)return out;
+    }
+    throw Error('Alpaca liefert zu viele Daten');
+   };
+   const both=feed=>Promise.all([load('all',feed),load('split,spin-off',feed)]);
+   let r;
+   try{r=await both('sip')}catch(e){if(e.http!==403&&e.http!==422)throw e;r=await both('iex')}
+   return Object.fromEntries(syms.map(s=>[s,{total:r[0][s]||[],price:r[1][s]||[]}]));
   },
   // Alle aktiven US-Aktien und ETFs, ohne OTC
   async symbols(){
@@ -400,17 +465,19 @@ const load=(k,d)=>{
 // Vor jeder Änderung wird mit refresh() übernommen, was andere Tabs inzwischen gespeichert haben. seen = zuletzt gelesener oder geschriebener Text
 const SHARED={
  pos:v=>{pos=v},sales:v=>{sales=v},divs:v=>{divs=v},watch:v=>{watch=v},hist:v=>{hist=compact(v)},
+ simcfg:v=>{simCfg=v},
  // Gleiches Konto: Objekt behalten, damit ein laufender Abgleich weiß, dass sich nichts geändert hat
  acct:v=>{if((v==null?undefined:v.uid)!==(acct==null?undefined:acct.uid))idTok=null;acct=v&&acct&&v.uid===acct.uid?Object.assign(acct,v):v},
  sync:v=>{syncSt=v},syncx:v=>{ex=v}
 };
 const CHECK={pos:cleanPos,sales:cleanSales,divs:cleanDivs,watch:cleanWatch,hist:cleanHist};
 const NORM={
+ simcfg:v=>cleanSim(v),
  acct:v=>isObj(v)&&typeof v.uid==='string'&&typeof v.refresh==='string'?v:null,
  sync:v=>isObj(v)?{...v,uid:typeof v.uid==='string'?v.uid:null}:{uid:null,t:null,dirty:false},
  syncx:v=>isObj(v)?{uid:typeof v.uid==='string'?v.uid:null,w:Array.isArray(v.w)?v.w:[],h:+v.h||0,...(v.rw>0&&{rw:v.rw}),...(v.rh>0&&{rh:v.rh})}:{uid:null,w:[],h:0}
 };
-const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',divs:'Dividenden',watch:'Watchlist',hist:'Depotverlauf',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:source.settings.title,konto:'Daten im Konto'};
+const LABEL={pos:'Positionen und Verkäufe',sales:'Positionen und Verkäufe',divs:'Dividenden',watch:'Watchlist',hist:'Depotverlauf',simcfg:'Werte für die Simulation',acct:'Anmeldung',sync:'Stand des Abgleichs',syncx:'Stand des Abgleichs',keys:source.settings.title,konto:'Daten im Konto'};
 const FULL='Der Speicher des Browsers ist voll oder gesperrt.';
 const seen={},failed=new Set();
 const rawGet=k=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -489,6 +556,7 @@ function refresh(){
  if(has('pos','sales','divs','sync','acct'))dropAsk();
  if(has('acct'))showAcct('');
  if(has('hist','sales','divs'))drawHist(false);
+ if(has('simcfg'))simCfgChanged();
  if(has('pos','sales','divs','watch')){
   if(view==='chart'&&!$('goal').contains(document.activeElement))showInput();
   render();subscribe();
@@ -523,7 +591,7 @@ addEventListener('storage',e=>{
 addEventListener('pageshow',e=>{if(e.persisted)refresh()});
 // [Anzeige, Intervallname für die Kursquelle, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
+let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),simCfg=read('simcfg'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
 if(!isObj(keys)||!source.settings.fields.every(f=>typeof keys[f.name]==='string'))keys=null;
 let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,stream=null,seq=0;
@@ -1182,6 +1250,186 @@ hchart.subscribeCrosshairMove(p=>{
  b.onclick=()=>{saveHView();hmode=m;save('hmode',m);[...$('hm').children].forEach(x=>x.setAttribute('aria-pressed',x===b));histLegend();drawHist(true)};
  $('hm').append(b);
 });
+// ---------- Monte-Carlo-Simulation einer Aktie ----------
+// Gerechnet wird in simulation-N.js, hier stehen Datenabruf und Anzeige. Ergebnisse sind Vielfache des heutigen Kurses und gelten den
+// ganzen Tag; neue Kurse, ein anderer Zeitraum oder ein anderes Kursziel brauchen deshalb keine neue Berechnung.
+// Standardwerte in %: Rendite zehnjähriger Bundesanleihen (3,23 % am 22.12.2026) und Risikoprämie nach Damodaran (4,62 % am 1.12.2026), gerundet
+const SIM_RF=3.2,SIM_ERP=4.5,SIM_STAND='Dezember 2026';
+const simRf=()=>nn(opt(simCfg,c=>c.rf),SIM_RF),simErp=()=>nn(opt(simCfg,c=>c.erp),SIM_ERP);
+const SIM_TIME=['1 Monat','3 Monate','6 Monate','12 Monate'],SIM_CASE=[['Vorsichtig','low'],['Mittel','mid'],['Optimistisch','high']];
+let simOn=false,simNo=0,simRes=null,simRows=[],simH=load('simh',3),simCase=load('simcase','mid'),simDrawn='',simChart=null,simParts=null;
+if(!SIM_TIME[simH])simH=3;
+if(!SIM_CASE.some(x=>x[1]===simCase))simCase='mid';
+
+// Tageskurse und Wechselkurse bleiben bis zum nächsten New Yorker Tag im Arbeitsspeicher
+const dailyCache=new Map();
+let fxDays=null;
+async function simData(s){
+ const today=nyToday(),run=runs,from=(+today.slice(0,4)-5)+(today.slice(4)==='-02-29'?'-02-28':today.slice(4)),need=[...new Set([s,source.index])].filter(x=>opt(dailyCache.get(x),o=>o.day)!==today);
+ const loadFx=async()=>{
+  // Zehn Tage früher beginnen, damit auch für den ersten Handelstag ein Wechselkurs da ist
+  const r=await fetch('https://api.frankfurter.dev/v1/'+new Date(Date.parse(from)-864e6).toISOString().slice(0,10)+'..'+today+'?base=USD&symbols=EUR').catch(()=>null);
+  if(!r||!r.ok)throw Error('Die früheren Wechselkurse sind gerade nicht abrufbar.');
+  const rows=Object.entries((await r.json()).rates||{}).map(([d,x])=>[d,x.EUR]).filter(x=>x[1]>0).sort((a,b)=>a[0]<b[0]?-1:1);
+  if(rows.length<800)throw Error('Die früheren Wechselkurse sind unvollständig.');
+  fxDays={day:today,rows};
+ };
+ const [got]=await Promise.all([need.length?source.daily(need,{from}):{},opt(fxDays,o=>o.day)===today?null:loadFx()]);
+ if(run!==runs)throw Error('');
+ // Der laufende Tag fehlt absichtlich: Sein Schlusskurs steht noch nicht fest
+ const past=a=>a.filter(x=>x[0]<today);
+ for(const x of need)dailyCache.set(x,{day:today,total:past(got[x].total),price:past(got[x].price)});
+ return{stock:dailyCache.get(s),index:dailyCache.get(source.index).total,fx:fxDays.rows};
+}
+// Rechnet im Hintergrund. Geht das nicht, rechnet die Seite selbst und steht dafür kurz still.
+let simWorker,simJobs=new Map();
+function simulate(input){
+ const here=()=>new Promise((ok,no)=>setTimeout(()=>{try{ok(Simulation.run(input))}catch(e){no(e)}},30));
+ if(simWorker===undefined)try{
+  simWorker=new Worker($('simcore').src);
+  simWorker.onmessage=e=>{
+   const {id,result,error}=e.data,j=simJobs.get(id);
+   simJobs.delete(id);
+   if(j)error?j.no(Object.assign(Error(error.text),error)):j.ok(result);
+  };
+  simWorker.onerror=e=>{e.preventDefault();simWorker=null;const l=[...simJobs.values()];simJobs.clear();l.forEach(j=>j.here().then(j.ok,j.no))};
+ }catch{simWorker=null}
+ if(!simWorker)return here();
+ return new Promise((ok,no)=>{const id=++simNo;simJobs.set(id,{ok,no,here});simWorker.postMessage({id,input})});
+}
+function simMsg(t){$('simmsg').textContent=t;$('simmsg').hidden=!t}
+const simErrText=(e,s)=>e.code==='SHORT'||e.code==='COMMON'?'Für '+s+' gibt es noch zu wenige Kurse. Nötig sind mindestens '+Simulation.MIN_DAYS+' Handelstage, also etwa ein Jahr.':
+ e.code==='INDEX'?'Die Kurse des S&P 500 zum Vergleich fehlen gerade.':e.code==='FLAT'?'Die Kurse von '+s+' haben sich nicht bewegt, eine Simulation ist nicht möglich.':e.code?'Die Berechnung hat nicht geklappt.':navigator.onLine===false?'Ohne Internet fehlen die Kurse für die Simulation.':e.message;
+let simRun=0;
+async function runSim(){
+ const no=++simRun,s=sym,scenario=simCase;
+ simRes=null;simRows=[];simDrawn='';drawSim();
+ if(!ready())return simMsg(source.settings.missing);
+ simMsg('Simulation wird berechnet …');
+ try{
+  const d=await simData(s);
+  if(no!==simRun)return;
+  if(!d.stock.total.length)throw Error('Keine Kursdaten für '+s);
+  const last=d.stock.total[d.stock.total.length-1][0];
+  if(Date.now()-Date.parse(last)>14*864e5)throw Error('Der letzte Schlusskurs ist vom '+deDate(last)+'. Das ist für eine Simulation zu alt.');
+  const res=await simulate({assets:[{sym:s,weight:1,total:d.stock.total,price:d.stock.price}],index:d.index,fx:d.fx,rf:simRf()/100,erp:simErp()/100,scenario});
+  if(no!==simRun)return;
+  simRes=res;simRows=d.stock.price;simMsg('');drawSim();
+ }catch(e){if(no===simRun)simMsg(simErrText(e,s))}
+}
+function showSim(on){
+ if(on===simOn)return;
+ if(on)saveView();
+ simOn=on;simRun++;
+ $('simbtn').setAttribute('aria-pressed',on);
+ $('simbox').hidden=!on;$('tfs').hidden=$('wrap').hidden=on;
+ if(on)return runSim();
+ simRes=null;simRows=[];simDrawn='';
+ // Der Chart war ausgeblendet und hat dabei seinen Ausschnitt verloren
+ const k=shown;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!simOn&&shown===k&&bars.length&&rate){shown=null;setFixed(null);draw()}}));
+}
+// Fläche zwischen oberem und unterem Rand der Spanne; die Diagramm-Bibliothek kennt nur Flächen bis zum unteren Rand
+function simBand(){
+ let host=null,data=[];
+ const view={zOrder:()=>'bottom',renderer:()=>({draw:target=>target.useBitmapCoordinateSpace(({context:c,horizontalPixelRatio:hx,verticalPixelRatio:vx})=>{
+  const ts=host.chart.timeScale(),pt=(d,v)=>[ts.timeToCoordinate(d.time),host.series.priceToCoordinate(v)],up=data.map(d=>pt(d,d.high)),down=data.map(d=>pt(d,d.low)).reverse(),all=[...up,...down];
+  if(!all.length||all.some(p=>p[0]===null||p[1]===null))return;
+  c.beginPath();
+  all.forEach((p,i)=>c[i?'lineTo':'moveTo'](p[0]*hx,p[1]*vx));
+  c.closePath();c.fillStyle=UP+'33';c.fill();
+ })})};
+ return{attached:p=>{host=p},detached:()=>{host=null},updateAllViews(){},paneViews:()=>[view],set(d){data=d;if(host)host.requestUpdate()}};
+}
+function makeSimChart(){
+ // Ohne Verschieben und Zoomen: So lässt sich die Seite auch über dem Diagramm scrollen
+ simChart=LightweightCharts.createChart($('simchart'),{autoSize:true,handleScroll:false,handleScale:false,localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
+  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+ const line=o=>simChart.addLineSeries({lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
+ simParts={past:line({color:UP,lineWidth:2}),low:line({color:MUTE,lineWidth:1}),high:line({color:MUTE,lineWidth:1}),mid:line({color:css('--ink'),lineWidth:2,lineStyle:2}),band:simBand(),goal:null};
+ simParts.past.attachPrimitive(simParts.band);
+}
+const simPct=x=>pctAxis(Math.abs(x)<.0995?Math.round(x*1000)/10:Math.round(x*100));
+const simProb=x=>x<.005?'unter 1 %':x>.995?'über 99 %':Math.round(x*100)+' %';
+const isWeekday=d=>{const n=new Date(d).getUTCDay();return n>0&&n<6};
+function drawSim(){
+ if(!simOn)return;
+ // Eine nur gesuchte Aktie hat keinen eigenen Kursabruf, dann gilt der letzte Kurs aus dem Chart oder der letzte Schlusskurs
+ const last=price[sym]||(barsKey.startsWith(sym+'|')&&bars.length?bars[bars.length-1].c:0)||(simRows.length?simRows[simRows.length-1][1]:0);
+ const cur=rate&&last?last*rate:0,p=pos.find(x=>x.sym===sym),split=!!p&&!!openSplit(p),goal=hide||split||!p?0:targetOf(p)||0;
+ $('simout').hidden=!simRes||!cur;
+ if(simRes&&!cur)simMsg('Der aktuelle Kurs fehlt noch.');else if(simRes)simMsg('');
+ const key=simRes&&cur?[sym,simRun,simH,hide,cur.toPrecision(7),goal,split].join('|'):'';
+ if(key===simDrawn)return;
+ simDrawn=key;
+ if(!simChart)makeSimChart();
+ const {past,low,mid,high,band}=simParts;
+ if(!key){for(const l of [past,low,mid,high])l.setData([]);band.set([]);simParts.goal=opt(simParts.goal,g=>past.removePriceLine(g))||null;return}
+ const days=Simulation.HORIZONS[simH],end=simRes.ends[simH],info=simRes.assets[0],y=v=>hide?(v-1)*100:v*cur;
+ const fmt={type:'custom',formatter:hide?pctAxis:eurRaw,minMove:.01};
+ for(const l of [past,low,mid,high])l.applyOptions({priceFormat:fmt});
+ // Am Wochenende gehört der letzte Kurs noch zum letzten Handelstag
+ const today=nyToday(),start=isWeekday(today)?today:simRows[simRows.length-1][0];
+ past.setData([...simRows.filter(x=>x[0]<start).slice(-Math.max(42,Math.min(days,126))).map(([time,c])=>({time,value:y(c*rate/cur)})),{time:start,value:y(1)}]);
+ const fan=[{time:start,low:y(1),mid:y(1),high:y(1)}];
+ for(let d=1,t=start;d<=days;d++){do t=nextDay(t);while(!isWeekday(t));fan.push({time:t,low:y(simRes.low[d]),mid:y(simRes.mid[d]),high:y(simRes.high[d])})}
+ for(const [l,k] of [[low,'low'],[mid,'mid'],[high,'high']])l.setData(fan.map(x=>({time:x.time,value:x[k]})));
+ band.set(fan);
+ if(simParts.goal){past.removePriceLine(simParts.goal);simParts.goal=null}
+ if(goal)simParts.goal=past.createPriceLine({price:goal,color:'#c98a12',title:'Ziel'});
+ simChart.timeScale().fitContent();
+
+ const row=(l,r)=>`<span>${l}</span><b>${r}</b>`,both=v=>hide?simPct(v-1):eurRaw(v*cur)+`<br><small>${simPct(v-1)}</small>`;
+ let h=row('Mittlerer Verlauf (Median)',both(end.mid))+row('90-%-Spanne',(hide?'':eurRaw(end.low*cur)+' bis<br>'+eurRaw(end.high*cur)+'<br>')+(hide?simPct(end.low-1)+' bis '+simPct(end.high-1):`<small>${simPct(end.low-1)} bis ${simPct(end.high-1)}</small>`))+row('Verlust&shy;wahrscheinlich&shy;keit',simProb(end.loss));
+ if(goal)h+=row('Kursziel '+eurRaw(goal)+' mindestens einmal erreicht',goal<=cur?'schon erreicht ✓':simProb(Simulation.reach(end,goal/cur)));
+ setHTML($('siminfo'),h);
+ const case1={low:'Vorsichtig heißt: Der Kurs bleibt im Durchschnitt stehen.',mid:'Mittel heißt: Der erwartete Zuwachs passt zum Risiko der Aktie, hier im Durchschnitt '+simPct(info.growth)+' im Jahr.',high:'Optimistisch heißt: 5 Prozentpunkte mehr Rendite als im mittleren Szenario, hier im Durchschnitt '+simPct(info.growth)+' Kurszuwachs im Jahr.'}[simCase];
+ $('simtext').textContent=(simRes.few?'Wenig Daten: Die Simulation stützt sich nur auf '+simRes.days+' Handelstage und ist deshalb unsicherer. ':'')
+  +'In '+SIM_TIME[simH].replace(/Monate$/,'Monaten')+': Die Hälfte der simulierten Verläufe endet über dem mittleren Verlauf, die Hälfte darunter. 9 von 10 enden in der Spanne. Verlust heißt, dass der Kurs am Ende unter dem heutigen liegt. '
+  +case1+(info.growth>0&&end.mid<1?' Der mittlere Verlauf liegt trotzdem unter dem heutigen Kurs, weil wenige starke Gewinner den Durchschnitt nach oben ziehen.':'')
+  +(split?' Die Wahrscheinlichkeit für dein Kursziel erscheint, sobald der Aktiensplit bestätigt ist.':'');
+ const n=(v,d)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}),pc=v=>n(v*100,1)+' %';
+ setHTML($('simdet'),row('Erwartete Jahresrendite mit Dividenden',pc(simCase==='low'?info.dividend:info.expected))+row('Dividendenrendite, zuletzt',pc(info.dividend))
+  +row('Beta zum S&amp;P 500, gemessen',n(info.measured,2))+row('Beta, geglättet',n(info.beta,2))
+  +row('Risikofreier Zins',n(simRf(),1)+' %')+row('Marktrisikoprämie',n(simErp(),1)+' %')
+  +row('Volatilität zurzeit (EWMA)',pc(info.now))+row('Volatilität, langfristig',pc(info.long))+row('Volatilität im Zeitraum',pc(info.over[simH]))
+  +row('Datenbasis',simRes.days.toLocaleString('de-DE')+' Handelstage')+row('Zeitraum der Daten','<small>'+deDate(simRes.from)+' bis<br>'+deDate(simRes.to)+'</small>')+row('Simulierte Verläufe',simRes.paths.toLocaleString('de-DE')));
+}
+$('simnote').textContent='Für jeden simulierten Tag wird ein echter Handelstag der Aktie zufällig gezogen, zusammen mit der Veränderung des Dollarkurses an diesem Tag. Die Schwankung wird an die Volatilität angepasst, die durchschnittliche Rendite durch die Annahme oben ersetzt. Der Fächer zeigt den Kurs ohne Dividenden. Kursziele werden mit Tagesschlusskursen geprüft. Neue Ereignisse, die es in den Daten nicht gab, kann die Simulation nicht kennen.';
+$('simbtn').onclick=()=>showSim(!simOn);
+const simPick=(box,items,now,set)=>items.forEach(([t,v])=>{
+ const b=document.createElement('button');
+ b.type='button';b.textContent=t;b.setAttribute('aria-pressed',v===now);
+ b.onclick=()=>{[...$(box).children].forEach(x=>x.setAttribute('aria-pressed',x===b));set(v)};
+ $(box).append(b);
+});
+simPick('simh',SIM_TIME.map((t,i)=>[t,i]),simH,v=>{simH=v;save('simh',v);drawSim()});
+simPick('sims',SIM_CASE,simCase,v=>{simCase=v;save('simcase',v);runSim()});
+// Zins und Risikoprämie in den Einstellungen
+function showSimCfg(){
+ const f=$('simform').elements,de=v=>String(v).replace('.',',');
+ f.rf.value=de(simRf());f.erp.value=de(simErp());
+}
+function simCfgChanged(){showSimCfg();if(simOn)runSim()}
+$('simcfgnote').textContent='Standard: '+pctAxis(SIM_RF).slice(1)+' Zins (zehnjährige Bundesanleihen) und '+pctAxis(SIM_ERP).slice(1)+' Risikoprämie (Schätzung von Prof. Damodaran), Stand '+SIM_STAND+'. Beide gelten nur für die Simulation.';
+async function setSimCfg(rf,erp){
+ refresh();
+ simCfg={rf,erp,t:Date.now()};
+ if(!savePos())return;
+ simCfgChanged();
+ $('simcfgnote').textContent='Gespeichert: '+pctAxis(simRf()).replace('+','')+' Zins, '+pctAxis(simErp()).replace('+','')+' Risikoprämie.';
+}
+$('simform').onsubmit=async e=>{
+ e.preventDefault();
+ const f=e.target.elements,raw=[f.rf.value,f.erp.value].map(x=>x.replace(/[%\s]/g,''));
+ if(raw.some(x=>!(readNum(x)[0]>=0)))return alert('Bitte Zahlen zwischen 0 und 20 eingeben, z. B. 3,2.');
+ const rf=await askNum('Zins',raw[0]);if(rf===null)return;
+ const erp=await askNum('Risikoprämie',raw[1]);if(erp===null)return;
+ if(rf>20||erp>20)return alert('Bitte Zahlen zwischen 0 und 20 eingeben, z. B. 3,2.');
+ setSimCfg(rf,erp);
+};
+$('simdef').onclick=()=>setSimCfg(null,null);
+showSimCfg();
 const pct=x=>(x>=0?'+':'')+(x*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
 // Suchliste: alle Aktien, die die Kursquelle kennt, einmal pro Woche neu geladen
 async function loadAssets(){
@@ -1233,22 +1481,42 @@ function pick(a){
 }
 function setView(v){
  if(view==='home'&&v!=='home')saveHView();
- view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('chartview').hidden=v!=='chart';
+ view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('toolsview').hidden=v!=='tools';$('chartview').hidden=v!=='chart';
  try{scrollTo(0,0)}catch{}
 }
 function openChart(s){
  if(view!=='chart')backTo=view;else saveView();
- sym=s;shown=null;showForm(null);
+ sym=s;shown=null;showForm(null);showSim(false);
  setView('chart');render();loadBars(true);
  try{if((history.state==null?undefined:history.state.v)!=='chart')history.pushState({v:'chart'},'')}catch{}
 }
-function goBack(){if(view==='chart')saveView();setView(backTo);backTo='home'}
+// Bereich „Analysen“: je Werkzeug ein Abschnitt in toolsview. Die Simulation selbst gibt es nur einmal, in der Aktienansicht.
+function showTools(){
+ const box=$('toollist'),own=new Set(pos.map(p=>p.sym)),group=(title,list)=>{
+  if(!list.length)return;
+  box.append(Object.assign(document.createElement('p'),{textContent:title}));
+  for(const x of list){
+   const b=document.createElement('button');
+   b.type='button';b.textContent=x.name?x.name+' ('+x.sym+')':x.sym;
+   b.onclick=()=>{openChart(x.sym);showSim(true);$('simrow').scrollIntoView()};
+   box.append(b);
+  }
+ };
+ box.innerHTML='';
+ $('toolsim').hidden=!source.daily;
+ group('Depot',[...pos].sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
+ group('Watchlist',watch.filter(w=>!own.has(w.sym)).sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
+ box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' oben suchen und beim Chart auf „Simulation“ tippen.'}));
+}
+function goBack(){if(view==='chart')saveView();if(backTo==='tools')showTools();setView(backTo);backTo='home'}
 // In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
 const FORMS=['qform','sform','eform','dform'];
 function showForm(id){for(const f of FORMS)$(f).hidden=f!==id}
 function updateActs(){
  const has=!!sym&&pos.some(p=>p.sym===sym);
  $('goal').hidden=hide||!has;
+ $('simrow').hidden=!sym||!source.daily;
+ if(!sym&&simOn)showSim(false);
  $('acts2').hidden=!has;
  // Eine Dividende kann auch nach dem Verkauf der letzten Stücke noch eintreffen
  const div=has||[...sales,...divs].some(x=>x.sym===sym);
@@ -1388,6 +1656,7 @@ function render(){
  updateActs();
  updatePosInfo();
  showSplits();
+ drawSim();
 }
 
 TFS.forEach((t,i)=>{
@@ -1605,6 +1874,12 @@ $('setbtn').onclick=()=>{
  if(view==='chart')saveView();
  backTo='home';setView('settings');
 };
+$('toolbtn').onclick=()=>{
+ if(view==='tools')return $('homebtn').onclick();
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart')saveView();
+ backTo='home';showTools();setView('tools');
+};
 $('watchbtn').onclick=()=>{
  if(view==='watch')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
@@ -1658,7 +1933,7 @@ $('lform').onsubmit=e=>{
 $('keys').onsubmit=e=>{
  e.preventDefault();
  keys=Object.fromEntries(source.settings.fields.map(f=>[f.name,e.target.elements[f.name].value.trim()]));save('keys',keys);
- rejected.clear();priceErr='';priceOk=0;notice='';
+ rejected.clear();dailyCache.clear();priceErr='';priceOk=0;notice='';
  e.target.reset();setView('home');start();
 };
 // ---------- Konto (Firebase): Anmeldung und Abgleich der Positionen ----------
@@ -1672,8 +1947,8 @@ let syncSt=read('sync'),syncing=false,again=false,syncTimer=0;
 const saveSync=()=>save('sync',syncSt);
 // Positionen, Verkäufe und Dividenden gemeinsam speichern. Klappt das nicht, gilt wieder der gespeicherte Stand.
 function store(){
- if(put({pos:JSON.stringify(pos),sales:JSON.stringify(sales),divs:JSON.stringify(divs)}))return true;
- pos=read('pos');sales=read('sales');divs=read('divs');
+ if(put({pos:JSON.stringify(pos),sales:JSON.stringify(sales),divs:JSON.stringify(divs),...(simCfg&&{simcfg:JSON.stringify(simCfg)})}))return true;
+ pos=read('pos');sales=read('sales');divs=read('divs');simCfg=read('simcfg');
  return false;
 }
 const notSaved=()=>alert('Nicht gespeichert. '+FULL+' Deine Eingabe wurde nicht übernommen.');
@@ -1731,7 +2006,14 @@ function cleanPos(a){
 // Verkauf ändern sich immer gemeinsam, und ältere App-Versionen überlesen den Eintrag. Platzsparend als [id, Datum, Kürzel, Name, Stück, Verkaufskurs, Ø Kaufkurs].
 // Dividenden stehen daneben im Feld div als [id, Datum, Kürzel, Name, Betrag], auch wenn es keine gibt: Fehlt das Feld, schrieb eine ältere Version.
 // Was eine neuere App-Version zusätzlich ablegt, bleibt erhalten: weitere Werte je Verkauf in more, weitere Felder und Einträge in rest.
-const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...((rest==null?undefined:rest.items)||[]),{...(rest==null?undefined:rest.fields),sales:packSales(x.sales),div:packDivs(x.divs||[])}]);
+const packStand=(x,rest)=>JSON.stringify([...cleanPos(x.pos),...((rest==null?undefined:rest.items)||[]),{...(rest==null?undefined:rest.fields),sales:packSales(x.sales),div:packDivs(x.divs||[]),...(x.sim&&{sim:packSim(x.sim)})}]);
+// Werte für die Simulation: Feld sim als [Zins, Risikoprämie, Zeitpunkt der Änderung] in Prozent, null = Standardwert. Fehlt, solange nie etwas geändert wurde.
+const packSim=x=>[x.rf,x.erp,x.t];
+function unpackSim(a){return Array.isArray(a)?cleanSim({rf:a[0],erp:a[1],t:a[2]}):null}
+function cleanSim(x){
+ const ok=v=>v===null||typeof v==='number'&&v>=0&&v<=20;
+ return isObj(x)&&ok(x.rf)&&ok(x.erp)&&typeof x.t==='number'&&x.t>0&&isFinite(x.t)?{rf:x.rf,erp:x.erp,t:x.t}:null;
+}
 const packSales=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.qty,x.price,x.buy,...(x.more||[])]);
 const packDivs=a=>a.map(x=>[x.id,x.d,x.sym,x.name,x.amount]);
 function cleanDivs(a){
@@ -1751,13 +2033,14 @@ function readStand(raw){
  if(!Array.isArray(a))return null;
  const e=a.find(x=>x&&Array.isArray(x.sales)),items=a.filter(x=>isObj(x)&&x!==e&&!('sym' in x)),list=a.filter(x=>x!==e&&!items.includes(x)),pos=cleanPos(list);
  const sales=e?cleanSales(e.sales.map(x=>Array.isArray(x)?{id:x[0],d:x[1],sym:x[2],name:x[3],qty:x[4],price:x[5],buy:x[6],more:x.slice(7)}:null)):null;
- const{sales:_,div,...fields}=e||{},divs=Array.isArray(div)?cleanDivs(div.map(x=>Array.isArray(x)?{id:x[0],d:x[1],sym:x[2],name:x[3],amount:x[4]}:null)):null;
- return{pos,sales,divs,rest:{items,fields},bad:pos.length<list.length||!!e&&sales.length<e.sales.length||!!divs&&divs.length<div.length};
+ const{sales:_,div,...fields}=e||{},sim=unpackSim(fields.sim),divs=Array.isArray(div)?cleanDivs(div.map(x=>Array.isArray(x)?{id:x[0],d:x[1],sym:x[2],name:x[3],amount:x[4]}:null)):null;
+ if(sim)delete fields.sim;
+ return{pos,sales,divs,sim,rest:{items,fields},bad:pos.length<list.length||!!e&&sales.length<e.sales.length||!!divs&&divs.length<div.length};
 }
 const salesPrint=a=>JSON.stringify(packSales(a).map(x=>[x[0],x[1],x[2],...x.slice(4)]).sort((x,y)=>x[0]-y[0]));
 const fingerprint=a=>JSON.stringify(cleanPos(a).map(p=>[p.sym,p.qty,p.buy,p.target||0,p.pct||0,p.sd||'',p.sf||1]).sort((x,y)=>x[0]<y[0]?-1:1));
 const divKey=x=>JSON.stringify(packDivs([{...x,name:''}]));
-const printOf=x=>fingerprint(x.pos)+salesPrint(x.sales||[])+(x.divs||[]).map(divKey).sort().join('');
+const printOf=x=>fingerprint(x.pos)+salesPrint(x.sales||[])+(x.divs||[]).map(divKey).sort().join('')+(x.sim?JSON.stringify(packSim(x.sim)):'');
 const countTxt=({pos:a,sales:v,divs:w})=>a.length+(a.length===1?' Position':' Positionen')+(a.length?' ('+a.map(p=>p.sym).slice(0,6).join(', ')+(a.length>6?' …':'')+')':'')+((v==null?undefined:v.length)?', '+v.length+(v.length===1?' Verkauf':' Verkäufe'):'')+((w==null?undefined:w.length)?', '+w.length+(w.length===1?' Dividende':' Dividenden'):'');
 // Rückfragen erscheinen nacheinander. v = Stand, zu dem eine Frage des Abgleichs gehört: Ändern sich die Daten vorher, entfällt sie (Ergebnis null)
 let askTail=Promise.resolve(),askOpen=null,stand=0;
@@ -1800,7 +2083,7 @@ let answers=new Map();
 // b = letzter gemeinsamer Stand (null = unbekannt), m = dieses Gerät, t = Konto. Ohne b bleibt, was nur auf einer Seite steht;
 // mit strict wird auch danach gefragt. asks = Aktien, bei denen nur der Nutzer entscheiden kann.
 function mergeStand(b,m,t,strict){
- const out={pos:[],sales:[],asks:[]},of=(x,s)=>x?x.sales.filter(v=>v.sym===s):[];
+ const out={pos:[],sales:[],asks:[],sim:!(m.sim&&t.sim)?m.sim||t.sim||null:m.sim.t>t.sim.t?m.sim:t.sim},of=(x,s)=>x?x.sales.filter(v=>v.sym===s):[];
  for(const s of new Set([...m.pos,...t.pos,...m.sales,...t.sales].map(x=>x.sym))){
   const al=alignSplits(...[b,m,t].map(x=>(x==null?undefined:x.pos.find(p=>p.sym===s)))),{b:pb,m:pm,t:pt}=al,[sb,sm,st]=[b,m,t].map(x=>of(x,s)),[kb,km,kt]=[sb,sm,st].map(a=>new Set(a.map(saleKey)));
   const newM=sm.some(x=>!kb.has(saleKey(x))&&!kt.has(saleKey(x))),newT=st.some(x=>!kb.has(saleKey(x))&&!km.has(saleKey(x)));
@@ -1864,22 +2147,22 @@ function askStocks(who,asks,v){
  };
 }
 async function upload(cur,rest){
- const who=acct,sent=packStand({pos,sales,divs});
+ const who=acct,sent=packStand({pos,sales,divs,sim:simCfg});
  syncSt={...syncSt,sent};saveSync();
- const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packStand({pos,sales,divs},rest)}}});
+ const r=await doc('PATCH','?currentDocument.'+(cur?'updateTime='+encodeURIComponent(cur):'exists=false'),{fields:{pos:{stringValue:packStand({pos,sales,divs,sim:simCfg},rest)}}});
  refresh();
  if(acct!==who)return;
  if(syncSt.sent!==sent){again=true;return}
- const dirty=printOf({pos,sales,divs})!==printOf(readStand(sent));
+ const dirty=printOf({pos,sales,divs,sim:simCfg})!==printOf(readStand(sent));
  syncSt={uid:who.uid,t:r.updateTime,dirty,base:sent};saveSync();
  if(dirty)again=true;
 }
 // Zusammengeführten Stand auf diesem Gerät übernehmen
 function takeStand(x){
- if(printOf(x)===printOf({pos,sales,divs}))return;
- pos=x.pos;sales=x.sales;divs=x.divs;
+ if(printOf(x)===printOf({pos,sales,divs,sim:simCfg}))return;
+ pos=x.pos;sales=x.sales;divs=x.divs;simCfg=x.sim||null;
  if(!store()){render();throw Error(FULL)}
- drawHist(false);
+ drawHist(false);simCfgChanged();
  if(view==='chart')showInput();
  render();loadPrices();subscribe();fillNames();
 }
@@ -1892,7 +2175,7 @@ async function syncOnce(){
  if(acct!==who)return;
  // Ein anderer Tab hat inzwischen abgeglichen: Die gelesene Antwort ist veraltet
  if(syncSt.t!==t0){again=true;return}
- const foreign=syncSt.uid&&syncSt.uid!==who.uid,mine={pos,sales,divs},v=stand,any=pos.length+sales.length+divs.length;
+ const foreign=syncSt.uid&&syncSt.uid!==who.uid,mine={pos,sales,divs,sim:simCfg},v=stand,any=pos.length+sales.length+divs.length;
  const keepEx=()=>{ex.uid=null;saveEx()};
  const clear=()=>{pos=[];sales=[];divs=[];if(!store())throw Error(FULL);syncSt={uid:null,t:null,dirty:false};saveSync();render();subscribe()};
  if(!d){
@@ -2126,7 +2409,7 @@ $('fbform').onsubmit=e=>{
  fb=c;save('fb',c);e.target.reset();note('Konto-Dienst verbunden. Lege jetzt ein Konto an.');showAcct();
 };
 // ---------- Datensicherung als Datei ----------
-// Aufbau: {app:'depot',format:1,created:ISO-Zeit,data:{pos,sales,divs,watch,hist}}, die Einträge in derselben Form wie im Konto.
+// Aufbau: {app:'depot',format:1,created:ISO-Zeit,data:{pos,sales,divs,watch,hist,sim}}, die Einträge in derselben Form wie im Konto.
 // Neue Felder kommen automatisch mit, sobald pack und read sie kennen; neue Datenarten brauchen hier eine Zeile und eine in applyBackup.
 // Ändert sich die Form so, dass alte Dateien anders gelesen werden müssen, BK_FORMAT erhöhen und alte Formate in readBackup umwandeln.
 // read = strenge Prüfung wie beim Konto, ok = zusätzliche Bedingung je Eintrag
@@ -2136,12 +2419,14 @@ const BK={
  sales:{now:()=>sales,pack:packSales,read:a=>readStand(JSON.stringify([{sales:a}])).sales,ok:x=>!isNaN(Date.parse(x.d))},
  divs:{now:()=>divs,pack:packDivs,read:a=>readStand(JSON.stringify([{sales:[],div:a}])).divs,ok:x=>!isNaN(Date.parse(x.d))},
  watch:{now:()=>watch,pack:cleanWatch,read:cleanWatch},
- hist:{now:()=>hist,pack:packHist,read:unpackHist,ok:p=>p.t>0&&p.t<Date.now()+864e5}
+ hist:{now:()=>hist,pack:packHist,read:unpackHist,ok:p=>p.t>0&&p.t<Date.now()+864e5},
+ // Steht nur in der Datei, wenn etwas eingestellt wurde; sonst bliebe sie für ältere App-Versionen unlesbar
+ sim:{optional:true,now:()=>simCfg?[simCfg]:[],pack:a=>a.map(packSim),read:a=>a.map(unpackSim).filter(Boolean)}
 };
 function makeBackup(){
  const data={};
  let lost=0;
- for(const k in BK){const {now,pack,read}=BK[k],a=now();data[k]=pack(read(pack(a)));lost+=a.length-data[k].length}
+ for(const k in BK){const {now,pack,read,optional}=BK[k],a=now();if(optional&&!a.length)continue;data[k]=pack(read(pack(a)));lost+=a.length-data[k].length}
  return{text:JSON.stringify({app:'depot',format:BK_FORMAT,created:new Date().toISOString(),data}),lost};
 }
 // Steht alles aus a unverändert auch in b? So fällt auf, wenn beim Einlesen ein Eintrag oder Feld verloren ginge
@@ -2155,7 +2440,9 @@ function readBackup(text){
  if(j.format>BK_FORMAT||Object.keys(d).some(k=>!Object.hasOwn(BK,k)))throw bad(newer);
  const out={created:new Date(j.created)};
  for(const k in BK){
-  const {pack,read,ok}=BK[k],v=Array.isArray(d[k])?read(d[k]):null;
+  const {pack,read,ok,optional}=BK[k];
+  if(optional&&d[k]===undefined){out[k]=[];continue}
+  const v=Array.isArray(d[k])?read(d[k]):null;
   if(!v||v.length!==d[k].length||ok&&!v.every(ok)||!covers(d[k],pack(v)))throw bad('Die Sicherung ist beschädigt oder unvollständig.');
   out[k]=v;
  }
@@ -2166,15 +2453,15 @@ const backupTxt=b=>countTxt(b)+', '+b.watch.length+' auf der Watchlist, '+b.hist
 // Was ein anderes Gerät seither geändert hat, geht nicht still verloren. Ohne lost gilt, was in der Sicherung fehlt, als gelöscht bzw. wird erfragt.
 function applyBackup(b){
  refresh();
- const {lost,...st}=syncSt,h=compact(b.hist),now=Date.now(),before=new Set(failed);
- const next={pos:b.pos,sales:b.sales,divs:b.divs,watch:b.watch,hist:h,gapsok:0,sync:{...st,dirty:true},syncx:ex.uid?{...ex,rw:now,rh:now}:ex};
+ const {lost,...st}=syncSt,h=compact(b.hist),now=Date.now(),sim=b.sim.length?{...b.sim[0],t:now}:simCfg,before=new Set(failed);
+ const next={pos:b.pos,sales:b.sales,divs:b.divs,watch:b.watch,hist:h,...(sim&&{simcfg:sim}),gapsok:0,sync:{...st,dirty:true},syncx:ex.uid?{...ex,rw:now,rh:now}:ex};
  if(!put(Object.fromEntries(Object.entries(next).map(([k,v])=>[k,JSON.stringify(v)])))){
   // Hier ging keine Eingabe verloren, die Meldung unten genügt
   for(const k in next)if(!before.has(k))failed.delete(k);
   showWarn();
   throw Error(FULL+' Es wurde nichts geändert.');
  }
- pos=b.pos;sales=b.sales;divs=b.divs;watch=b.watch;hist=h;syncSt=next.sync;ex=next.syncx;lastBackfill=0;
+ pos=b.pos;sales=b.sales;divs=b.divs;watch=b.watch;hist=h;simCfg=sim;simCfgChanged();syncSt=next.sync;ex=next.syncx;lastBackfill=0;
  dropAsk();render();drawHist(true);setTitle();loadPrices();subscribe();fillNames();syncSoon();
 }
 const bkNote=t=>{$('bkmsg').textContent=t};
