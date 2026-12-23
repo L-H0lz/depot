@@ -15,19 +15,22 @@
 <script src="handy-2.js"></script>
 <script id="simcore" src="simulation-4.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
+@font-face{font-family:"Inter Tight";src:url(inter-tight-5.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#a3b1bc;--line:#23282d;--edge:#59646d;--soft:#1c2227;--nav:64px;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:640px;margin:auto;padding:16px}
-h1{font-size:2.3rem;margin:0;letter-spacing:-.02em}
-h2{font-size:1rem;margin:24px 0 8px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+html{scroll-padding-bottom:80px}
+main{max-width:640px;margin:auto;padding:12px 16px 88px}
+h1{font-size:2.8rem;line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:1.75rem;line-height:1.15;letter-spacing:-.01em;margin:12px 0 16px}
+@media(max-width:380px){h1{font-size:2.5rem}}
 p{margin:4px 0}small{color:var(--mute)}
 .up{color:var(--up)}.down{color:var(--down)}
-#chart{height:52vh;min-height:300px;background:var(--card);border-radius:8px;overflow:hidden;touch-action:none;margin-right:28px}
+#chart{height:42vh;min-height:300px;background:var(--card);overflow:hidden;touch-action:none;margin:0 28px 0 -16px}
 #wrap{position:relative}
 #cmsg{position:absolute;top:40%;right:100px;bottom:auto;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
 /* Rahmen 43 × 36 px; die Tippflächen reichen unsichtbar darüber hinaus */
-#zoom{position:absolute;left:10px;bottom:38px;z-index:5;width:65px;height:36px;display:grid;grid-template:1fr 1fr/22px 19px 22px;grid-auto-flow:column;border:1px solid var(--line);border-radius:4px;background:var(--card);opacity:.7;touch-action:manipulation}
+#zoom{position:absolute;left:0;bottom:38px;z-index:5;width:65px;height:36px;display:grid;grid-template:1fr 1fr/22px 19px 22px;grid-auto-flow:column;border:1px solid var(--line);border-radius:4px;background:var(--card);opacity:.7;touch-action:manipulation}
 #zoom button{position:relative;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;font-size:16px;line-height:17px}
 #zoom button::after{content:"";position:absolute}
 #zoom #reset{grid-row:span 2;font-size:18px;line-height:34px}
@@ -38,23 +41,36 @@ p{margin:4px 0}small{color:var(--mute)}
 #zin::after{top:-4px;right:-8px;bottom:0;left:0}
 #zout::after{top:0;right:-8px;bottom:-4px;left:0}
 #tv-attr-logo{top:8px!important;bottom:auto!important}
-#tfs{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;margin:8px 0}
-#tfs button{padding:4px 8px;font-size:.72rem;white-space:nowrap}
-#chart{border:1px solid var(--line)}
-button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;min-width:0}
-button{border-radius:999px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;min-height:44px;min-width:0}
+button{border-radius:999px;font-weight:600}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
-.row .pick{flex:1;display:flex;justify-content:space-between;gap:8px;background:none;border:0;text-align:left;padding:12px 4px}
-.row .pick span{min-width:0}
-.row .pick span:last-child{text-align:right;flex-shrink:0}
+.row{display:flex;align-items:stretch}
+.row .pick{flex:1;display:flex;justify-content:space-between;align-items:center;background:none;border:0;border-radius:0;font-weight:400;text-align:left;padding:10px 0;min-width:0}
+.row .av{position:relative;flex:none;width:40px;height:40px;margin-right:12px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:1.06rem;overflow:hidden}
+.row .av .logo{position:absolute;top:0;left:0;width:40px;height:40px;margin:0;border-radius:0}
+.row .lt{flex:1;min-width:0}
+.row .nm{display:block;font-weight:600;font-size:1.06rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tk{color:var(--mute);font-size:.85rem}
+.row .rt{text-align:right;flex-shrink:0;margin-left:12px}
 .row .del{background:none;border:0;color:var(--mute);padding:10px 6px}
-.row .sb{font-size:.77rem}
-.row .rt{font-size:.92rem}
-.row .rt small{font-size:.77rem}
+.row .sb{font-size:.85rem}
+.row .sb small{font-size:inherit}
+#stpick{flex-wrap:wrap}
+#stpick button{padding:0 14px}
+.row .rt b{font-size:1.06rem;font-weight:600}
+.row .rt{font-size:.88rem}
+.row .rt small{font-size:.85rem}
+#list .del{display:none}
 form{display:grid;gap:8px}
-#hr,#hm,#hp,#simh,#sims,#progh,#progs,#buyh{display:flex;gap:3px;margin-bottom:8px}
-#hr button,#hm button,#hp button,#simh button,#sims button,#progh button,#progs button,#buyh button{padding:4px 8px;font-size:.72rem}
+/* Reiter über den Diagrammen und Zeiträume darunter */
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:8px -16px 12px;padding:0 16px}
+.tabs>div{display:flex}
+.tabs button{margin-right:20px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);font-size:.94rem}
+.tabs button[aria-pressed=true]{background:none;color:var(--ink);border-bottom-color:var(--ink)}
+#hr,#tfs,#simh,#sims,#progh,#progs,#buyh,.pills{display:flex;margin-bottom:8px}
+#hr button,#tfs button,#simh button,#sims button,#progh button,#progs button,#buyh button,.pills button{flex:1 1 auto;padding:0 4px;border:0;font-size:.94rem;color:var(--mute);white-space:nowrap}
+#tfs button,#simh button,#progh button,#sims button,#progs button,#buyh button,.pills button{font-size:.85rem}
+#hr button[aria-pressed=true],#tfs button[aria-pressed=true],#simh button[aria-pressed=true],#sims button[aria-pressed=true],#progh button[aria-pressed=true],#progs button[aria-pressed=true],#buyh button[aria-pressed=true],.pills button[aria-pressed=true]{color:var(--bg)}
 #hwrap{position:relative}
 #htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
 #toollist button{display:block;width:100%;text-align:left;margin-top:4px;padding:10px 16px}
@@ -62,8 +78,6 @@ form{display:grid;gap:8px}
 #toollist small{display:block;margin-top:12px}
 #siminfo,#simdet,#proginfo,#progdet,#buydet{grid-template-columns:minmax(0,1fr) auto}
 #toolprogbtn{margin:8px 0}
-.pills{display:flex;margin-bottom:5px}
-.pills>*{margin:0 3px 3px 0;padding:4px 8px;font-size:.72rem}
 #riskprof summary{margin-top:12px}
 #srmsg,#drmsg,#clmsg,#stmsg{color:var(--mute)}
 #toolcluster h4,#toolstress h4{margin:16px 0 4px;font-size:.9rem}
@@ -80,11 +94,9 @@ form{display:grid;gap:8px}
 .risk{margin:12px 0}
 .risk i{display:block;height:6px;border-radius:3px;margin-top:4px;min-width:2px;background:var(--mute)}
 .risk i+i{background:#c98a12}
-#simrow{margin:8px 0}
-#simbtn{padding:8px 16px;font-size:.85rem}
 .simwrap{position:relative}
-.simchart{height:300px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.simreset{position:absolute;left:10px;bottom:38px;z-index:5;width:44px;height:44px;min-height:0;padding:0;font-size:18px;opacity:.8;touch-action:manipulation}
+.simchart{height:300px;margin:0 -16px;overflow:hidden}
+.simreset{position:absolute;left:0;bottom:38px;z-index:5;width:44px;height:44px;min-height:0;padding:0;font-size:18px;opacity:.8;touch-action:manipulation}
 .simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
 .simhint{margin:8px 0}
 #buybox{min-width:0}
@@ -96,12 +108,24 @@ form{display:grid;gap:8px}
 #buyinfo b{font-weight:600;font-size:.92rem}
 #buyinfo i{font-style:normal;white-space:nowrap}
 #simbox summary,#progbox summary{margin-top:12px}
-#hchart{height:220px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-#sort,#wsort{width:100%;margin-bottom:8px}
+#hchart{height:220px;margin:0 -16px;overflow:hidden}
+#wsort{width:100%;margin-bottom:8px}
+#sort{border:0;background:none;color:var(--mute);padding:0 4px;font-size:.94rem;text-align:right}
+#posbox{position:relative}
+#posacts{position:absolute;top:0;right:-10px;display:flex;align-items:center}
+summary{font-size:1.25rem;font-weight:700}
+details details summary,#riskprof summary,#simbox summary,#progbox summary,#buybox summary,#toolcluster summary,#toolstress summary{font-size:1rem;font-weight:600}
+#salebox{border-top:1px solid var(--line);margin-top:8px}
+#salebox summary{font-size:1rem;font-weight:600;margin:0;padding:16px 0}
+#statbox summary{margin:0;padding:8px 0;font-size:.88rem;font-weight:400;color:var(--mute);list-style:none}
+#statbox summary::-webkit-details-marker{display:none}
+.note{font-size:.88rem;color:var(--mute)}
 [hidden]{display:none!important}
 /* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
 .bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
-#posinfo,#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#posinfo,#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:1fr auto;margin:10px 0}
+#posinfo>*,#siminfo>*,#simdet>*,#proginfo>*,#progdet>*,#buydet>*{padding:10px 0;border-top:1px solid var(--line)}
+#posinfo>b,#siminfo>b,#simdet>b,#proginfo>b,#progdet>b,#buydet>b{padding-left:12px}
 #posinfo b,#siminfo b,#simdet b,#proginfo b,#progdet b,#buydet b{font-weight:600;text-align:right;white-space:nowrap}
 #posinfo>span,#siminfo>span,#simdet>span,#proginfo>span,#progdet>span,#buydet>span{color:var(--mute)}
 .logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
@@ -109,78 +133,81 @@ form{display:grid;gap:8px}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
 #acctmsg,#bkmsg{color:var(--mute);min-height:1.4em}
 textarea{resize:vertical;font-size:.8rem}
-.sh{font-size:.95rem;margin:20px 0 8px}
-#addbtn{display:flex;align-items:center;justify-content:center;margin:8px 0 0;width:44px;height:44px;padding:0}
+.sh{font-size:1.25rem;font-weight:700;margin:28px 0 8px}
+#addbtn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:none}
 #modal{overflow:auto}
 #modal,#ask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:40px 16px 16px;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
-#modal .card,#ask .card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px}
-#modal h2,#ask h2{margin:0 0 4px}
+#modal .card,#ask .card{width:100%;max-width:420px;background:#0d1012;border:1px solid var(--line);border-radius:20px;padding:20px 16px;display:grid;gap:8px}
+#modal h2,#ask h2{margin:0 0 4px;font-size:1.35rem}
+form>button:not([type=button]),#aska{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 /* Anmeldung beim Öffnen der Handy-App; top statt inset, das ältere Android-Fassungen nicht kennen */
 #signin{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;overflow:auto;background:var(--bg);padding:32px 16px 16px;padding:calc(env(safe-area-inset-top) + 32px) 16px calc(env(safe-area-inset-bottom) + 16px)}
 #signin .card{max-width:420px;margin:auto;display:grid;gap:8px}
 #signin h2{font-size:1.5rem;margin:0}
 #signin .card>p{margin:0 0 8px}
 #signskip{justify-self:center}
-#top{display:flex;gap:6px;align-items:center;margin-bottom:4px}
-#q{flex:1;min-width:0;padding:10px 16px;border-radius:999px;-webkit-appearance:none;appearance:none}
-@media(max-width:380px){#q{padding:10px 6px 10px 12px;font-size:.88rem}}
-#totalrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#eyebtn,#eyebtn2{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
+#q{width:100%;padding:12px 16px;-webkit-appearance:none;appearance:none}
+#results button{font-weight:400}
+#totalrow{display:flex;justify-content:space-between;align-items:center}
+#tlabel{font-size:.94rem}
+#pl{margin:8px 0 0;font-size:1.06rem;font-weight:600}
+#pl .since{display:block;font-size:.94rem;font-weight:400}
+#pl .mu,#cday .mu{color:var(--mute);font-weight:400}
+#eyebtn,#eyebtn2,#backbtn{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center}
+#eyebtn,#eyebtn2{margin-right:-11px}#backbtn{margin-left:-11px;color:var(--ink)}
+#title{font-size:1.06rem;letter-spacing:0;margin:4px 0}
+#cprice{font-size:2.8rem;line-height:1.05;letter-spacing:-.02em;font-weight:700}
+#cday{font-size:1.06rem;font-weight:600;margin:8px 0 0}
 #titlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#homebtn,#watchbtn,#toolbtn,#setbtn{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
+/* Leiste unten; Fenster (z-index 20) liegen darüber */
+#nav{position:fixed;right:0;bottom:0;left:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
+#nav>div{display:flex;max-width:640px;margin:auto}
+#nav button{flex:1 1 0;height:var(--nav);padding:0;border:0;border-radius:0;background:none;color:var(--mute);font-size:.8rem;font-weight:500}
+#nav button[aria-current]{color:var(--ink);font-weight:600}
+#nav svg{display:block;margin:0 auto 3px}
 #results{margin-bottom:4px}
-#histbox{margin-top:8px}
+#histbox{margin-top:12px}
 #results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
 #results p{margin:4px 0}
-#acts,#acts2,#acts3{display:flex;gap:6px;margin:6px 0 8px}
-#acts button,#acts2 button,#acts3 button{flex:1}
+#acts,#acts2,#acts3{display:flex;margin:8px -4px}
+#acts button,#acts2 button,#acts3 button{flex:1;min-height:50px;margin:0 4px;padding:0 8px}
+#actPos{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#acts3 button{min-height:44px;border:0;background:none;color:var(--mute);font-weight:500}
+#actDel{display:block;margin:0 auto 8px;color:var(--mute);font-weight:500}
 #sform,#eform,#dform{margin-bottom:8px;align-items:end}
 #sform label,#eform label,#dform label{display:grid;gap:2px;min-width:0}
 #qform>small,#sform>small,#eform>small,#dform>small{grid-column:1/-1}
 #warn{margin:4px 0 12px;padding:12px;border:1px solid var(--down);border-radius:12px;font-size:.9rem}
 #warn button{padding:6px 12px;font-size:.8rem;margin:6px 6px 0 0}
 #splitbox{margin:8px 0 12px;padding:12px;border:1px solid #c98a12;border-radius:12px}
-summary{margin-top:24px;margin-bottom:8px;cursor:pointer}
+summary{margin-top:20px;margin-bottom:8px;padding:8px 0;cursor:pointer}
 /* Nur in der Handy-App: Inhalt nie unter Statusleiste, Navigationsleiste oder Kameraloch, auch quer; Dialoge bleiben bei offener Tastatur scrollbar */
 .app body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.app #nav{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .app body::before{content:"";position:fixed;top:0;right:0;bottom:auto;left:0;z-index:15;height:env(safe-area-inset-top);background:var(--bg)}
 .app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 /* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
 @supports not (inset:0){
-#tfs>*,#hr>*,#hm>*,#hp>*,#simh>*,#sims>*,#progh>*,#progs>*,#buyh>*{margin:0 3px 3px 0}
-.row .pick>*+*,#totalrow>*+*,#titlerow>*+*{margin-left:8px}
-#top>*+*,#acts>*+*,#acts2>*+*,#acts3>*+*{margin-left:6px}
+#titlerow>*+*{margin-left:8px}
 input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 }
 </style>
 </head>
 <body>
 <main>
-<div id="top"><button id="homebtn" type="button" aria-label="Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
-<input id="q" type="search" placeholder="Aktie suchen" autocomplete="off" autocapitalize="off" enterkeyhint="search">
-<button id="watchbtn" type="button" aria-label="Watchlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
-<button id="toolbtn" type="button" aria-label="Analysen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 17v-5M12 17V4M18 17V9"/></svg></button>
-<button id="setbtn" type="button" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-</div>
-<div id="results"></div>
 <div id="warn" role="alert" hidden></div>
 <div id="splitbox" role="status" hidden></div>
 <div id="homeview">
-<small id="tlabel">Depotwert</small>
-<div id="totalrow"><h1 id="total">–</h1><button id="eyebtn" type="button"></button></div>
+<div id="totalrow"><small id="tlabel">Depotwert</small><button id="eyebtn" type="button"></button></div>
+<h1 id="total">–</h1>
 <p id="pl"></p>
 <p id="pnote" hidden></p>
 <p id="rz" hidden></p>
-<p><small id="status">Noch nicht verbunden</small></p>
-<p><small id="market"></small></p>
-<p><small id="fx"></small></p>
-
 <div id="histbox">
-<div id="hp" role="group" aria-label="Verlauf oder Prognose"></div>
+<div class="tabs"><div id="hm" role="group" aria-label="Verlauf"></div><div id="hp" role="group" aria-label="Prognose"></div></div>
 <div id="histview">
-<div id="hm"></div>
-<div id="hr"></div>
 <div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
+<div id="hr" role="group" aria-label="Zeitraum"></div>
 <p id="hcmp" role="status" hidden></p>
 <p><small id="hnote"></small></p>
 <p><small id="hlegend"></small></p>
@@ -207,11 +234,15 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 </div>
 
+<p id="stwarn" class="note" role="status" hidden></p>
+<details id="statbox"><summary><span id="market"></span><span id="stat"></span></summary>
+<p><small id="status">Noch nicht verbunden</small></p>
+<p><small id="fx"></small></p>
+</details>
 <details id="posbox" open>
 <summary>Positionen</summary>
-<select id="sort" aria-label="Sortierung"><option value="wert">Sortiert nach Wert</option><option value="gewinn">Sortiert nach Gewinn %</option><option value="heute">Sortiert nach Heute %</option><option value="name">Sortiert nach Name</option></select>
+<div id="posacts"><select id="sort" aria-label="Sortierung"><option value="wert">Wert</option><option value="gewinn">Gewinn %</option><option value="heute">Heute %</option><option value="name">Name</option></select><button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div id="list"></div>
-<button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </details>
 <details id="salebox" hidden>
 <summary>Verkäufe und Dividenden</summary>
@@ -271,6 +302,11 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <button>Logo-Schlüssel speichern</button>
 <small>Für Firmenlogos. Den öffentlichen Schlüssel (pk_) verwenden, nie den geheimen (sk_). Leer speichern schaltet die Logos ab.</small>
 </form>
+</div>
+<div id="searchview" hidden>
+<h2>Suche</h2>
+<input id="q" type="search" placeholder="Aktie suchen" aria-label="Aktie suchen" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+<div id="results"></div>
 </div>
 <div id="watchview" hidden>
 <h2>Watchlist</h2>
@@ -339,15 +375,11 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </section>
 </div>
 <div id="chartview" hidden>
-<div id="titlerow"><h2 id="title">Chart</h2><button id="eyebtn2" type="button"></button></div>
-<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
-<div id="acts2" hidden><button id="actSell" type="button">Verkauf erfassen</button><button id="actEdit" type="button">Position bearbeiten</button></div>
-<div id="acts3" hidden><button id="actDiv" type="button">Dividende erfassen</button></div>
-<form id="qform" hidden style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
-<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
-<form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
-<form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
-<div id="simrow" hidden><button id="simbtn" type="button" aria-pressed="false">Simulation</button></div>
+<div id="titlerow"><button id="backbtn" type="button" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="eyebtn2" type="button"></button></div>
+<h2 id="title">Chart</h2>
+<div id="cprice" hidden></div>
+<p id="cday" hidden></p>
+<div id="simrow" class="tabs" hidden><button id="kursbtn" type="button" aria-pressed="true">Kurs</button><button id="simbtn" type="button" aria-pressed="false">Simulation</button></div>
 <div id="simbox" hidden>
 <div id="simh" role="group" aria-label="Zeitraum"></div>
 <div id="sims" role="group" aria-label="Szenario"></div>
@@ -362,9 +394,17 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </details>
 </div>
 </div>
-<div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
+<div id="tfs"></div>
+<h3 id="posh" class="sh" hidden>Deine Position</h3>
 <div id="posinfo" hidden></div>
+<div id="acts" hidden><button id="actPos" type="button"></button><button id="actWatch" type="button"></button></div>
+<div id="acts2" hidden><button id="actSell" type="button">Verkauf erfassen</button><button id="actEdit" type="button">Position bearbeiten</button></div>
+<div id="acts3" hidden><button id="actDiv" type="button">Dividende erfassen</button></div>
+<form id="qform" hidden style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
+<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
+<form id="eform" hidden style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
+<form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
 <details id="riskprof" hidden>
 <summary>Risikoprofil</summary>
 <p><small>Wie stark schwankt diese Aktie?</small></p>
@@ -377,9 +417,17 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
 <button>Ziel speichern</button>
 </form>
+<button id="actDel" type="button" class="link" hidden>Position löschen</button>
 
 </div>
 </main>
+<nav id="nav" aria-label="Hauptbereiche"><div>
+<button id="homebtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Depot</button>
+<button id="watchbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Watchlist</button>
+<button id="searchbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>Suche</button>
+<button id="toolbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 17v-5M12 17V4M18 17V9"/></svg>Analysen</button>
+<button id="setbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Mehr</button>
+</div></nav>
 <div id="modal" hidden>
 <div class="card" role="dialog" aria-label="Position hinzufügen">
 <h2>Position hinzufügen</h2>
@@ -866,7 +914,7 @@ function showMarket(){
  const open=clock?clock.open:weekday&&mins>=570&&mins<960;
  const dot=c=>`<span style="color:${c}">●</span> `;
  let h;
- if(open)h=dot('var(--up)')+'US-Börse geöffnet'+(clock?', bis '+hm(clock.nextClose)+' Uhr':'');
+ if(open)h=dot('var(--up)')+'US-Börse offen'+(clock?' bis '+hm(clock.nextClose):'');
  else{
   const ext=weekday?(mins>=240&&mins<570?'Vorbörse':mins>=960&&mins<1200?'Nachbörse':''):'';
   h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'US-Börse geschlossen';
@@ -901,6 +949,16 @@ function showStatus(){
  else t='Live verbunden'+(source.feed?' ('+source.feed+')':'')+(n<all.length?' für '+n+' von '+all.length+' Aktien, die übrigen alle 30 Sekunden':'');
  if(ready()&&at)t+=(/[.…]$/.test(t)?' ':'. ')+'Letzter Kurs: '+when(at);
  $('status').textContent=notice||t;
+ // Im Normalfall reicht eine Zeile; der volle Text steht aufgeklappt darunter. Störungen stehen immer offen da.
+ const calm=!notice&&ready()&&at&&navigator.onLine!==false&&!priceErr&&(!source.live||liveOk&&!wsNote);
+ $('stat').textContent=calm?' · Kurse von '+when(at):'';
+ statNote=calm?'':notice||t;showStatNote();
+}
+// Hinweis über der Statuszeile: gestörte Verbindung oder fehlender Wechselkurs
+let statNote='';
+function showStatNote(){
+ const fx=$('fx').textContent,bad=!rate&&rateErr||rate&&rateDate&&!rateFresh(),x=[statNote,bad?fx+(/[.…]$/.test(fx)?'':'.'):''].filter(Boolean).join(' ');
+ $('stwarn').textContent=x;$('stwarn').hidden=!x;
 }
 const NY=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 function nyTime(t){
@@ -940,6 +998,7 @@ function showRate(){
   :!d?(rateErr?'Wechselkurs von einem früheren Abruf, Datum unbekannt':'')
   :rateFresh()?'Wechselkurs vom '+d:'Wechselkurs veraltet, Stand '+d;
  $('fx').className=rate&&d&&!rateFresh()?'down':'';
+ showStatNote();
 }
 function chartMsg(t){$('cmsg').textContent=t;$('cmsg').hidden=!t}
 const eurRaw=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
@@ -967,10 +1026,10 @@ function applyMode(){
  lineSeries.applyOptions({visible:lineMode,color:u});
 }
 function theme(){
- chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+ chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
  applyMode();
 }
-chart.applyOptions({rightPriceScale:{minimumWidth:76}});
+chart.applyOptions({rightPriceScale:{minimumWidth:76,borderVisible:false},timeScale:{borderVisible:false}});
 // iOS: verhindert, dass eine Zwei-Finger-Geste die Seite bzw. den Tab verkleinert
 for(const ev of ['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1109,11 +1168,19 @@ function goalText(p){
  return `<br><small><span style="white-space:nowrap">Ziel ${eur(goal)}</span>${p.pct?` <span style="white-space:nowrap">(+${p.pct.toLocaleString('de-DE')} % ab Kauf)</span>`:''}</small>`;
 }
 // Positionsansicht: übersichtliche Kennzahlen zur Position inkl. Abstand zum Kursziel
+// Kurs und Tagesveränderung groß über dem Chart
+function showPrice(){
+ const px=price[sym],pv=prev[sym],ok=!!(sym&&rate&&px),day=ok&&pv&&!isOld(sym);
+ $('cprice').hidden=!ok;$('cday').hidden=!ok||!day&&!priceAt[sym];
+ if(!ok)return;
+ $('cprice').textContent=eurRaw(px*rate);
+ setHTML($('cday'),day?`<span class="${px<pv?'down':'up'}">${px<pv?'':'+'}${eurRaw((px-pv)*rate)} · ${px<pv?'':'+'}${((px/pv-1)*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %</span> <span class="mu">Heute</span>`:'<span class="mu">Kurs vom '+dayTxt(priceAt[sym])+'</span>');
+}
 function updatePosInfo(){
  const p=pos.find(x=>x.sym===sym),box=$('posinfo'),sold=sales.filter(x=>x.sym===sym),got=divs.filter(x=>x.sym===sym);
  const row=(l,r)=>`<span>${l}</span><b>${r}</b>`;
  const soldRows=(sold.length?row('Verkaufte Stücke',sumQty(sold).toLocaleString('de-DE',{maximumFractionDigits:6}))+row('Realisierter Gewinn',realized(sold)):'')+(got.length?row('Dividenden',plus(sumDivs(got))):'');
- box.hidden=!p&&!sold.length&&!got.length;
+ box.hidden=!p&&!sold.length&&!got.length;$('posh').hidden=box.hidden;showPrice();
  if(!p){setHTML(box,soldRows);return}
  const px=price[p.sym],ok=!!(rate&&px)&&!openSplit(p),v=ok?p.qty*px*rate:0,cost=p.qty*p.buy,goal=targetOf(p);
  let h=row('Stückzahl',p.qty.toLocaleString('de-DE'))+row('Ø Kaufkurs',eur(p.buy))+row('Aktueller Wert',ok?eur(v):'–')+(ok&&priceAt[p.sym]?row('Kurs von',when(priceAt[p.sym])):'')+row('Gewinn / Verlust',ok?(hide?gainShort(v,cost):gain(v,cost)):'–');
@@ -1603,12 +1670,12 @@ function drawCmp(fit){
 // Linien, Skala und Knöpfe passend zur gewählten Ansicht
 function styleHist(){
  const on=hmode===CMP,f={type:'custom',formatter:hide||on?pctAxis:eurRaw};
- hv.applyOptions({priceFormat:f});
+ hv.applyOptions({priceFormat:f,topColor:on?'transparent':'rgba(53,194,163,.16)',bottomColor:on?'transparent':'rgba(53,194,163,.04)'});
  hc.applyOptions({priceFormat:f,color:css(on?'--ink':'--mute'),lineWidth:on?2:1,lineStyle:on?0:2,lastValueVisible:on});
  hchart.applyOptions({timeScale:{timeVisible:!on}});
  $('hr').children[0].hidden=on;$('hcmp').hidden=true;
  [...$('hr').children].forEach((b,i)=>b.setAttribute('aria-pressed',HRANGES[i][1]===hrange));
- [...$('hm').children].forEach((b,i)=>b.setAttribute('aria-pressed',HMODES[i][1]===hmode));
+ [...$('hm').children].forEach((b,i)=>b.setAttribute('aria-pressed',$('progbox').hidden&&HMODES[i][1]===hmode));
 }
 function drawHist(fit){
  if(!hchart)return;
@@ -1625,9 +1692,9 @@ function drawHist(fit){
 }
 {
  const fmt={type:'custom',formatter:hide?pctAxis:eurRaw};
- hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true},
-  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
- hv=hchart.addLineSeries({color:css('--up'),lineWidth:2,priceFormat:fmt});
+ hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true,borderVisible:false},rightPriceScale:{borderVisible:false},
+  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
+ hv=hchart.addAreaSeries({lineColor:css('--up'),lineWidth:2,priceFormat:fmt});
  hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
  drawHist(true);
 }
@@ -1651,7 +1718,7 @@ HRANGES.forEach(([t,r])=>{
 HMODES.forEach(([t,m])=>{
  const b=document.createElement('button');
  b.type='button';b.textContent=t;b.setAttribute('aria-pressed',m===hmode);
- b.onclick=()=>{saveHView();hmode=m;save('hmode',m);if(m===CMP&&hrange==='1d')save('hrange',hrange='1w');styleHist();histLegend();drawHist(true)};
+ b.onclick=()=>{if($('progbox').hidden)saveHView();else showProg(false);hmode=m;save('hmode',m);if(m===CMP&&hrange==='1d')save('hrange',hrange='1w');styleHist();histLegend();drawHist(true)};
  $('hm').append(b);
 });
 // ---------- Monte-Carlo-Simulation einer Aktie ----------
@@ -1714,7 +1781,7 @@ function showSim(on){
  if(on===simOn)return;
  if(on)saveView();
  simOn=on;simRun++;
- $('simbtn').setAttribute('aria-pressed',on);
+ $('simbtn').setAttribute('aria-pressed',on);$('kursbtn').setAttribute('aria-pressed',!on);
  $('simbox').hidden=!on;$('tfs').hidden=$('wrap').hidden=on;
  if(on)return runSim();
  simRes=null;simRows=[];simDrawn='';
@@ -1741,7 +1808,7 @@ function simPlot(id){
  const box=$(id),again=Object.assign(document.createElement('button'),{type:'button',className:'simreset',textContent:'⟲',hidden:true});
  again.setAttribute('aria-label','Zoom zurücksetzen');
  const c=LightweightCharts.createChart($(id),{autoSize:true,handleScroll:scroll(false),handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},timeScale:{fixLeftEdge:true,fixRightEdge:true},localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
-  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}}});
+  layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
  const line=o=>c.addLineSeries({lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
  const past=line({color:UP,lineWidth:2}),low=line({color:MUTE,lineWidth:1}),high=line({color:MUTE,lineWidth:1}),mid=line({color:css('--ink'),lineWidth:2,lineStyle:2}),band=simBand();
  // Am mittleren Verlauf, denn eine Linie außerhalb des Ausschnitts liefert keine Koordinaten
@@ -1917,15 +1984,15 @@ function showProg(on){
  if(on===progOn)return;
  if(on)saveHView();
  progOn=on;progRun++;
- [...$('hp').children].forEach((b,i)=>b.setAttribute('aria-pressed',(i===1)===on));
- $('histview').hidden=on;$('progbox').hidden=!on;
+ $('hp').firstChild.setAttribute('aria-pressed',on);
+ $('histview').hidden=on;$('progbox').hidden=!on;styleHist();
  if(on)return runProg();
  progRes=null;progUsed=null;progDrawn='';
  // Das Diagramm war ausgeblendet und hat dabei seinen Ausschnitt verloren
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!progOn)drawHist(true)}));
 }
 $('hp').hidden=!source.daily;
-simPick('hp',[['Verlauf',false],['Prognose',true]],false,showProg);
+simPick('hp',[['Prognose',true]],false,showProg);
 simPick('progh',SIM_TIME.map((t,i)=>[t,i]),progH,v=>{progH=v;save('progh',v);drawProg()});
 simPick('progs',SIM_CASE,progCase,v=>{progCase=v;save('progcase',v);runProg()});
 $('prognote').textContent='Für jeden simulierten Tag wird ein echter Handelstag zufällig gezogen, für alle Aktien und den Dollarkurs derselbe. So bleibt erhalten, was sich gemeinsam bewegt. Es zählen nur Tage, an denen es für alle Aktien Kurse gibt. Die Schwankung wird je Aktie an ihre Volatilität angepasst. Risikobeitrag = Anteil × Kovarianz der Aktie mit dem Depot ÷ Varianz des Depots. '+PROG_CHECK;
@@ -2082,9 +2149,17 @@ function pick(a){
  openChart(a[0]);
  subscribe();
 }
+// In der Aktienansicht bleibt der Bereich markiert, aus dem sie geöffnet wurde
+const NAV={home:'homebtn',watch:'watchbtn',search:'searchbtn',tools:'toolbtn',settings:'setbtn'};
+function showNav(){
+ const on=NAV[view==='chart'?backTo:view];
+ for(const id of Object.values(NAV))if(id===on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+}
+showNav();
 function setView(v){
  if(view==='home'&&v!=='home')saveHView();
- view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('toolsview').hidden=v!=='tools';$('chartview').hidden=v!=='chart';
+ view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('toolsview').hidden=v!=='tools';$('chartview').hidden=v!=='chart';$('searchview').hidden=v!=='search';
+ showNav();
  // Frisch geöffnet darf ein vorher gescheiterter Abruf noch einmal versucht werden
  if($('drout').hidden)depotKey='';
  if($('srout').hidden)stockKey='';
@@ -2113,7 +2188,7 @@ function showTools(){
  $('toolsim').hidden=$('toolprog').hidden=!source.daily;
  group('Depot',[...pos].sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  group('Watchlist',watch.filter(w=>!own.has(w.sym)).sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
- box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' oben suchen und beim Chart auf „Simulation“ tippen.'}));
+ box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' die Suche öffnen und beim Chart auf „Simulation“ tippen.'}));
 }
 // ---------- Risikoprofil ----------
 // Formeln in Kennzahlen, Kurse aus dem gemeinsamen Kursspeicher. Der Zeitraum gilt für Aktie und Depot.
@@ -2284,6 +2359,7 @@ const setSpan=v=>{
 };
 for(const id of SPANBOX)simPick(id,SPANS,riskSpan,setSpan);
 $('riskprof').ontoggle=()=>{stockKey='';showStockRisk()};
+$('kursbtn').onclick=()=>showSim(false);
 function goBack(){if(view==='chart')saveView();if(backTo==='tools')showTools();setView(backTo);backTo='home'}
 // In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
 const FORMS=['qform','sform','eform','dform'];
@@ -2293,7 +2369,7 @@ function updateActs(){
  $('goal').hidden=hide||!has;
  $('simrow').hidden=!sym||!source.daily;
  if(!sym&&simOn)showSim(false);
- $('acts2').hidden=!has;
+ $('acts2').hidden=$('actDel').hidden=!has;
  // Eine Dividende kann auch nach dem Verkauf der letzten Stücke noch eintreffen
  const div=has||[...sales,...divs].some(x=>x.sym===sym);
  $('acts3').hidden=!div;
@@ -2333,7 +2409,7 @@ function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
 function mkRow(){
  const row=document.createElement('div');
  row.className='row';
- row.innerHTML='<button class="pick"><span><b class="nm"></b><span class="tk"></span><br><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
+ row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><span class="tk"></span><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
  return row;
 }
 function syncRows(box,rows,empty){
@@ -2347,9 +2423,10 @@ function syncRows(box,rows,empty){
   if(!row){
    have.set(id,row=mkRow());
    row.querySelector('.nm').textContent=p.name||p.sym;
-   const tk=row.querySelector('.tk'),im=logoImg(p.sym);
-   if(p.name)tk.textContent=' ('+p.sym+')';
-   if(im)tk.append(im);
+   const av=row.querySelector('.av'),im=logoImg(p.sym);
+   av.textContent=(p.name||p.sym)[0].toUpperCase();
+   if(im)av.append(im);
+   row.querySelector('.tk').textContent=p.name?p.sym+(sub?' · ':''):'';
   }
   keep.add(id);
   setHTML(row.querySelector('.sb'),sub);
@@ -2379,19 +2456,13 @@ function render(){
  const rows=[];
  for(const i of items){
   const p=i.p,day=i.dd===null?'':hide?`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd<0?'−':'+'} (${Math.abs(i.dp*100).toLocaleString('de-DE',{maximumFractionDigits:2})} %)</small>`:`<br><small class="${i.dd<0?'down':'up'}">Heute ${i.dd>=0?'+':''}${eur(i.dd)} (${pct(i.dp)})</small>`;
-  // Linke Spalte in festen Zeilen: 1) Stückzahl und Kaufpreis, 2) Depotanteil, 3) Ziel. Umbrüche nur zwischen zusammengehörigen Angaben.
+  // Linke Spalte in festen Zeilen: 1) Kürzel und Stückzahl, 2) Depotanteil, 3) Ziel. Der Kaufkurs steht in der Aktienansicht. Umbrüche nur zwischen zusammengehörigen Angaben.
   const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
   const shareTxt=i.ok&&value?`${(i.v/value*100).toLocaleString('de-DE',{maximumFractionDigits:1})} % vom ${full?'Depot':'Teilwert'}`:'';
-  const sub=nw(p.qty.toLocaleString('de-DE')+' Stück,')+' '+nw((hide?'':'Kauf ')+eur(p.buy))+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
-  rows.push({p,sub,right:i.ok?eur(i.v)+'<br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+(i.old?oldTxt(p.sym):day):i.split?'<small>Split bestätigen</small>':noPrice(),onDel:()=>{
-   refresh();
-   pos=pos.filter(x=>x.sym!==p.sym);
-   if(!savePos())return;
-   if(sym===p.sym){sym=null;loadBars(true)}
-   render();subscribe();
-  }});
+  const sub=nw(p.qty.toLocaleString('de-DE')+' Stück')+(shareTxt?'<br>'+nw(shareTxt):'')+goalText(p);
+  rows.push({p,sub,right:i.ok?'<b>'+eur(i.v)+'</b><br>'+(hide?gainShort(i.v,i.cost):gain(i.v,i.cost))+(i.old?oldTxt(p.sym):day):i.split?'<small>Split bestätigen</small>':noPrice(),onDel(){}});
  }
- syncRows($('list'),rows,'Noch keine Positionen. Lege unten deine erste an.');
+ syncRows($('list'),rows,'Noch keine Positionen. Lege mit dem Plus deine erste an.');
  const names=a=>a.map(i=>i.p.sym).sort().join(', ');
  const withDay=known.filter(i=>i.dd!==null),dayAll=withDay.length?withDay.reduce((a,i)=>a+i.dd,0):null;
  const dayLabel='Heute'+(withDay.length<pos.length?` (${withDay.length} von ${pos.length})`:'');
@@ -2399,14 +2470,14 @@ function render(){
  const partial=known.length>0&&!full,missing=items.filter(i=>!i.ok&&!i.split),unsplit=items.filter(i=>i.split),older=known.filter(i=>i.old);
  $('tlabel').textContent=partial?`Teilwert: ${known.length} von ${pos.length} Positionen`:'Depotwert';
  setHTML($('total'),known.length?eur(value):'–');
- setHTML($('pl'),!known.length?'':hide?gainShort(value,cost):gain(value,cost)+(dayAll===null?'':` · <span class="${dayAll<0?'down':'up'}">${dayLabel} ${dayAll>=0?'+':''}${eur(dayAll)}</span>`));
+ setHTML($('pl'),!known.length?'':(hide||dayAll===null?'':`<span class="${dayAll<0?'down':'up'}">${dayAll>=0?'+':''}${eur(dayAll)} · ${pct(dayAll/(withDay.reduce((a,i)=>a+i.v,0)-dayAll))}</span> <span class="mu">${dayLabel}</span>`)+'<span class="since"><span class="mu">Seit Kauf</span> '+(hide?gainShort(value,cost):gain(value,cost))+'</span>');
  const pn=[partial&&missing.length?'Nicht enthalten, weil der Kurs fehlt: '+names(missing):'',partial&&unsplit.length?'Nicht enthalten, bis der Split bestätigt ist: '+names(unsplit):'',older.length&&older.length<known.length?'Mit älterem Kurs: '+names(older):''].filter(Boolean);
  setHTML($('pnote'),'<small>'+pn.join('<br>')+'</small>');$('pnote').hidden=!pn.length;
  showTarget();
  const wrows=[];
  for(const w of sortedWatch()){
   const px=price[w.sym],pv=prev[w.sym],ok=rate&&px;
-  wrows.push({p:w,sub:'',right:ok?eurRaw(px*rate)+(isOld(w.sym,lastDay)?oldTxt(w.sym):pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):noPrice(),onDel:()=>{
+  wrows.push({p:w,sub:'',right:ok?'<b>'+eurRaw(px*rate)+'</b>'+(isOld(w.sym,lastDay)?oldTxt(w.sym):pv?`<br><small class="${px<pv?'down':'up'}">Heute ${pct(px/pv-1)}</small>`:''):noPrice(),onDel:()=>{
    refresh();
    watch=watch.filter(x=>x.sym!==w.sym);
    if(!saveWatch())return;
@@ -2647,21 +2718,24 @@ $('homebtn').onclick=()=>{
  $('q').value='';$('results').innerHTML='';backTo='home';
  if(view==='chart'&&(history.state==null?undefined:history.state.v)==='chart')history.back();else goBack();
 };
+$('backbtn').onclick=()=>{if((history.state==null?undefined:history.state.v)==='chart')history.back();else goBack()};
+$('searchbtn').onclick=()=>{
+ $('q').value='';$('results').innerHTML='';
+ if(view==='chart')saveView();
+ backTo='home';setView('search');$('q').focus();
+};
 $('setbtn').onclick=()=>{
- if(view==='settings')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
  if(view==='chart')saveView();
  backTo='home';setView('settings');
 };
 $('toolbtn').onclick=()=>{
- if(view==='tools')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
  if(view==='chart')saveView();
  backTo='home';showTools();setView('tools');
 };
 $('toolprogbtn').onclick=()=>{backTo='home';setView('home');showProg(true);$('histbox').scrollIntoView()};
 $('watchbtn').onclick=()=>{
- if(view==='watch')return $('homebtn').onclick();
  $('q').value='';$('results').innerHTML='';
  if(view==='chart')saveView();
  backTo='home';setView('watch');
@@ -2689,6 +2763,15 @@ $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value
 const toggleForm=id=>{const f=$(id),open=f.hidden;showForm(open?id:null);if(open)f.elements[0].focus()};
 $('actPos').onclick=()=>toggleForm('qform');
 $('actSell').onclick=()=>{const f=$('sform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('sform')};
+$('actDel').onclick=()=>{
+ const p=pos.find(x=>x.sym===sym);
+ if(!p||!confirm((p.name||p.sym)+' löschen?'))return;
+ refresh();
+ pos=pos.filter(x=>x.sym!==p.sym);
+ if(!savePos())return;
+ viewed={sym:p.sym,name:p.name};
+ render();subscribe();$('homebtn').onclick();
+};
 $('actEdit').onclick=()=>{fillEdit();toggleForm('eform')};
 $('actDiv').onclick=()=>{const f=$('dform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('dform')};
 $('dform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addDiv(sym,f.elements.amount.value,f.elements.date.value)){f.reset();f.hidden=true}};

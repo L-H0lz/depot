@@ -50,16 +50,17 @@ test('Außerhalb des Quellen-Blocks kommt Alpaca nicht vor',()=>{
 test('Quelle ohne eigenen Zugang: Start, Kurse, Suche, Name und Einstellungen',async({device})=>{
  const page=await device({source:simulated});
  await expect(page.locator('#homeview')).toBeVisible();
- await expect(page.locator('#market')).toContainText('US-Börse geöffnet, bis');
+ await expect(page.locator('#market')).toContainText('US-Börse offen bis');
  await addPosition(page,'AAPL','10','80');
  await expect(page.locator('#total')).toHaveText('1.000,00 €');
- await expect(page.locator('#pl')).toContainText('Heute +50,00 €');
+ await expect(page.locator('#pl')).toContainText('+50,00 € · +5,26 % Heute');
  await expect(page.locator('#list .nm')).toHaveText('Apple Inc.');
  await expect(page.locator('#status')).toContainText('Live verbunden (Test)');
  await addPosition(page,'XXXX','1','1');
  await expect.poll(()=>page.dialogs).toEqual(['Testbörse kennt den Ticker XXXX nicht.']);
  await page.locator('#cancel').click();
  expect((await local(page,'assets')).list.map(a=>a[0])).toEqual(['AAPL','MSFT']);
+ await page.locator('#searchbtn').click();
  await page.locator('#q').fill('micro');
  await page.locator('#results button',{hasText:'MSFT'}).click();
  await expect(page.locator('#title')).toHaveText('Microsoft Corporation (MSFT)');

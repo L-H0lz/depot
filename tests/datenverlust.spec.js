@@ -1,5 +1,5 @@
 // Mehrere Tabs, mehrere Geräte, voller Speicher und beschädigte Einträge dürfen keine Käufe oder Verkäufe kosten
-const {test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download}=require('./helpers');
+const {test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download,deletePosition}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:2,buy:150},TSLA={sym:'TSLA',name:'Tesla, Inc.',qty:4,buy:100};
 const SALE={id:1,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:1,price:120,buy:100};
 const symbols=a=>a.filter(p=>p.sym).map(p=>p.sym).sort();
@@ -184,7 +184,7 @@ test.describe('Zwei Geräte',()=>{
  test('Käufe, Verkäufe und Löschungen bei verschiedenen Aktien werden ohne Rückfrage vereint',async({device})=>{
   const {a,b,uid}=await pair(device,{pos:[AAPL,MSFT,TSLA]});
   await sell(a,'AAPL','4','100');
-  await b.locator('#list .row',{hasText:'Microsoft'}).locator('.del').click();
+  await deletePosition(b,'Microsoft');
   await sell(b,'TSLA','1','120');
   await uploaded(b);
   await online(a);await synced(a);
@@ -278,7 +278,7 @@ test.describe('Zwei Geräte',()=>{
  test('Bestand aus der vorigen App-Version ohne gemerkten Stand: Löschung im Konto wird übernommen',async({device})=>{
   const {a,b,uid}=await pair(device,{pos:[AAPL,MSFT]});
   await a.evaluate(()=>{const s=JSON.parse(localStorage.sync);localStorage.setItem('sync',JSON.stringify({uid:s.uid,t:s.t,dirty:false}))});
-  await b.locator('#list .row',{hasText:'Microsoft'}).locator('.del').click();
+  await deletePosition(b,'Microsoft');
   await uploaded(b);
   await online(a);await synced(a);
   await both(a,b,uid,{AAPL:10});

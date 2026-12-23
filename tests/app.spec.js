@@ -25,7 +25,7 @@ test('Position anlegen zeigt Wert und Gewinn und übersteht einen Neustart',asyn
  for(let i=0;i<2;i++){
   await expect(page.locator('#total')).toHaveText('1.000,00 €');
   await expect(page.locator('#pl')).toContainText('+200,00 € (25 %)');
-  await expect(page.locator('#pl')).toContainText('Heute +50,00 €');
+  await expect(page.locator('#pl')).toContainText('+50,00 € · +5,26 % Heute');
   await expect(page.locator('#list .nm')).toHaveText('Apple Inc.');
   await page.reload();
  }
@@ -123,7 +123,8 @@ test('Kursziel in Prozent zeigt den Zielkurs',async({device})=>{
 });
 
 test('Löschen entfernt nur nach Bestätigung',async({device})=>{
- const page=await device({storage:{pos:[AAPL]}}),del=page.locator('#list .del');
+ const page=await device({storage:{pos:[AAPL]}}),del=page.locator('#actDel');
+ await openPosition(page,'AAPL');
  page.accept=false;
  await del.click();
  expect(await local(page,'pos')).toHaveLength(1);
@@ -135,6 +136,7 @@ test('Löschen entfernt nur nach Bestätigung',async({device})=>{
 
 test('Suche öffnet die Aktie und legt sie auf die Watchlist',async({device})=>{
  const page=await device();
+ await page.locator('#searchbtn').click();
  await page.locator('#q').fill('micro');
  await page.locator('#results button',{hasText:'MSFT'}).click();
  await expect(page.locator('#title')).toHaveText('Microsoft Corporation (MSFT)');
@@ -157,5 +159,5 @@ test('Ausgeblendete Beträge sind unleserlich',async({device})=>{
  await expect(page.locator('#total')).toHaveText('1.000,00 €');
  await page.locator('#eyebtn').click();
  await expect(page.locator('#total .bl')).toHaveCSS('filter',/blur/);
- await expect(page.locator('#pl')).toHaveText('+ (25 %)');
+ await expect(page.locator('#pl')).toHaveText('Seit Kauf + (25 %)');
 });

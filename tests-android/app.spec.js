@@ -250,6 +250,7 @@ test('Rückkehr aus dem Hintergrund: Stand bleibt, Live-Verbindung wird nach ein
 });
 test('Querformat: nichts wird abgeschnitten, Eingaben bleiben erhalten',async()=>{
  const page=await open();
+ await page.locator('#searchbtn').click();
  await page.locator('#q').fill('Probe');
  await sh('settings put system accelerometer_rotation 0');
  await sh('settings put system user_rotation 1');
