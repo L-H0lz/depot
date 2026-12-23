@@ -74,6 +74,9 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          # Diese Tests klicken mit der Maus. Schließt sich dabei die Bildschirmtastatur, verrutscht die Seite mitten im Klick.
+          # Die Tastatur prüfen app.spec.js und alt.spec.js mit echten Fingertipps
+          for i in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$i"; done
           npx playwright install --with-deps chromium
           SUITE=${{ matrix.suite }}
           npx firebase emulators:exec --only firestore --project demo-depot "playwright test -c tests-android/alle.config.js --shard=${SUITE##*-}/2"
@@ -84,6 +87,11 @@ jobs:
           # Die echten Dienste nur außerhalb von Pull Requests prüfen, damit deren Ausfall keine Änderung aufhält
           LIVE: ${{ github.event_name != 'pull_request' && '1' || '' }}
         run: npm run ${{ matrix.suite == 'android-9' && 'test:android-alt' || 'test:android' }}
+      - name: Zustand der Seite bei fehlgeschlagenen Tests ins Protokoll schreiben
+        if: failure()
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" shell dumpsys input_method | grep -m2 -E 'mInputShown|mCurMethodId' || true
+          find test-results -name error-context.md -exec head -c 6000 {} \;
       - name: Bilder verkleinert ins Protokoll schreiben
         if: always()
         run: |
