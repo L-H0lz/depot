@@ -166,6 +166,7 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div id="hm"></div>
 <div id="hr"></div>
 <div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
+<p id="hcmp" role="status" hidden></p>
 <p><small id="hnote"></small></p>
 <p><small id="hlegend"></small></p>
 </div>
@@ -428,7 +429,7 @@ const createSource=ctx=>{
    }
    return out;
   },
-  // Tagesschlusskurse für die Simulation. Kurse aller US-Börsen gibt Alpaca kostenlos heraus, wenn sie älter als 15 Minuten sind.
+  // Tagesschlusskurse für Simulation und Analysen. Kurse aller US-Börsen gibt Alpaca kostenlos heraus, wenn sie älter als 15 Minuten sind.
   // Lehnt Alpaca das ab, kommen sie wie im Chart nur von der Börse IEX.
   async daily(syms,{from}){
    const load=async(adjustment,feed)=>{
@@ -444,9 +445,9 @@ const createSource=ctx=>{
     throw Error('Alpaca liefert zu viele Daten');
    };
    const both=feed=>Promise.all([load('all',feed),load('split,spin-off',feed)]);
-   let r;
-   try{r=await both('sip')}catch(e){if(e.http!==403&&e.http!==422)throw e;r=await both('iex')}
-   return Object.fromEntries(syms.map(s=>[s,{total:r[0][s]||[],price:r[1][s]||[]}]));
+   let r,all=true;
+   try{r=await both('sip')}catch(e){if(e.http!==403&&e.http!==422)throw e;all=false;r=await both('iex')}
+   return Object.fromEntries(syms.map(s=>[s,{total:r[0][s]||[],price:r[1][s]||[],all}]));
   },
   // Alle aktiven US-Aktien und ETFs, ohne OTC
   async symbols(){
@@ -504,6 +505,46 @@ const createSource=ctx=>{
   }
  };
 };
+</script>
+<script id="kennzahlen">
+// ---------- Formeln der Analysen ----------
+// Kennt weder Oberfläche noch Kursquelle: Zahlen hinein, Zahlen heraus. So lassen sie sich einzeln testen und in eine andere App übernehmen.
+const Kennzahlen=(()=>{
+ const OPEN=570,CLOSE=955;
+ // [[Tag, Wert], …] aufsteigend -> Funktion Tag -> letzter bis dahin bekannter Wert, null = noch keiner. Tage aufsteigend abfragen
+ function lastKnown(rows){
+  let i=-1;
+  return day=>{while(i+1<rows.length&&rows[i+1][0]<=day)i++;return i<0?null:rows[i][1]};
+ }
+ // Handelstag, dessen Schlusskurs zu einem Zeitpunkt gilt. day und min: Tag und Minute in New York, days: Handelstage aufsteigend.
+ // null = Börse hatte geöffnet, der Kurs war also noch kein Schlusskurs, oder der Schlusskurs des Tages fehlt noch.
+ function closeDay(day,min,days){
+  let a=0,b=days.length;
+  while(a<b){const m=(a+b)>>1;if(days[m]<=day)a=m+1;else b=m}
+  const weekday=![0,6].includes(new Date(day).getUTCDay());
+  if(days[a-1]!==day)return weekday&&a===days.length&&min>=OPEN?null:days[a-1]||null;
+  return min>=CLOSE?day:min<OPEN?days[a-2]||null:null;
+ }
+ // Rendite des Depots gegen den Markt, beide in % seit demselben Börsenschluss.
+ // points: Depotverlauf [{day,min,ret}], ret = Rendite in % seit irgendeinem festen Punkt. index: Schlusskurse des S&P-500-ETF in Dollar, fx: [[Tag, Euro je Dollar]]
+ function compare({points,index,fx}){
+  const days=index.map(x=>x[0]),price=new Map(index),rate=lastKnown(fx),out=[];
+  let base=null,last='';
+  for(const p of points){
+   const day=closeDay(p.day,p.min,days);
+   if(!day||day<=last)continue;
+   const r=rate(day);
+   if(!(r>0))continue;
+   const m=price.get(day)*r,d=1+p.ret/100;
+   if(!base){if(!(d>0&&m>0))continue;base={d,m}}
+   last=day;
+   out.push({day,depot:(d/base.d-1)*100,market:(m/base.m-1)*100});
+  }
+  return out;
+ }
+ return{lastKnown,closeDay,compare};
+})();
+if(typeof module==='object'&&module.exports)module.exports=Kennzahlen;
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -1207,7 +1248,10 @@ function maybeBackfill(){
 }
 // Zoom des Depotverlaufs je Zeitraum (und je Euro-/Prozentmodus) getrennt merken
 let hviews=load('hviews',{}),hshown=null,hfixed=null,hn=0;
-const hkey=()=>hrange+(hide?'%':'€')+(hmode==='gewinn'?'g':'');
+const CMP='vergleich',hkey=()=>hmode===CMP?hrange+'v':hrange+(hide?'%':'€')+(hmode==='gewinn'?'g':'');
+// Der Vergleich braucht Tageskurse, für einen einzelnen Tag sind sie zu grob
+if(hmode===CMP&&!source.daily)hmode='wert';
+if(hmode===CMP&&hrange==='1d')hrange='1w';
 function setHFixed(v){
  hfixed=v;
  const p=auto=>hfixed?{priceRange:{minValue:hfixed[0],maxValue:hfixed[1]}}:auto();
@@ -1233,7 +1277,7 @@ function restoreHView(last){
  if(v.price&&last!==null&&last>v.price[0]&&last<v.price[1])setHFixed(v.price);
 }
 let hpause='',hcount=0;
-function showHNote(){$('hnote').textContent=hpause||(hcount<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'')}
+function showHNote(){$('hnote').textContent=hpause||(hmode===CMP?cmpNote:hcount<2?'Der Verlauf füllt sich, solange die App geöffnet ist und alle Kurse bekannt sind.':'')}
 // Gewinnkurve: Wert minus Einstand plus alles bis dahin Realisierte. Ein Kauf hebt Wert und Einstand gleich stark, ein Verkauf macht aus
 // Buchgewinn realisierten Gewinn: Beides verschiebt die Kurve nicht, nur Kursänderungen tun das.
 function profitPoints(){
@@ -1258,13 +1302,159 @@ function returnPoints(d){
   return(f-1)*100;
  });
 }
+const HRANGES=[['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']],HMODES=[['Wert','wert'],['Gewinn','gewinn'],...(source.daily?[['Vergleich',CMP]]:[])];
 function histLegend(){
- $('hlegend').textContent=hmode==='gewinn'
+ $('hlegend').textContent=hmode===CMP?cmpLegend():hmode==='gewinn'
   ?(hide?'Grün: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Grün: Gewinn in €, mit realisiertem Gewinn und Dividenden. Käufe und Verkäufe verändern ihn nicht.')
   :(hide?'Grün: Veränderung zum eingesetzten Geld in %. Gestrichelt: 0 % (Einstand).':'Grün: Depotwert in €. Grau gestrichelt: eingesetztes Geld (Einstand).');
 }
+// ---------- Gemeinsamer Kursspeicher ----------
+// Tagesschlusskurse und Wechselkurse ab 2016 für Simulation und Analysen. Sie gelten bis zum nächsten New Yorker Tag.
+// Die Aktienkurse liegen zusätzlich in IndexedDB auf dem Gerät, dann fehlen beim nächsten Mal nur die neuen Tage. Sie gehören weder ins Konto
+// noch in die Datensicherung. Ohne IndexedDB lädt die App alles neu.
+// dailyCache: Kürzel -> {day: Stand, full: zuletzt ganz geladen, all: Kurse aller Börsen, total: [[Tag, Kurs]] mit Dividenden, price: ohne}
+const DAILY_FROM='2016-01-01',dailyCache=new Map();
+let fxDays=null,dailyDb=null,dailyJob=Promise.resolve();
+function openDaily(){
+ return new Promise((ok,no)=>{
+  // Manche Browser antworten nie, statt einen Fehler zu melden
+  setTimeout(()=>no(Error('Zeit abgelaufen')),3000);
+  const r=indexedDB.open('kurse',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('tage',{keyPath:'sym'});
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);
+ });
+}
+// Einmal je Start: gespeicherte Kurse einlesen, seit drei Monaten nicht mehr benutzte löschen
+async function readDaily(){
+ const db=await openDaily(),old=new Date(Date.now()-90*864e5).toISOString().slice(0,10);
+ const list=await new Promise((ok,no)=>{
+  setTimeout(()=>no(Error('Zeit abgelaufen')),3000);
+  const r=db.transaction('tage').objectStore('tage').getAll();
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);
+ });
+ for(const x of list)if(x.day>=old&&Array.isArray(x.total)&&Array.isArray(x.price)&&!dailyCache.has(x.sym))dailyCache.set(x.sym,x);
+ const gone=list.filter(x=>!(x.day>=old));
+ if(gone.length){const t=db.transaction('tage','readwrite').objectStore('tage');for(const x of gone)t.delete(x.sym)}
+ return db;
+}
+// Nacheinander, damit zwei Ansichten nicht gleichzeitig dasselbe laden
+function priceData(syms){
+ const run=runs,job=dailyJob.then(()=>loadPriceData(syms,run));
+ dailyJob=job.catch(()=>{});
+ return job;
+}
+async function loadPriceData(syms,run){
+ if(!dailyDb)dailyDb=readDaily().catch(()=>null);
+ const db=await dailyDb,today=nyToday(),need=[...new Set([...syms,source.index])].filter(x=>opt(dailyCache.get(x),o=>o.day)!==today);
+ // Der laufende Tag fehlt absichtlich: Sein Schlusskurs steht noch nicht fest
+ const past=a=>a.filter(x=>x[0]<today),before=n=>new Date(Date.parse(today)-n*864e5).toISOString().slice(0,10);
+ const loadFx=async()=>{
+  const r=await fetch('https://api.frankfurter.dev/v1/2015-12-22..'+today+'?base=USD&symbols=EUR').catch(()=>null);
+  if(!r||!r.ok)throw Error('Die früheren Wechselkurse sind gerade nicht abrufbar.');
+  const rows=Object.entries((await r.json()).rates||{}).map(([d,x])=>[d,x.EUR]).filter(x=>x[1]>0).sort((a,b)=>a[0]<b[0]?-1:1);
+  if(rows.length<800)throw Error('Die früheren Wechselkurse sind unvollständig.');
+  fxDays={day:today,rows};
+ };
+ // Ein Kürzel, das die Quelle nicht kennt, lässt die ganze Abfrage scheitern. Dann einzeln fragen, damit nur dieses fehlt
+ const fetchDaily=async(list,from)=>{
+  try{return await source.daily(list,{from})}
+  catch(e){
+   if(list.length<2)throw e;
+   const l=await Promise.allSettled(list.map(x=>source.daily([x],{from})));
+   if(l.every(x=>x.status==='rejected'))throw e;
+   return Object.assign({},...l.map(x=>x.value||{}));
+  }
+ };
+ const store=(sym,x,full)=>{
+  const o={sym,day:today,full,all:x.all,total:past(x.total),price:past(x.price)};
+  dailyCache.set(sym,o);
+  if(db)try{db.transaction('tage','readwrite').objectStore('tage').put(o)}catch{}
+ };
+ const loadDaily=async()=>{
+  // Neue Dividenden und Splits verändern rückwirkend alle alten Kurse. Darum werden die letzten Tage noch einmal mitgeladen: Weichen sie vom
+  // Speicher ab, wird die Aktie ganz neu geladen. Einmal im Monat geschieht das ohnehin.
+  const fresh=need.filter(x=>{const o=dailyCache.get(x);return o&&o.full>before(30)&&o.total.length>9&&o.price.length>9&&o.total[o.total.length-1][0]>before(30)});
+  const full=need.filter(x=>!fresh.includes(x));
+  let err=null;
+  if(fresh.length){
+   const from=fresh.map(x=>{const t=dailyCache.get(x).total;return t[t.length-8][0]}).sort()[0],got=await fetchDaily(fresh,from).catch(e=>{err=e;return null});
+   if(got)for(const x of fresh){
+    const o=dailyCache.get(x),n=got[x],cut=a=>a.filter(y=>y[0]<from);
+    const same=k=>{const a=o[k].filter(y=>y[0]>=from);return a.length>0&&a.every((y,i)=>n[k][i]&&n[k][i][0]===y[0]&&n[k][i][1]===y[1])};
+    if(n&&n.all===o.all&&same('total')&&same('price'))store(x,{all:n.all,total:[...cut(o.total),...n.total],price:[...cut(o.price),...n.price]},o.full);
+    else full.push(x);
+   }
+  }
+  if(full.length){
+   const got=await fetchDaily(full,DAILY_FROM).catch(e=>{err=e;return{}});
+   for(const x of full)if(got[x])store(x,got[x],today);
+  }
+  const has=x=>opt(dailyCache.get(x),o=>o.day)===today;
+  if(err&&(!has(source.index)||syms.length&&!syms.some(has)))throw err;
+ };
+ await Promise.all([need.length?loadDaily():null,opt(fxDays,o=>o.day)===today?null:loadFx()]);
+ if(run!==runs)throw Error('');
+ const none={total:[],price:[]},of=x=>{const c=dailyCache.get(x);return c&&c.day===today?c:none};
+ return{stocks:Object.fromEntries(syms.map(x=>[x,of(x)])),index:of(source.index),fx:fxDays.rows};
+}
+// ---------- Marktvergleich ----------
+// Depot gegen den S&P 500 in Euro, ein Punkt je Börsenschluss. Beide Linien beginnen am ersten Börsenschluss des Zeitraums.
+let cmp=null,cmpNote='',cmpNo=0,cmpWait=0;
+function cmpLegend(){
+ const d=cmp&&cmp.day===nyToday()?cmp:null,from=d&&d.index.length?', ab '+deDate(d.index[0][0]):'';
+ return'Grün: dein Depot. Weiß: S&P 500 in Euro (ETF '+source.index+'). Beide starten bei 0 %, Käufe und Verkäufe verändern sie nicht. Der ETF enthält alle Dividenden vor Steuern, dein Depot nur die eingetragenen. Alles sind Werte der Vergangenheit.'
+  +(!d||d.all===undefined?'':' Vergleichskurse: '+(d.all?'alle US-Börsen':'nur Börse '+source.feed)+from+'.');
+}
+async function loadCmp(){
+ const no=++cmpNo;
+ cmpWait=Date.now()+6e4;cmpNote='Vergleich wird geladen …';showHNote();
+ try{
+  const d=await priceData([]);
+  if(no!==cmpNo)return;
+  if(!d.index.total.length)throw Error('Die Kurse des S&P 500 zum Vergleich fehlen gerade.');
+  cmp={day:nyToday(),index:d.index.total,all:d.index.all,fx:d.fx};
+  histLegend();drawHist(true);
+ }catch(e){if(no===cmpNo){cmpNote=navigator.onLine===false?'Ohne Internet fehlen die Kurse für den Vergleich.':e.message;showHNote()}}
+}
+function drawCmp(fit){
+ let d=[];
+ if(!cmp||cmp.day!==nyToday()){
+  // started ist vor dem ersten start() noch null
+  if(!ready())cmpNote=source.settings.missing;
+  else if(started!==null&&Date.now()>cmpWait)loadCmp();
+ }else{
+  const days={'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0,p=profitPoints().filter(x=>x.t>=from),ret=returnPoints(p);
+  d=Kennzahlen.compare({points:p.map((x,i)=>{const n=nyTime(x.t);return{day:n.d,min:n.m,ret:ret[i]}}),index:cmp.index,fx:cmp.fx});
+  const short=d.length&&Date.parse(d[d.length-1].day)-Date.parse(d[0].day)<28*864e5;
+  cmpNote=d.length<2?'Für den Vergleich braucht der Verlauf mindestens zwei Börsentage, an denen die App nach Börsenschluss einen Depotwert kennt.'
+   :'Börsenschluss '+deDate(d[0].day)+' bis '+deDate(d[d.length-1].day)+'.'+(short?' Weniger als ein Monat sagt noch wenig aus.':'');
+  if(d.length<2)d=[];
+ }
+ const line=k=>d.map(x=>({time:Date.parse(x.day)/1000,value:x[k]}));
+ hv.setData(line('depot'));hc.setData(line('market'));
+ hn=d.length;
+ $('hcmp').hidden=!hn;
+ if(hn){
+  const one=x=>Math.round(x*10)/10+0,num=x=>x.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1}),sign=x=>(x>0?'+':x<0?'−':'')+num(Math.abs(x))+' %';
+  const a=one(d[hn-1].depot),b=one(d[hn-1].market),diff=one(a-b);
+  $('hcmp').textContent='Dein Depot: '+sign(a)+' · S&P 500: '+sign(b)+' · '+(diff?num(Math.abs(diff))+' Prozentpunkte '+(diff>0?'besser':'schlechter'):'gleichauf');
+ }
+ if(fit){hshown=hkey();restoreHView(hn?d[hn-1].depot:null)}
+ showHNote();
+}
+// Linien, Skala und Knöpfe passend zur gewählten Ansicht
+function styleHist(){
+ const on=hmode===CMP,f={type:'custom',formatter:hide||on?pctAxis:eurRaw};
+ hv.applyOptions({priceFormat:f});
+ hc.applyOptions({priceFormat:f,color:css(on?'--ink':'--mute'),lineWidth:on?2:1,lineStyle:on?0:2,lastValueVisible:on});
+ hchart.applyOptions({timeScale:{timeVisible:!on}});
+ $('hr').children[0].hidden=on;$('hcmp').hidden=true;
+ [...$('hr').children].forEach((b,i)=>b.setAttribute('aria-pressed',HRANGES[i][1]===hrange));
+ [...$('hm').children].forEach((b,i)=>b.setAttribute('aria-pressed',HMODES[i][1]===hmode));
+}
 function drawHist(fit){
  if(!hchart)return;
+ if(hmode===CMP)return drawCmp(fit);
  const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
  const profit=hmode==='gewinn',d=(profit?profitPoints():hist).filter(p=>p.t>=from),ret=profit&&hide?returnPoints(d):null;
  const val=(p,i,k)=>profit?(k==='c'?0:ret?ret[i]:Math.round(p.g*100)/100):hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k];
@@ -1285,25 +1475,25 @@ function drawHist(fit){
 }
 // Beim Wischen durch den Verlauf steht der Depotwert des jeweiligen Zeitpunkts über dem Punkt (im Inkognitomodus als Prozent)
 hchart.subscribeCrosshairMove(p=>{
- const tip=$('htip'),d=p.seriesData&&p.seriesData.get(hv);
+ const tip=$('htip'),d=p.seriesData&&p.seriesData.get(hv),m=hmode===CMP&&d&&p.seriesData.get(hc);
  if(!p.time||!p.point||!d){tip.hidden=true;return}
- tip.textContent=hide?pctAxis(d.value):eurRaw(d.value);
+ tip.textContent=m?'Depot '+pctAxis(d.value)+' · S&P 500 '+pctAxis(m.value):hide?pctAxis(d.value):eurRaw(d.value);
  tip.hidden=false;
  let pw=0;try{pw=hchart.priceScale('right').width()}catch{}
  const y=hv.priceToCoordinate(d.value),w=tip.offsetWidth,cw=$('hchart').clientWidth;
  tip.style.left=Math.max(w/2+4,Math.min(p.point.x+1,cw-pw-w/2-4))+'px';
  tip.style.top=Math.max(tip.offsetHeight+4,(y===null?p.point.y:y)-10)+'px';
 });
-[['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']].forEach(([t,r])=>{
+HRANGES.forEach(([t,r])=>{
  const b=document.createElement('button');
  b.textContent=t;b.setAttribute('aria-pressed',r===hrange);
- b.onclick=()=>{saveHView();hrange=r;save('hrange',r);[...$('hr').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist(true)};
+ b.onclick=()=>{saveHView();hrange=r;save('hrange',r);styleHist();drawHist(true)};
  $('hr').append(b);
 });
-[['Wert','wert'],['Gewinn','gewinn']].forEach(([t,m])=>{
+HMODES.forEach(([t,m])=>{
  const b=document.createElement('button');
  b.type='button';b.textContent=t;b.setAttribute('aria-pressed',m===hmode);
- b.onclick=()=>{saveHView();hmode=m;save('hmode',m);[...$('hm').children].forEach(x=>x.setAttribute('aria-pressed',x===b));histLegend();drawHist(true)};
+ b.onclick=()=>{saveHView();hmode=m;save('hmode',m);if(m===CMP&&hrange==='1d')save('hrange',hrange='1w');styleHist();histLegend();drawHist(true)};
  $('hm').append(b);
 });
 // ---------- Monte-Carlo-Simulation einer Aktie ----------
@@ -1317,36 +1507,12 @@ let simOn=false,simNo=0,simRes=null,simRows=[],simH=load('simh',3),simCase=load(
 if(!SIM_TIME[simH])simH=3;
 if(!SIM_CASE.some(x=>x[1]===simCase))simCase='mid';
 
-// Tageskurse und Wechselkurse bleiben bis zum nächsten New Yorker Tag im Arbeitsspeicher
-const dailyCache=new Map();
-let fxDays=null;
+// Fünf Jahre Kurse und Wechselkurse aus dem gemeinsamen Kursspeicher
 async function simData(syms){
- const today=nyToday(),run=runs,from=(+today.slice(0,4)-5)+(today.slice(4)==='-02-29'?'-02-28':today.slice(4)),need=[...new Set([...syms,source.index])].filter(x=>opt(dailyCache.get(x),o=>o.day)!==today);
- const loadFx=async()=>{
-  // Zehn Tage früher beginnen, damit auch für den ersten Handelstag ein Wechselkurs da ist
-  const r=await fetch('https://api.frankfurter.dev/v1/'+new Date(Date.parse(from)-864e6).toISOString().slice(0,10)+'..'+today+'?base=USD&symbols=EUR').catch(()=>null);
-  if(!r||!r.ok)throw Error('Die früheren Wechselkurse sind gerade nicht abrufbar.');
-  const rows=Object.entries((await r.json()).rates||{}).map(([d,x])=>[d,x.EUR]).filter(x=>x[1]>0).sort((a,b)=>a[0]<b[0]?-1:1);
-  if(rows.length<800)throw Error('Die früheren Wechselkurse sind unvollständig.');
-  fxDays={day:today,rows};
- };
- // Ein Kürzel, das die Quelle nicht kennt, lässt die ganze Abfrage scheitern. Dann einzeln fragen, damit nur dieses fehlt
- const loadDaily=async()=>{
-  try{return await source.daily(need,{from})}
-  catch(e){
-   if(need.length<3)throw e;
-   const l=await Promise.allSettled(need.map(x=>source.daily([x],{from})));
-   if(l[need.length-1].status==='rejected'||l.filter(x=>x.status==='fulfilled').length<2)throw e;
-   return Object.assign({},...l.map(x=>x.value||{}));
-  }
- };
- const [got]=await Promise.all([need.length?loadDaily():{},opt(fxDays,o=>o.day)===today?null:loadFx()]);
- if(run!==runs)throw Error('');
- // Der laufende Tag fehlt absichtlich: Sein Schlusskurs steht noch nicht fest
- const past=a=>a.filter(x=>x[0]<today),none={total:[],price:[]};
- for(const x of need)if(got[x])dailyCache.set(x,{day:today,total:past(got[x].total),price:past(got[x].price)});
- const of=x=>{const c=dailyCache.get(x);return c&&c.day===today?c:none};
- return{stocks:Object.fromEntries(syms.map(x=>[x,of(x)])),index:of(source.index).total,fx:fxDays.rows};
+ const today=nyToday(),from=(+today.slice(0,4)-5)+(today.slice(4)==='-02-29'?'-02-28':today.slice(4));
+ // Zehn Tage früher beginnen, damit auch für den ersten Handelstag ein Wechselkurs da ist
+ const fxFrom=new Date(Date.parse(from)-864e6).toISOString().slice(0,10),d=await priceData(syms),since=(a,day)=>a.filter(x=>x[0]>=day);
+ return{stocks:Object.fromEntries(syms.map(x=>[x,{total:since(d.stocks[x].total,from),price:since(d.stocks[x].price,from)}])),index:since(d.index.total,from),fx:since(d.fx,fxFrom)};
 }
 const simFresh=rows=>rows.length>0&&Date.now()-Date.parse(rows[rows.length-1][0])<=14*864e5;
 // Rechnet im Hintergrund. Geht das nicht, rechnet die Seite selbst und steht dafür kurz still.
@@ -2757,7 +2923,7 @@ if(handy.app)$('bkfile').accept='*/*';
 $('bkload').onclick=()=>$('bkfile').click();
 $('bkfile').onchange=e=>{const f=e.target.files[0];if(f)restoreBackup(f).finally(()=>{e.target.value=''})};
 showAcct();
-function start(){started=ready();runs++;splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect();if(progOn)runProg()}
+function start(){started=ready();runs++;splits.t=0;showSplitState();loadAssets();loadClock();fillNames();loadPrices();loadBars(true);connect();if(progOn)runProg();cmp=null;cmpWait=0;cmpNo++;if(hmode===CMP)drawHist(true)}
 
 if(!ready())setView('settings');
 if(handy.app&&fb&&!acct)openSignin();
@@ -2772,8 +2938,7 @@ function applyHide(){
   b.setAttribute('aria-label',hide?'Beträge einblenden':'Beträge ausblenden');
  }
  // Inkognito: Skala in Prozent zum eingesetzten Geld statt in Euro
- const f={type:'custom',formatter:hide?pctAxis:eurRaw};
- hv.applyOptions({priceFormat:f});hc.applyOptions({priceFormat:f});
+ styleHist();
  histLegend();
  drawHist(true);
  render();
