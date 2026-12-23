@@ -16,24 +16,32 @@ const Pruefung=(()=>{
   for(let i=START;i+STEP<index.length;i+=STEP)out.push(i);
   return out;
  }
- // Alle Vorhersagen für eine Aktie. Ergebnis je Zeitraum: [Stichtag-Nummer, Zeitraum, unten, Mitte, oben, wirklich, Verlust vorhergesagt, Ziel vorhergesagt, Ziel wirklich]
- function stock(sim,{sym,total,price,index,fx,paths=5000}){
-  const days=index.map(x=>x[0]),p=new Map(price),out=[];
-  let r=-1;
-  const euro=days.map(d=>{while(r+1<fx.length&&fx[r+1][0]<=d)r++;return r>=0&&p.has(d)?p.get(d)*fx[r][1]:null});
+ // Alle Vorhersagen für eine Aktie oder ein Depot. assets: [{sym,weight,total,price}], weight = Anteil am Stichtag; danach wird nichts gekauft
+ // oder verkauft. Ergebnis je Zeitraum: [Stichtag-Nummer, Zeitraum, unten, Mitte, oben, wirklich, Verlust vorhergesagt, Ziel vorhergesagt, Ziel wirklich]
+ function forecast(sim,{assets,index,fx,paths=5000}){
+  const days=index.map(x=>x[0]),out=[],all=assets.reduce((s,a)=>s+a.weight,0);
+  // Kurse je Aktie in Euro
+  const each=assets.map(a=>{
+   const p=new Map(a.price);
+   let r=-1;
+   return days.map(d=>{while(r+1<fx.length&&fx[r+1][0]<=d)r++;return r>=0&&p.has(d)?p.get(d)*fx[r][1]:null});
+  });
   dates(index).forEach((i,no)=>{
-   const day=days[i],from=back(day,5),old=between(total,from,day);
-   if(old.length<=sim.FEW_DAYS||!euro[i])return;
+   const day=days[i],from=back(day,5),now=assets.map(a=>({sym:a.sym,weight:a.weight,total:between(a.total,from,day),price:between(a.price,from,day)}));
+   if(now.some(a=>a.total.length<=sim.FEW_DAYS)||each.some(e=>!e[i]))return;
+   // Wert des Depots als Vielfaches des Stichtags, null = an diesem Tag fehlt ein Kurs
+   const value=k=>each.some(e=>!e[k])?null:each.reduce((s,e,n)=>s+assets[n].weight/all*e[k]/e[i],0);
    const [rf,erp]=knownAt(day);
    let res;
-   try{res=sim.run({assets:[{sym,weight:1,total:old,price:between(price,from,day)}],index:between(index,from,day),fx:between(fx,back(day,6),day),rf:rf/100,erp:erp/100,scenario:'mid',paths,seed:no+1})}
+   try{res=sim.run({assets:now,index:between(index,from,day),fx:between(fx,back(day,6),day),rf:rf/100,erp:erp/100,scenario:'mid',paths,seed:no+1})}
    catch(e){if(e.code)return;throw e}
    res.ends.forEach((e,h)=>{
     const end=i+e.days;
-    if(end>=days.length||!euro[end])return;
+    const last=end<days.length?value(end):null;
+    if(last===null)return;
     let top=0;
-    for(let k=i+1;k<=end;k++)if(euro[k]>top)top=euro[k];
-    out.push([no,h,e.low,e.mid,e.high,euro[end]/euro[i],e.loss,sim.reach(e,TARGET),top/euro[i]>=TARGET?1:0]);
+    for(let k=i+1;k<=end;k++)top=Math.max(top,value(k)||0);
+    out.push([no,h,e.low,e.mid,e.high,last,e.loss,sim.reach(e,TARGET),top>=TARGET?1:0]);
    });
   });
   return out;
@@ -72,6 +80,14 @@ const Pruefung=(()=>{
    years:years.map(y=>[y,...each(h=>share(all.filter(r=>r[1]===h&&dayOf(r[0]).slice(0,4)===y),inside))])
   };
  }
- return{stock,summary,dates,knownAt};
+ // Zufällig zusammengestellte Depots mit 3 bis 10 Aktien und ungleichen Anteilen, bei jedem Aufruf dieselben
+ function mixes(syms,n,random){
+  return Array.from({length:n},()=>{
+   const left=[...syms],count=Math.min(syms.length,3+Math.floor(random()*8));
+   return Array.from({length:count},()=>({sym:left.splice(Math.floor(random()*left.length),1)[0],weight:.2+random()}));
+  });
+ }
+ const stock=(sim,{sym,total,price,...rest})=>forecast(sim,{assets:[{sym,weight:1,total,price}],...rest});
+ return{stock,forecast,mixes,summary,dates,knownAt};
 })();
 if(typeof module==='object'&&module.exports)module.exports=Pruefung;

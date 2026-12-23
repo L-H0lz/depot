@@ -34,14 +34,16 @@ th:first-child,td:first-child{text-align:left}
 <div id="tables"></div>
 </div>
 </main>
-<script src="../simulation-1.js"></script>
-<script src="pruefung-1.js"></script>
+<script src="../simulation-2.js"></script>
+<script src="pruefung-2.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 // Große US-Aktien aus vielen Branchen, ruhige und unruhige, auch solche mit schlechtem Verlauf
 const SYMS=['AAPL','MSFT','NVDA','AMZN','TSLA','AMD','INTC','NFLX','JPM','GS','XOM','NEM','JNJ','PFE','PG','KO','WMT','NKE','DIS','BA','CAT','F','GE','T'];
 // Annahme der App: Der Einfluss der heutigen Schwankung halbiert sich alle 42 Handelstage (2 Monate). Die anderen dienen dem Vergleich.
 const VARIANTS=[['2 Monate (wie in der App)',42],['1 Monat',21],['4 Monate',84],['nur langfristig',1e-6],['nur heutige Schwankung',1e9]];
+// Ganze Depots, nur mit der Annahme der App
+const DEPOTS=30;
 const TIME=['1 Monat','3 Monate','6 Monate','12 Monate'];
 const say=t=>{$('msg').textContent=t},pc=v=>isNaN(v)?'–':(v*100).toLocaleString('de-DE',{maximumFractionDigits:0})+' %',num=v=>v.toLocaleString('de-DE',{minimumFractionDigits:3,maximumFractionDigits:3});
 const text=async u=>{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error('Datei fehlt: '+u);return r.text()};
@@ -68,17 +70,19 @@ async function loadData(){
 }
 // Verteilt die Rechnungen auf mehrere Prozessorkerne
 async function compute(data){
- const core=await text('../simulation-1.js'),check=await text('pruefung-1.js'),mark='HALF=42,';
+ const core=await text('../simulation-2.js'),check=await text('pruefung-2.js'),mark='HALF=42,';
  if(core.split(mark).length!==2)throw Error('Der Rechenkern passt nicht zu dieser Prüfung.');
- const url=new Map(VARIANTS.map(([,half])=>[half,URL.createObjectURL(new Blob([core.replace(mark,'HALF='+half+','),'\n',check,'\nonmessage=e=>{try{postMessage({rows:Pruefung.stock(Simulation,e.data)})}catch(x){postMessage({error:String(x&&x.stack||x)})}};'],{type:'text/javascript'}))]));
+ const url=new Map(VARIANTS.map(([,half])=>[half,URL.createObjectURL(new Blob([core.replace(mark,'HALF='+half+','),'\n',check,'\nonmessage=e=>{try{postMessage({rows:Pruefung.forecast(Simulation,e.data)})}catch(x){postMessage({error:String(x&&x.stack||x)})}};'],{type:'text/javascript'}))]));
  const jobs=[],out=VARIANTS.map(()=>({}));
  VARIANTS.forEach(([,half],v)=>SYMS.forEach(sym=>jobs.push({v,half,sym})));
+ Pruefung.mixes(SYMS,DEPOTS,Simulation.random(11)).forEach((mix,i)=>jobs.push({v:VARIANTS.length,half:VARIANTS[0][1],sym:'Depot '+(i+1),mix}));
+ out.push({});
  const all=jobs.length;
  let done=0;
  const next=async()=>{
   for(let j;(j=jobs.shift());){
    const w=new Worker(url.get(j.half));
-   try{out[j.v][j.sym]=await new Promise((ok,no)=>{w.onmessage=e=>e.data.error?no(Error(e.data.error)):ok(e.data.rows);w.onerror=e=>no(Error(e.message||'Worker'));w.postMessage({sym:j.sym,...data.stocks[j.sym],index:data.index,fx:data.fx})})}
+   try{out[j.v][j.sym]=await new Promise((ok,no)=>{w.onmessage=e=>e.data.error?no(Error(e.data.error)):ok(e.data.rows);w.onerror=e=>no(Error(e.message||'Worker'));w.postMessage({assets:(j.mix||[{sym:j.sym,weight:1}]).map(a=>({...a,...data.stocks[a.sym]})),index:data.index,fx:data.fx})})}
    finally{w.terminate()}
    done++;$('bar').value=.1+.9*done/all;say('Gerechnet: '+done+' von '+all);
   }
@@ -95,13 +99,15 @@ function table(title,head,rows,note){
  report+='\n## '+title+'\n'+[head,...rows].map(r=>r.join(' | ')).join('\n')+'\n';
 }
 function show(data,out){
- const dates=Pruefung.dates(data.index),dayOf=no=>data.index[dates[no]][0],sums=out.map(d=>Pruefung.summary(d,Simulation,dayOf)),main=sums[0].total;
+ const dates=Pruefung.dates(data.index),dayOf=no=>data.index[dates[no]][0],sums=out.map(d=>Pruefung.summary(d,Simulation,dayOf)),depots=sums.pop().total;
  $('tables').innerHTML='';report='Prüfung der Simulation, '+new Date().toLocaleDateString('de-DE')+'\nKurse '+data.index[0][0]+' bis '+data.index[data.index.length-1][0]+', '+dates.length+' Stichtage ab '+dayOf(0)+'\n';
- table('Lag der echte Kurs in der 90-%-Spanne?',['Zeitraum','Treffer','Unsicherheit','darunter','darüber','Fälle','unabhängige Zeiträume'],
+ for(const [what,main] of [['Ganze Depots',depots],['Einzelne Aktien',sums[0].total]]){
+ table(what+': Lag der echte Wert in der 90-%-Spanne?',['Zeitraum','Treffer','Unsicherheit','darunter','darüber','Fälle','unabhängige Zeiträume'],
   main.map((x,h)=>[TIME[h],pc(x.hit),pc(x.range[0])+' bis '+pc(x.range[1]),pc(x.below),pc(x.above),x.n,'etwa '+x.periods]),
-  'Ziel: 90 % Treffer, je 5 % darunter und darüber. Viele Fälle überlappen sich, und Aktien bewegen sich gemeinsam. Wirklich unabhängig sind nur die Zeiträume in der letzten Spalte.');
- table('Stimmten die Wahrscheinlichkeiten?',['Zeitraum','Verlust: vorhergesagt','wirklich','+10 % erreicht: vorhergesagt','wirklich','über dem Median'],
+  (main===depots?DEPOTS+' zufällig gemischte Depots mit 3 bis 10 der Aktien. ':'')+'Ziel: 90 % Treffer, je 5 % darunter und darüber. Viele Fälle überlappen sich, und Aktien bewegen sich gemeinsam. Wirklich unabhängig sind nur die Zeiträume in der letzten Spalte.');
+ table(what+': Stimmten die Wahrscheinlichkeiten?',['Zeitraum','Verlust: vorhergesagt','wirklich','+10 % erreicht: vorhergesagt','wirklich','über dem Median'],
   main.map((x,h)=>[TIME[h],pc(x.loss[0]),pc(x.loss[1]),pc(x.target[0]),pc(x.target[1]),pc(x.aboveMid)]),'Über dem Median sollte etwa die Hälfte liegen.');
+ }
  table('Vergleich: Wie schnell verliert die heutige Schwankung ihren Einfluss?',['Annahme',...TIME.map(t=>t+': Treffer'),...TIME.map(t=>t+': Wertung')],
   sums.map((s,i)=>[VARIANTS[i][0],...s.total.map(x=>pc(x.hit)),...s.total.map(x=>num(x.score))]),'Wertung: Breite der Spanne plus Strafe für Fehltreffer. Kleiner ist besser.');
  table('Treffer je Aktie',['Aktie',...TIME],sums[0].stocks.map(([s,...v])=>[s,...v.map(pc)]));

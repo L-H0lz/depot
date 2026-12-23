@@ -1,6 +1,6 @@
 // Prüfung der Simulation an alten Kursen (pruefung/), hier mit erfundenen Kursen
 const {test,expect}=require('./helpers');
-const Simulation=require('../simulation-1.js'),Pruefung=require('../pruefung/pruefung-1.js'),{world}=require('./kurse');
+const Simulation=require('../simulation-2.js'),Pruefung=require('../pruefung/pruefung-2.js'),{world}=require('./kurse');
 
 test('Bei Kursen ohne Überraschungen liegen etwa 90 % in der Spanne',()=>{
  test.setTimeout(6e4);
@@ -11,6 +11,19 @@ test('Bei Kursen ohne Überraschungen liegen etwa 90 % in der Spanne',()=>{
  expect(s.total[0].periods).toBeGreaterThan(60);
  for(const x of s.total.slice(0,2)){expect(x.hit).toBeGreaterThan(.82);expect(x.hit).toBeLessThan(.97)}
  for(const x of s.total)expect(x.range[0]).toBeLessThanOrEqual(x.range[1]);
+});
+
+test('Ganze Depots: gemeinsame Schwankung stimmt, die Zusammenstellung ist immer gleich',()=>{
+ test.setTimeout(6e4);
+ const parts=[1,2,3].map(i=>{const w=world({n:2200,seed:1,own:.008*i});return{sym:'S'+i,weight:i,total:w.total,price:w.price}}),w=world({n:2200,seed:1});
+ const rows=Pruefung.forecast(Simulation,{assets:parts,index:w.index,fx:w.fx,paths:1500}),x=Pruefung.summary({D:rows},Simulation,()=>'2020-01-01').total[0];
+ expect(x.hit).toBeGreaterThan(.8);expect(x.hit).toBeLessThan(.98);
+ // Ein Depot aus einer Aktie ist dasselbe wie die Aktie
+ const one=world({n:900}),{total,price,...rest}=one;
+ expect(Pruefung.forecast(Simulation,{assets:[{sym:'A',weight:5,total,price}],...rest,paths:300})).toEqual(Pruefung.stock(Simulation,{sym:'A',...one,paths:300}));
+ const mix=()=>Pruefung.mixes(['A','B','C','D','E'],20,Simulation.random(11));
+ expect(mix()).toEqual(mix());
+ for(const m of mix()){expect(m.length).toBeGreaterThanOrEqual(3);expect(new Set(m.map(a=>a.sym)).size).toBe(m.length)}
 });
 
 test('Eine Vorhersage hängt nicht von späteren Kursen ab',()=>{
@@ -33,8 +46,9 @@ test('Testseite rechnet mit dem gespeicherten Zugang und zeigt das Ergebnis',asy
  await page.goto('/pruefung/index.html');
  await page.locator('#go').click();
  await expect(page.locator('#msg')).toContainText('Fertig',{timeout:9e4});
- await expect(page.locator('#tables table')).toHaveCount(5);
- await expect(page.locator('#tables')).toContainText('12 Monate');
+ await expect(page.locator('#tables table')).toHaveCount(7);
+ await expect(page.locator('#tables h2').first()).toContainText('Ganze Depots');
+ await expect(page.locator('#tables table').first()).not.toContainText('–');
  expect(await page.evaluate(()=>report)).not.toContain('TEST-KEY');
  expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(before);
  await page.evaluate(()=>localStorage.removeItem('keys'));

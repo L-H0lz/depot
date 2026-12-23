@@ -1,5 +1,5 @@
 const {test,expect,FIRESTORE,stored,local,openPosition,download,appHtml,SOURCE}=require('./helpers');
-const Simulation=require('../simulation-1.js'),{world,tradingDays,normal}=require('./kurse');
+const Simulation=require('../simulation-2.js'),{world,tradingDays,normal}=require('./kurse');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:120},MSFT={sym:'MSFT',name:'Microsoft Corporation'};
 const input=(w,o={})=>({assets:[{sym:'AAPL',weight:1,total:w.total,price:w.price}],index:w.index,fx:w.fx,rf:.032,erp:.045,scenario:'mid',...o});
 const flatFx=w=>w.fx.map(([d])=>[d,.9]);
@@ -69,6 +69,20 @@ test.describe('Rechenkern',()=>{
   const other=world({seed:1,own:.03});
   const wide=Simulation.run(input(other)),mix=Simulation.run(input(w,{assets:[one,{sym:'C',weight:1,total:other.total,price:other.price}]}));
   expect(mix.ends[3].high-mix.ends[3].low).toBeLessThan(wide.ends[3].high-wide.ends[3].low);
+ });
+ test('Risikobeitrag: Anteil × Kovarianz mit dem Depot ÷ Varianz des Depots',()=>{
+  // Von Hand: unabhängige Renditen, die zweite schwankt doppelt so stark. Varianzen 1 und 4, Anteile je 1/2: Beiträge 1/5 und 4/5
+  const x=[1,-1,1,-1],y=[2,2,-2,-2],r=Simulation.riskShares([x,y],[.5,.5]);
+  expect(r.share[0]).toBeCloseTo(.2,12);expect(r.share[1]).toBeCloseTo(.8,12);
+  expect(r.vol).toBeCloseTo(Math.sqrt((.25*4+.25*16)/3*252),12);
+  // Gegenläufige Aktie senkt das Risiko, zusammen bleibt es bei 100 %
+  const h=Simulation.riskShares([x,x.map(v=>-.5*v)],[.7,.3]).share;
+  expect(h[1]).toBeLessThan(0);expect(h[0]+h[1]).toBeCloseTo(1,12);
+  const w=world(),b=world({own:.03}),res=Simulation.run(input(w,{assets:[{sym:'A',weight:3,total:w.total,price:w.price},{sym:'B',weight:1,total:b.total,price:b.price}]}));
+  expect(res.assets.map(a=>a.weight)).toEqual([.75,.25]);
+  expect(res.assets[0].risk+res.assets[1].risk).toBeCloseTo(1,12);
+  expect(res.assets[1].risk).toBeGreaterThan(.25);
+  expect(Simulation.run(input(w)).assets[0].risk).toBeCloseTo(1,12);
  });
  test('Zu kurze Historie wird abgelehnt, eine knappe markiert',()=>{
   const cut=n=>{const w=world();return input({...w,total:w.total.slice(-n),price:w.price.slice(-n)})};
@@ -148,7 +162,7 @@ test('Inkognito: nur Prozent, kein Kursziel',async({device})=>{
  await expect(page.locator('#simbox')).not.toContainText('€');
  await expect(info(page)).toContainText('%');
  await expect(info(page)).not.toContainText('Kursziel');
- expect(await page.evaluate('simParts.goal')).toBeNull();
+ expect(await page.evaluate('simView.goal')).toBeNull();
  await page.locator('#eyebtn2').click();
  await expect(info(page)).toContainText('Kursziel 120,00 €');
 });
@@ -227,6 +241,91 @@ test('Quelle ohne Tageskurse: keine Simulation',async({device})=>{
  await expect(page.locator('#simrow')).toBeHidden();
  await page.locator('#toolbtn').click();
  await expect(page.locator('#toolsim')).toBeHidden();
+});
+
+// ---------- Depotprognose ----------
+const prog=async page=>{await page.locator('#hp button',{hasText:'Prognose'}).click()};
+const progDone=page=>expect(page.locator('#progout')).toBeVisible();
+const pinfo=page=>page.locator('#proginfo');
+const two=()=>{const m=market(),b=world({own:.03,dividend:0});m.daily.MSFT={total:b.total,price:b.price};return m};
+const MS={...MSFT,qty:5,buy:150};
+
+test('Depotprognose: Umschalter, Spanne in Euro, Risikobeitrag und zurück zum Verlauf',async({device})=>{
+ const m=two(),now=Math.floor(Date.now()/6e5)*6e5,hist=[3,2,1].map(d=>({t:now-d*864e5,v:1900,c:1550})),page=await device({market:m,storage:{pos:[AAPL,MS],hist}});
+ await expect(page.locator('#total')).toHaveText('2.000,00 €');
+ await expect(page.locator('#histview')).toBeVisible();
+ await prog(page);await progDone(page);
+ await expect(page.locator('#histview')).toBeHidden();
+ await expect(page.locator('#progbox')).toContainText('Simulation, keine Vorhersage.');
+ // 1.000 € je Position, gegen eine eigene Rechnung geprüft
+ const want=Simulation.run({assets:['AAPL','MSFT'].map(s=>({sym:s,weight:1000,...m.daily[s]})),index:m.daily.SPY.total,fx:m.fx,rf:.032,erp:.045}),euro=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+ await expect(pinfo(page)).toContainText('2.000,00 €');
+ await expect(pinfo(page)).toContainText(euro(want.ends[3].low*2000));
+ await expect(pinfo(page)).toContainText(euro(want.ends[3].high*2000));
+ const risk=want.assets.map(a=>Math.round(a.risk*100));
+ await expect(page.locator('.risk')).toHaveCount(2);
+ await expect(page.locator('.risk').first()).toContainText('Microsoft Corporation50 % des Depots, '+risk[1]+' % des Risikos');
+ await expect(page.locator('.risk').last()).toContainText(risk[0]+' % des Risikos');
+ const text=await pinfo(page).innerText();
+ await page.locator('#progh button',{hasText:'3 Monate'}).click();
+ await expect(pinfo(page)).not.toHaveText(text);
+ await page.locator('#hp button',{hasText:'Verlauf'}).click();
+ await expect(page.locator('#histview')).toBeVisible();
+ await expect(page.locator('#progbox')).toBeHidden();
+ await expect.poll(()=>page.evaluate(()=>!!hchart.timeScale().getVisibleLogicalRange())).toBe(true);
+ // Der gespeicherte Verlauf bleibt unberührt
+ expect((await local(page,'hist')).filter(p=>p.v===1900).length).toBe(3);
+});
+
+test('Depotprognose inkognito: nur Prozent',async({device})=>{
+ const page=await device({market:two(),storage:{pos:[AAPL,MS],hide:true}});
+ await prog(page);await progDone(page);
+ await expect(page.locator('#progbox')).not.toContainText('€');
+ await expect(page.locator('.risk').first()).toContainText('% des Risikos');
+ await page.locator('#eyebtn').click();
+ await expect(pinfo(page)).toContainText('€');
+});
+
+test('Junge Aktie fehlt in der Prognose und wird genannt, unter 80 % gibt es keine',async({device})=>{
+ const m=two(),b=m.daily.MSFT;m.daily.MSFT={total:b.total.slice(-100),price:b.price.slice(-100)};
+ const page=await device({market:m,storage:{pos:[AAPL,{...MS,qty:1}]}});
+ await prog(page);await progDone(page);
+ // 1.000 von 1.200 €
+ await expect(page.locator('#progpart')).toContainText('Prognose deckt 83 % deines Depots ab');
+ await expect(page.locator('#progpart')).toContainText('Microsoft Corporation');
+ await expect(pinfo(page)).toContainText('1.000,00 €');
+ await expect(page.locator('#riskbox')).toBeHidden();
+ // Nach einem Nachkauf rechnet die Prognose von selbst neu
+ await page.evaluate(()=>{pos.find(p=>p.sym==='MSFT').qty=5;savePos();render()});
+ await expect(page.locator('#progmsg')).toContainText('Keine Prognose möglich: Nur 50 %');
+ await expect(page.locator('#progout')).toBeHidden();
+});
+
+test('Kennt die Quelle ein Kürzel nicht, fehlt nur diese Aktie',async({device})=>{
+ const page=await device({market:two(),storage:{pos:[AAPL,{...MS,qty:1}]}});
+ await page.evaluate(()=>{const f=source.daily;source.daily=(s,o)=>s.includes('MSFT')?Promise.reject(Error('Alpaca-Fehler 400')):f(s,o)});
+ await prog(page);await progDone(page);
+ await expect(page.locator('#progpart')).toContainText('83 %');
+});
+
+test('Offener Split fehlt in der Prognose, leeres Depot bekommt einen Hinweis',async({device})=>{
+ const m=two();m.splits=[{symbol:'MSFT',old_rate:1,new_rate:2,ex_date:'2026-10-05'}];
+ const page=await device({market:m,storage:{pos:[AAPL,{...MS,qty:1}]}});
+ await expect(page.locator('#splitbox')).toBeVisible();
+ await prog(page);await progDone(page);
+ // Ohne aktuellen Wert zählt das eingesetzte Geld: 1.000 von 1.150 €
+ await expect(page.locator('#progpart')).toContainText('86 %');
+ const empty=await device({market:market()});
+ await prog(empty);
+ await expect(empty.locator('#progmsg')).toHaveText('Lege zuerst eine Position an.');
+});
+
+test('Analysen führt direkt zur Depotprognose',async({device})=>{
+ const page=await device({market:two(),storage:{pos:[AAPL,MS]}});
+ await page.locator('#toolbtn').click();
+ await page.locator('#toolprogbtn').click();
+ await expect(page.locator('#homeview')).toBeVisible();
+ await progDone(page);
 });
 
 const setValues=async(page,rf,erp)=>{

@@ -1,6 +1,6 @@
 // Rechenkern der Monte-Carlo-Simulation. Kennt weder Oberfläche noch Kursquelle: Zahlen hinein, Zahlen heraus.
 // Läuft als normales Skript, als Web Worker (Berechnung im Hintergrund) und in Node (Tests).
-// Bei jeder Änderung einen neuen Dateinamen vergeben (simulation-2.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
+// Bei jeder Änderung einen neuen Dateinamen vergeben (simulation-3.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
 // Nur Schreibweisen bis Chromium 66, siehe start-1.js. Im Worker fehlen die Ergänzungen aus start-1.js.
 //
 // Methode (angelehnt an die gefilterte historische Simulation):
@@ -85,6 +85,14 @@ const Simulation=(()=>{
   return{sym,r,now,long,measured,beta,dividend:yieldNow,expected,growth,days:a.length};
  }
 
+ // Risikobeitrag je Aktie: Anteil × Kovarianz(Aktie, Depot) ÷ Varianz(Depot), aus gemeinsamen Tagesrenditen in Euro mit den heutigen Anteilen.
+ // Zusammen immer 1. rows: je Aktie die Renditen derselben Tage. vol: Schwankung des Depots im Jahr
+ function riskShares(rows,weight){
+  const D=rows[0].length,dev=rows.map(a=>{const m=mean(a);return a.map(v=>v-m)}),all=new Float64Array(D);
+  dev.forEach((a,k)=>{for(let j=0;j<D;j++)all[j]+=weight[k]*a[j]});
+  let v=0;for(const x of all)v+=x*x;
+  return{share:dev.map((a,k)=>{let c=0;for(let j=0;j<D;j++)c+=a[j]*all[j];return weight[k]*c/v}),vol:Math.sqrt(v/(D-1)*YEAR)};
+ }
  // assets: [{sym,weight,total,price}], eine einzelne Aktie ist ein Depot mit einer Position. index: Schlusskurse des S&P-500-ETF mit Dividenden.
  // fx: [[Tag, Euro je Dollar]]. rf und erp als Bruchteil (0,032). scenario: low, mid, high.
  // Alle Kurse im Ergebnis sind Vielfache des heutigen Werts (1 = unverändert).
@@ -94,8 +102,9 @@ const Simulation=(()=>{
   // Nur Tage, an denen es für alle Aktien eine Rendite gibt: So bleiben die Zusammenhänge erhalten
   const days=[...info[0].r.keys()].filter(d=>info.every(x=>x.r.has(d))).sort(),D=days.length;
   if(D<MIN_DAYS)throw fail('COMMON');
-  const shape=info.map(x=>{
-   const a=days.map(d=>x.r.get(d)),m=mean(a),s=Math.sqrt(mean(a.map(v=>(v-m)*(v-m))));
+  const daily=info.map(x=>days.map(d=>x.r.get(d))),risk=riskShares(daily,weight);
+  const shape=info.map((x,k)=>{
+   const a=daily[k],m=mean(a),s=Math.sqrt(mean(a.map(v=>(v-m)*(v-m))));
    if(!(s>0))throw fail('FLAT',x.sym);
    return Float64Array.from(a,v=>(v-m)/s);
   });
@@ -128,8 +137,8 @@ const Simulation=(()=>{
    }
   }
   return{
-   low,mid,high,ends,paths,days:D,from:days[0],to:days[D-1],few:D<FEW_DAYS,
-   assets:info.map(x=>({sym:x.sym,days:x.days,measured:x.measured,beta:x.beta,expected:x.expected,growth:x.growth,dividend:x.dividend,
+   low,mid,high,ends,paths,days:D,from:days[0],to:days[D-1],few:D<FEW_DAYS,vol:risk.vol,growth:info.reduce((s,x,k)=>s+weight[k]*x.growth,0),
+   assets:info.map((x,k)=>({sym:x.sym,weight:weight[k],risk:risk.share[k],days:x.days,measured:x.measured,beta:x.beta,expected:x.expected,growth:x.growth,dividend:x.dividend,
     now:Math.sqrt(x.now*YEAR),long:Math.sqrt(x.long*YEAR),over:HORIZONS.map(n=>Math.sqrt(varianceOver(x.now,x.long,n)*YEAR))}))
   };
  }
@@ -139,7 +148,9 @@ const Simulation=(()=>{
   while(a<b){const m=(a+b)>>1;if(end.top[m]<goal)a=m+1;else b=m}
   return 1-a/end.top.length;
  }
- return{run,reach,HORIZONS,MIN_DAYS,FEW_DAYS,PATHS,varianceOver,random};
+ // Reicht die Historie einer Aktie für die Simulation?
+ const enough=(total,fx)=>returns(total,fx).size>=MIN_DAYS;
+ return{run,reach,enough,riskShares,HORIZONS,MIN_DAYS,FEW_DAYS,PATHS,varianceOver,random};
 })();
 if(typeof module==='object'&&module.exports)module.exports=Simulation;
 else if(typeof document==='undefined'&&typeof importScripts==='function')onmessage=e=>{
