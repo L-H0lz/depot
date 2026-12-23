@@ -1,5 +1,8 @@
 // Erfundene, immer gleiche Tageskurse für die Simulation
-const {random}=require('../simulation-3.js');
+const Simulation=require('../simulation-4.js'),{random}=Simulation;
+// Formeln der Analysen aus index.html
+const html=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8'),scope={exports:{}};
+new Function('module','Simulation',html.match(/<script id="kennzahlen">([\s\S]*?)<\/script>/)[1])(scope,Simulation);
 const DAY=864e5,iso=t=>new Date(t).toISOString().slice(0,10);
 // n Handelstage (Montag bis Freitag) bis vorgestern, aufsteigend. Gestern kann in New York noch heute sein und zählt dann nicht mit.
 function tradingDays(n,end=Date.now()-2*DAY){
@@ -21,4 +24,4 @@ function world({n=1260,beta=1.5,own=.015,vol=.01,dividend=0,seed=1,days=tradingD
  }
  return{index,total,price,fx,days};
 }
-module.exports={tradingDays,world,normal};
+module.exports={tradingDays,world,normal,Kennzahlen:scope.exports};

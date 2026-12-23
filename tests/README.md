@@ -36,8 +36,9 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `alte-browser.spec.js` | Schreibweisen und Funktionen für alte Browser (ab Chromium 66), Meldung bei gescheitertem Start |
 | `simulation.spec.js` | Simulation: Rechenkern gegen bekannte Ergebnisse, Anzeige, Depotprognose mit Risikobeitrag, Kaufvorschau, Bereich „Analysen“, eigene Werte im Konto und in der Sicherung |
 | `vergleich.spec.js` | Marktvergleich mit dem S&P 500 und der gemeinsame Speicher für Tageskurse |
+| `risiko.spec.js` | Risikoprofil je Aktie und fürs Depot, Klumpenrisiko, Stresstest: Formeln an kleinen Beispielen und Anzeige |
 | `pruefung.spec.js` | Prüfung der Simulation an alten Kursen, einzelne Aktien und ganze Depots (`pruefung/`) |
-| `kurse.js` | Erfundene Tageskurse für die Simulation |
+| `kurse.js` | Erfundene Tageskurse und die Formeln der Analysen aus `index.html` |
 | `regeln.spec.js` | Zugriffsregeln in `firestore.rules` |
 | `helpers.js` | Nachgebaute Dienste und Hilfsfunktionen |
 

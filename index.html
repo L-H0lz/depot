@@ -13,7 +13,7 @@
 <script src="start-1.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
 <script src="handy-2.js"></script>
-<script id="simcore" src="simulation-3.js"></script>
+<script id="simcore" src="simulation-4.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#93a6b5;--line:#2a2f34;--up:#35c2a3;--down:#f0687c}
 *{box-sizing:border-box}
@@ -62,6 +62,20 @@ form{display:grid;gap:8px}
 #toollist small{display:block;margin-top:12px}
 #siminfo,#simdet,#proginfo,#progdet,#buydet{grid-template-columns:minmax(0,1fr) auto}
 #toolprogbtn{margin:8px 0}
+.pills{display:flex;margin-bottom:5px}
+.pills>*{margin:0 3px 3px 0;padding:4px 8px;font-size:.72rem}
+#riskprof summary{margin-top:12px}
+#srmsg,#drmsg,#clmsg,#stmsg{color:var(--mute)}
+#toolcluster h4,#toolstress h4{margin:16px 0 4px;font-size:.9rem}
+#clpairs p{margin:6px 0}
+#clall{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#clall>span{color:var(--mute)}#clall>b{font-weight:600;text-align:right}
+#toolcluster summary,#toolstress summary{margin-top:12px}
+#stmove{width:100%;padding:0;margin:12px 0;accent-color:#c98a12}
+.risk i.loss{background:var(--down)}.risk i.gain{background:var(--up)}
+.metric{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+.metric b{font-weight:600;text-align:right;white-space:nowrap}
+.metric small{grid-column:1/-1}
 #progpart{font-size:.9rem}
 .risk{margin:12px 0}
 .risk i{display:block;height:6px;border-radius:3px;margin-top:4px;min-width:2px;background:var(--mute)}
@@ -269,6 +283,54 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <p><small>Zeigt, in welcher Spanne dein Depot in den nächsten Monaten liegen könnte und welche Position wie viel zum Risiko beiträgt. Eine Simulation, keine Vorhersage.</small></p>
 <button id="toolprogbtn" type="button">Depotprognose öffnen</button>
 </section>
+<section id="toolrisk">
+<h3 class="sh">Risikoprofil deines Depots</h3>
+<p><small>Wie stark schwankt, was du hast? Berechnet für dein heutiges Depot, nicht für deinen tatsächlichen Verlauf.</small></p>
+<div id="drspan" class="pills" role="group" aria-label="Zeitraum"></div>
+<p id="drmsg" role="status" hidden></p>
+<div id="drout" hidden></div>
+</section>
+<section id="toolcluster" hidden>
+<h3 class="sh">Klumpenrisiko</h3>
+<p><small>Streust du wirklich oder nur scheinbar? Berechnet für dein heutiges Depot.</small></p>
+<div id="clspan" class="pills" role="group" aria-label="Zeitraum"></div>
+<p id="clmsg" role="status" hidden></p>
+<div id="clout" hidden>
+<p id="clleft" hidden></p>
+<p><b id="clmain"></b></p>
+<p><small>In Krisen bewegen sich Aktien meist stärker gemeinsam. Deine Streuung schützt dann weniger, als es hier aussieht.</small></p>
+<h4>Ähnlichste Paare</h4>
+<div id="clpairs"></div>
+<h4>Risikobeitrag</h4>
+<p><small>Grau: Anteil am Depot. Orange: Anteil am Risiko, also an der Schwankung deines Depots.</small></p>
+<div id="clparts"></div>
+<details><summary>Details</summary>
+<div id="clall"></div>
+<p><small id="clnote"></small></p>
+</details>
+</div>
+</section>
+<section id="toolstress">
+<h3 class="sh">Stresstest</h3>
+<p><small>Was macht ein Crash mit deinem heutigen Depot?</small></p>
+<div id="stpick" class="pills" role="group" aria-label="Szenario"></div>
+<p id="stmsg" role="status" hidden></p>
+<div id="stout" hidden>
+<p id="stleft" hidden></p>
+<div id="stown" hidden>
+<label for="stmove">Der Markt verändert sich um <b id="stval"></b></label>
+<input id="stmove" type="range" min="-60" max="-5" step="5" value="-20">
+</div>
+<div id="stres"></div>
+<p><small id="sthint"></small></p>
+<h4>Wirkung je Position</h4>
+<p><small>Balken: Wirkung auf dein Depot, der größte Verlust zuerst.</small></p>
+<div id="stparts"></div>
+<details><summary>Details</summary>
+<p><small id="stnote"></small></p>
+</details>
+</div>
+</section>
 <section id="toolsim">
 <h3 class="sh">Simulation einer Aktie</h3>
 <p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Eine Simulation, keine Vorhersage. Wähle eine Aktie:</small></p>
@@ -302,6 +364,13 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <div id="tfs"></div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
 <div id="posinfo" hidden></div>
+<details id="riskprof" hidden>
+<summary>Risikoprofil</summary>
+<p><small>Wie stark schwankt diese Aktie?</small></p>
+<div id="srspan" class="pills" role="group" aria-label="Zeitraum"></div>
+<p id="srmsg" role="status" hidden></p>
+<div id="srout" hidden></div>
+</details>
 <form id="goal" hidden style="grid-template-columns:1fr auto auto;margin-top:8px">
 <input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
 <select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
@@ -509,7 +578,8 @@ const createSource=ctx=>{
 <script id="kennzahlen">
 // ---------- Formeln der Analysen ----------
 // Kennt weder Oberfläche noch Kursquelle: Zahlen hinein, Zahlen heraus. So lassen sie sich einzeln testen und in eine andere App übernehmen.
-const Kennzahlen=(()=>{
+// Was der Rechenkern der Simulation schon kann (Tagesrenditen, Varianz, Beta, Risikobeitrag), kommt von dort.
+const Kennzahlen=(S=>{
  const OPEN=570,CLOSE=955;
  // [[Tag, Wert], …] aufsteigend -> Funktion Tag -> letzter bis dahin bekannter Wert, null = noch keiner. Tage aufsteigend abfragen
  function lastKnown(rows){
@@ -542,8 +612,95 @@ const Kennzahlen=(()=>{
   }
   return out;
  }
- return{lastKnown,closeDay,compare};
-})();
+ // Zeitraum: 1y = die letzten 252 Handelstage, 5y = fünf Kalenderjahre wie in der Simulation, max = alles. days aufsteigend
+ const MIN=60,FEW=250;
+ function since(days,span){
+  if(!days.length||span==='max')return days;
+  if(span==='1y')return days.slice(-S.YEAR);
+  const t=days[days.length-1],from=(+t.slice(0,4)-5)+(t.slice(4)==='-02-29'?'-02-28':t.slice(4));
+  return days.filter(d=>d>from);
+ }
+ const vol=a=>Math.sqrt(S.variance(a)*S.YEAR),pick=(r,days)=>new Map(days.filter(d=>r.has(d)).map(d=>[d,r.get(d)]));
+ // Größter Rückgang vom bisherigen Höchststand. rows: [[Tag, Wert]]. now = Abstand zum Höchststand heute, peak = dessen Tag
+ function drawdown(rows){
+  let top=rows[0],worst={value:0,from:rows[0][0],to:rows[0][0]};
+  for(const x of rows){
+   if(x[1]>=top[1])top=x;
+   const v=x[1]/top[1]-1;
+   if(v<worst.value)worst={value:v,from:top[0],to:x[0]};
+  }
+  return{...worst,since:rows[0][0],now:rows[rows.length-1][1]/top[1]-1,peak:top[0]};
+ }
+ // Risikoprofil einer Aktie. total und index: [[Tag, Schlusskurs in Dollar mit Dividenden]]. null = zu wenige Handelstage
+ // Schwankung und Rückgang in Euro, Beta in Dollar. Der größte Rückgang gilt immer für alle Kurse.
+ function stockRisk({total,index,fx,span}){
+  const r=S.returns(total,fx),market=S.returns(index,fx),days=since([...r.keys()].filter(d=>market.has(d)),span);
+  if(days.length<MIN)return null;
+  const rate=lastKnown(fx),euro=total.map(([d,c])=>[d,c*rate(d)]).filter(x=>x[1]>0);
+  return{
+   vol:vol(days.map(d=>r.get(d))),market:vol(days.map(d=>market.get(d))),beta:S.betaOf(pick(S.returns(total),days),S.returns(index),MIN),
+   drop:drawdown(euro),days:days.length,from:days[0],to:days[days.length-1],few:days.length<FEW
+  };
+ }
+ // Risikoprofil eines Depots mit den heutigen Anteilen. assets: [{sym,weight,total}]. Es zählen nur Tage mit Kursen für alle Aktien.
+ // Beta ist der gewichtete Durchschnitt, die Schwankung nicht: Sie kommt aus den gemeinsamen Tagesrenditen, sonst fehlte die Streuung.
+ // short = Aktie, deren späte erste Kurse den Zeitraum verkürzen, sonst null
+ function depotRisk({assets,index,fx,span}){
+  const sum=assets.reduce((n,a)=>n+a.weight,0),weight=assets.map(a=>a.weight/sum),r=assets.map(a=>S.returns(a.total,fx)),market=S.returns(index,fx);
+  const all=[...market.keys()].filter(d=>r.every(x=>x.has(d))),days=since(all,span);
+  if(days.length<MIN)return null;
+  const risk=S.riskShares(r.map(x=>days.map(d=>x.get(d))),weight),dollar=S.returns(index);
+  // Wertverlauf mit täglich gleichen Anteilen
+  let v=1;
+  const path=[[all[0],1],...all.slice(1).map(d=>[d,v*=1+r.reduce((n,x,k)=>n+weight[k]*(Math.exp(x.get(d))-1),0)])];
+  const first=r.map(x=>x.keys().next().value),late=first.indexOf(first.slice().sort()[first.length-1]),want=since([...market.keys()],span)[0];
+  return{
+   vol:risk.vol,share:risk.share,market:vol(days.map(d=>market.get(d))),
+   beta:assets.reduce((n,a,k)=>n+weight[k]*S.betaOf(pick(S.returns(a.total),days),dollar,MIN),0),
+   drop:drawdown(path),days:days.length,from:days[0],to:days[days.length-1],few:days.length<FEW,
+   short:first[late]>want?{sym:assets[late].sym,from:assets[late].total[0][0]}:null
+  };
+ }
+ // Korrelation zweier gleich langer Reihen
+ function correlation(a,b){
+  const m=S.riskShares([a],[1]).vol*S.riskShares([b],[1]).vol,x=a.reduce((n,v)=>n+v,0)/a.length,y=b.reduce((n,v)=>n+v,0)/b.length;
+  let c=0;
+  for(let i=0;i<a.length;i++)c+=(a[i]-x)*(b[i]-y);
+  return Math.max(-1,Math.min(1,c/(a.length-1)*S.YEAR/m));
+ }
+ // Klumpenrisiko mit den heutigen Anteilen, alles in Euro und aus gemeinsamen Handelstagen. {days} allein = weniger als FEW gemeinsame Tage.
+ // count: wirksame Anzahl = (Summe aus Anteil × Volatilität)² ÷ (Depotvolatilität)². pairs: alle Paare, stärkster Gleichlauf zuerst
+ function clusterRisk({assets,index,fx,span}){
+  const sum=assets.reduce((n,a)=>n+a.weight,0),weight=assets.map(a=>a.weight/sum),r=assets.map(a=>S.returns(a.total,fx)),market=S.returns(index,fx);
+  const days=since([...market.keys()].filter(d=>r.every(x=>x.has(d))),span);
+  if(days.length<FEW)return{days:days.length};
+  const rows=r.map(x=>days.map(d=>x.get(d))),risk=S.riskShares(rows,weight),pairs=[];
+  for(let i=0;i<rows.length;i++)for(let k=i+1;k<rows.length;k++)pairs.push({a:assets[i].sym,b:assets[k].sym,value:correlation(rows[i],rows[k])});
+  return{
+   count:Math.pow(rows.reduce((n,x,k)=>n+weight[k]*vol(x),0)/risk.vol,2),pairs:pairs.sort((x,y)=>y.value-x.value),
+   parts:assets.map((a,k)=>({sym:a.sym,weight:weight[k],risk:risk.share[k]})),days:days.length,from:days[0],to:days[days.length-1]
+  };
+ }
+ // Stresstest. assets: [{sym,value,total,beta}], value = heutiger Wert. Entweder {from,to} = Krise von Schlusskurs zu Schlusskurs
+ // oder {move} = angenommene Marktveränderung bei unverändertem Dollar. Alle Ergebnisse in Euro, …Dollar = ohne Wechselkurs.
+ // guess = geschätzt aus Beta × Markt, weil es für die Krise keine Kurse der Aktie gibt. null = Markt oder Wechselkurs fehlen für den Zeitraum
+ function stress({assets,index,fx,from,to,move}){
+  const own=move!==undefined,at=(rows,d)=>{const x=rows.find(y=>y[0]===d);return x?x[1]:0};
+  const change=rows=>{const a=at(rows,from),b=at(rows,to);return a>0&&b>0?b/a-1:null};
+  const market=own?move:change(index),rate=lastKnown(fx),a=own?1:rate(from),b=own?1:rate(to);
+  if(market===null||!(a>0&&b>0))return null;
+  const dollar=b/a-1,euro=v=>(1+v)*(1+dollar)-1,sum=assets.reduce((n,x)=>n+x.value,0);
+  const parts=assets.map(x=>{
+   const real=own?null:change(x.total),v=real===null?Math.max(-1,x.beta*market):real;
+   return{sym:x.sym,value:x.value,change:euro(v),effect:x.value*euro(v),plain:x.value*v,guess:real===null};
+  }).sort((x,y)=>x.effect-y.effect);
+  return{
+   market:euro(market),marketDollar:market,dollar,depot:parts.reduce((n,x)=>n+x.effect,0)/sum,depotDollar:parts.reduce((n,x)=>n+x.plain,0)/sum,
+   effect:parts.reduce((n,x)=>n+x.effect,0),parts
+  };
+ }
+ return{lastKnown,closeDay,compare,since,drawdown,stockRisk,depotRisk,correlation,clusterRisk,stress,MIN,FEW};
+})(Simulation);
 if(typeof module==='object'&&module.exports)module.exports=Kennzahlen;
 </script>
 <script>
@@ -1905,6 +2062,10 @@ function pick(a){
 function setView(v){
  if(view==='home'&&v!=='home')saveHView();
  view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('toolsview').hidden=v!=='tools';$('chartview').hidden=v!=='chart';
+ // Frisch geöffnet darf ein vorher gescheiterter Abruf noch einmal versucht werden
+ if($('drout').hidden)depotKey='';
+ if($('srout').hidden)stockKey='';
+ showDepotRisk();showStockRisk();
  try{scrollTo(0,0)}catch{}
 }
 function openChart(s){
@@ -1931,6 +2092,175 @@ function showTools(){
  group('Watchlist',watch.filter(w=>!own.has(w.sym)).sort((a,b)=>(a.name||a.sym).localeCompare(b.name||b.sym,'de')));
  box.append(Object.assign(document.createElement('small'),{textContent:(box.childNodes.length?'Für andere Aktien':'Noch keine Aktien im Depot oder auf der Watchlist. Für einzelne Aktien')+' oben suchen und beim Chart auf „Simulation“ tippen.'}));
 }
+// ---------- Risikoprofil ----------
+// Formeln in Kennzahlen, Kurse aus dem gemeinsamen Kursspeicher. Der Zeitraum gilt für Aktie und Depot.
+const SPANS=[['1 Jahr','1y'],['5 Jahre','5y'],['Max','max']];
+let riskSpan=load('riskspan','5y'),stockRun=0,stockKey='',depotRun=0,depotKey='';
+if(!SPANS.some(x=>x[1]===riskSpan))riskSpan='5y';
+const srMsg=simNote('srmsg'),drMsg=simNote('drmsg'),clMsg=simNote('clmsg'),stMsg=simNote('stmsg');
+const riskErr=e=>navigator.onLine===false?'Ohne Internet fehlen die Kurse für das Risikoprofil.':e.message||'Das Risikoprofil ließ sich nicht berechnen.';
+// Vier Kennzahlen mit Erklärung. what = „diese Aktie“ oder „dieses Depot“
+function riskHtml(r,what){
+ const n1=v=>simNum(v,1).replace('-','−'),row=(t,v,x)=>`<div class="metric"><span>${t}</span><b>${v}</b><small>${x}</small></div>`,d=r.drop,part=Math.abs(r.beta*10);
+ const beta=n1(r.beta)+' heißt: Fiel der Markt um 10 %, '+(part<.5?'veränderte sich '+what+' im Schnitt kaum.':(r.beta>0?'fiel ':'stieg ')+what+' im Schnitt um etwa '+Math.round(part)+' %.');
+ return(r.few?'<p>Vorläufig: Es gibt erst '+r.days+' gemeinsame Handelstage.</p>':'')
+  +row('Schwankung pro Jahr (Volatilität)',simPc(r.vol),'Typische Schwankung. Der S&amp;P 500 lag im selben Zeitraum bei '+simPc(r.market)+'.')
+  +row('Marktabhängigkeit (Beta)',n1(r.beta),beta)
+  +row('Größter Rückgang',d.value<0?'−'+simPc(-d.value):'0,0 %',d.value<0?'Vom Höchststand am '+deDate(d.from)+' bis zum Tiefpunkt am '+deDate(d.to)+'.':'Seit Beginn der Daten gab es keinen Rückgang.')
+  +row('Abstand zum Höchststand',d.now<0?'−'+simPc(-d.now):'0,0 %',d.now<0?'So weit '+(what==='diese Aktie'?'liegt der Kurs':'läge dieses Depot')+' aktuell unter dem Höchststand vom '+deDate(d.peak)+'.':'Aktuell auf dem Höchststand.')
+  +'<p><small>Schwankung und Marktabhängigkeit: '+deDate(r.from)+' bis '+deDate(r.to)+', '+r.days.toLocaleString('de-DE')+' Handelstage. Rückgang und Höchststand: immer seit '+deDate(d.since)+'. In Euro, Dividenden eingerechnet, die Marktabhängigkeit in Dollar. Alles sind Werte der Vergangenheit und keine Empfehlung zum Kaufen oder Verkaufen.</small></p>';
+}
+function showStockRisk(){
+ const box=$('riskprof'),key=box.open&&view==='chart'&&sym?[sym,riskSpan,runs,nyToday(),navigator.onLine].join('|'):'';
+ box.hidden=!sym||!source.daily;
+ if(!key||key===stockKey)return;
+ stockKey=key;runStockRisk(sym);
+}
+async function runStockRisk(s){
+ const no=++stockRun;
+ $('srout').hidden=true;
+ if(!ready())return srMsg(source.settings.missing);
+ srMsg('Risikoprofil wird berechnet …');
+ try{
+  const d=await priceData([s]),total=d.stocks[s].total;
+  if(no!==stockRun)return;
+  if(!d.index.total.length)throw Error('Die Kurse des S&P 500 zum Vergleich fehlen gerade.');
+  if(!total.length)throw Error('Keine Kursdaten für '+s);
+  if(!simFresh(total))throw Error('Der letzte Schlusskurs ist vom '+deDate(total[total.length-1][0])+'. Das ist für ein Risikoprofil zu alt.');
+  const r=Kennzahlen.stockRisk({total,index:d.index.total,fx:d.fx,span:riskSpan});
+  if(!r)throw Error('Für '+s+' gibt es noch zu wenige Kurse. Nötig sind mindestens '+Kennzahlen.MIN+' Handelstage, also etwa drei Monate.');
+  srMsg('');setHTML($('srout'),riskHtml(r,'diese Aktie'));$('srout').hidden=false;
+ }catch(e){if(no===stockRun)srMsg(riskErr(e))}
+}
+// Positionen, die eine Analyse des Depots benutzen kann, und die Namen der übrigen mit Grund
+function depotPick(d,all){
+ const why=x=>!x.v?'aktueller Kurs fehlt oder ein Split ist offen':!d.stocks[x.sym]||!simFresh(d.stocks[x.sym].total)?'Kursdaten fehlen':Simulation.returns(d.stocks[x.sym].total,d.fx).size<Kennzahlen.FEW?'weniger als '+Kennzahlen.FEW+' Handelstage':'';
+ const used=[],out=[];
+ for(const x of all){const t=why(x);if(t)out.push(x.name+' ('+t+')');else used.push(x)}
+ return{used,out};
+}
+// Neu rechnen, wenn sich Bestand, Zeitraum, Tag oder die auf ganze Prozent gerundeten Anteile ändern
+function showDepotRisk(){
+ $('toolrisk').hidden=$('toolstress').hidden=!source.daily;$('toolcluster').hidden=!source.daily||pos.length<2;
+ if(view!=='tools'||!source.daily)return;
+ const all=progValues(),sum=all.reduce((n,x)=>n+x.v,0)||1,key=[riskSpan,runs,nyToday(),navigator.onLine,...all.map(x=>x.sym+Math.round(x.v/sum*100)+!!x.v)].join('|');
+ if(key===depotKey)return drawStress();
+ depotKey=key;runDepotRisk(all);
+}
+async function runDepotRisk(all){
+ const no=++depotRun,say=t=>{drMsg(t);clMsg(t);stMsg(t)};
+ $('drout').hidden=$('clout').hidden=$('stout').hidden=true;stressData=null;
+ if(!pos.length)return say('Lege zuerst eine Position an.');
+ if(!ready())return say(source.settings.missing);
+ const known=all.filter(x=>x.v>0);
+ if(!known.length)return say('Die aktuellen Kurse fehlen noch.');
+ say('Wird berechnet …');
+ try{
+  const d=await priceData(known.map(x=>x.sym));
+  if(no!==depotRun)return;
+  if(!d.index.total.length)throw Error('Die Kurse des S&P 500 zum Vergleich fehlen gerade.');
+  const {used,out}=depotPick(d,all),left=out.length?'Nicht enthalten: '+out.join(', ')+'.':'';
+  if(!used.length)throw Error('Für keine Position gibt es genug Kurse. '+left);
+  const input={assets:used.map(x=>({sym:x.sym,weight:x.v,total:d.stocks[x.sym].total})),index:d.index.total,fx:d.fx,span:riskSpan},name=x=>used.find(y=>y.sym===x).name;
+  drawDepotRisk(Kennzahlen.depotRisk(input),name,left);
+  if(used.length<2)clMsg('Dafür braucht es mindestens zwei Positionen mit genug Kursen. '+left);
+  else drawCluster(Kennzahlen.clusterRisk(input),name,left);
+  // Beta wie im Risikoprofil der Aktie, immer aus 5 Jahren
+  stressData={left,name,index:d.index.total,fx:d.fx,assets:used.map(x=>{
+   const total=d.stocks[x.sym].total,k=Kennzahlen.stockRisk({total,index:d.index.total,fx:d.fx,span:'5y'});
+   return{sym:x.sym,value:x.v,total,beta:k?k.beta:1};
+  })};
+  drawStress();
+ }catch(e){if(no===depotRun)say(riskErr(e))}
+}
+function drawDepotRisk(r,name,left){
+ if(!r)return drMsg('Es gibt zu wenige Handelstage, an denen alle Positionen Kurse haben.');
+ const box=$('drout'),p=t=>Object.assign(document.createElement('p'),{textContent:t});
+ drMsg('');box.innerHTML=riskHtml(r,'dieses Depot');
+ if(r.short)box.prepend(p('Der Zeitraum ist kürzer, weil es Kurse von '+name(r.short.sym)+' erst ab '+deDate(r.short.from)+' gibt.'));
+ if(left)box.prepend(p(left));
+ box.append(Object.assign(document.createElement('small'),{textContent:'Gerechnet wird, als hätte dein Depot immer die heutigen Anteile gehabt.'}));
+ box.hidden=false;
+}
+// ---------- Klumpenrisiko ----------
+const together=v=>v>=.7?'laufen meist gemeinsam':v>=.4?'laufen teilweise gemeinsam':'weitgehend unabhängig';
+function drawCluster(r,name,left){
+ if(!r.pairs)return clMsg('Nötig sind mindestens '+Kennzahlen.FEW+' Handelstage, an denen alle Positionen Kurse haben. Bisher sind es '+r.days+'. '+left);
+ const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x||''}),whole=x=>Math.round(x*100)+' %',n=r.parts.length,few=Math.round(r.count);
+ clMsg('');
+ $('clleft').hidden=!left;$('clleft').textContent=left;
+ // Laufen Aktien gegeneinander, streuen sie sogar besser als unabhängige
+ $('clmain').textContent='Deine '+n+' Aktien streuen etwa so wie '+(r.count>n+.5?'mehr als '+n:few===1?'eine einzige':few)+(few===1?'.':' unabhängige.');
+ for(const id of ['clpairs','clparts','clall'])$(id).innerHTML='';
+ for(const x of r.pairs.slice(0,3))$('clpairs').append(el('p',name(x.a)+' und '+name(x.b)+': '+together(x.value)));
+ for(const x of [...r.parts].sort((a,b)=>b.risk-a.risk)){
+  const row=el('div'),w=el('i'),k=el('i');
+  row.className='risk';
+  w.style.width=x.weight*100+'%';k.style.width=Math.max(0,Math.min(1,x.risk))*100+'%';
+  row.append(el('div',name(x.sym)),el('small',whole(x.weight)+' des Depots, '+(x.risk<-.005?'senkt das Risiko':whole(Math.max(0,x.risk))+' des Risikos')),w,k);
+  $('clparts').append(row);
+ }
+ const line=(a,b)=>$('clall').append(el('span',a),el('b',b)),num=v=>simNum(v,2).replace('-','−');
+ line('Wirksame Anzahl',simNum(r.count,1));
+ for(const x of r.pairs)line(x.a+' und '+x.b,num(x.value));
+ $('clnote').textContent='Die Zahl je Paar ist der Gleichlauf (Korrelation): 1 heißt immer gemeinsam, 0 unabhängig, −1 immer entgegengesetzt. Ab 0,7 laufen zwei Aktien meist gemeinsam, ab 0,4 teilweise. '
+  +'Wirksame Anzahl = (Summe aus Anteil × Volatilität)² ÷ (Volatilität des Depots)². Risikobeitrag = Anteil × Kovarianz der Aktie mit dem Depot ÷ Varianz des Depots. Ein ETF zählt wie eine einzelne Aktie. '
+  +'Gerechnet in Euro mit '+r.days.toLocaleString('de-DE')+' gemeinsamen Handelstagen vom '+deDate(r.from)+' bis '+deDate(r.to)+'. Alles sind Werte der Vergangenheit und keine Empfehlung zum Kaufen oder Verkaufen.';
+ $('clout').hidden=false;
+}
+// ---------- Stresstest ----------
+// Krisen vom Höchst- zum Tiefststand des S&P 500, jeweils Schlusskurse
+const CRISES={corona:['2020-02-19','2020-03-23'],zins:['2022-01-03','2022-10-12']};
+let stressData=null,stressCase='corona';
+// Läuft bei jedem render() mit, damit Eurobeträge aktuell sind und im Inkognitomodus verschwinden
+function drawStress(){
+ const q=stressData;
+ if(!q)return;
+ const now=new Map(progValues().map(x=>[x.sym,x.v])),own=stressCase==='own',move=+$('stmove').value/100,c=CRISES[stressCase];
+ const assets=q.assets.map(a=>({...a,value:now.get(a.sym)||a.value})),r=Kennzahlen.stress({assets,index:q.index,fx:q.fx,...(own?{move}:{from:c[0],to:c[1]})});
+ $('stout').hidden=!r;
+ if(!r)return stMsg('Für diesen Zeitraum fehlen Kurse des S&P 500. Sie beginnen erst am '+deDate(q.index[0][0])+'.');
+ stMsg('');
+ const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x||''}),pc=v=>{const n=Math.round(v*100);return(n<0?'−':n?'+':'')+Math.abs(n)+' %'};
+ const money=v=>{const n=Math.round(v);return hide?'':' ('+(n<0?'−':n?'+':'')+Math.abs(n).toLocaleString('de-DE')+' €)'};
+ const some=r.parts.some(x=>x.guess),all=r.parts.every(x=>x.guess),res=$('stres'),line=t=>{const p=el('p');p.append(el('b',t));res.append(p)};
+ $('stleft').hidden=!q.left;$('stleft').textContent=q.left;
+ $('stown').hidden=!own;$('stval').textContent=pc(move);
+ res.innerHTML='';
+ line('Dein heutiges Depot: '+pc(r.depot)+money(r.effect)+(all?', geschätzt':some?', zum Teil geschätzt':''));
+ line('S&P 500: '+pc(r.market));
+ const d=Math.round(r.dollar*100);
+ if(!own)res.append(el('p',(d?'Der Dollar '+(d>0?'stieg':'fiel')+' in dieser Zeit um '+Math.abs(d)+' % gegenüber dem Euro. Das ist oben eingerechnet.':'Der Dollar blieb in dieser Zeit gegenüber dem Euro fast gleich.')
+  +' Ohne den Dollar: Depot '+pc(r.depotDollar)+', S&P 500 '+pc(r.marketDollar)+'.'));
+ $('sthint').textContent=own?'Alle Werte sind geschätzt: Marktabhängigkeit (Beta) jeder Aktie mal Marktveränderung. Der Dollar bleibt dabei unverändert. Eine echte Krise verläuft anders.'
+  :'So hätte sich dein heutiges Depot damals entwickelt. Die nächste Krise verläuft anders.'+(some?' „Geschätzt“ heißt: Aus dieser Zeit gibt es keine Kurse der Aktie. Gerechnet wird mit ihrer heutigen Marktabhängigkeit (Beta).':'');
+ const box=$('stparts'),top=Math.max(...r.parts.map(x=>Math.abs(x.effect)))||1;
+ box.innerHTML='';
+ for(const x of r.parts){
+  const row=el('div'),bar=el('i');
+  row.className='risk';bar.className=x.effect<0?'loss':'gain';bar.style.width=Math.abs(x.effect)/top*100+'%';
+  row.append(el('div',q.name(x.sym)),el('small',pc(x.change)+money(x.effect)+(x.guess?', geschätzt':'')),bar);
+  box.append(row);
+ }
+ $('stnote').textContent=(own?'':'Zeitraum: '+deDate(c[0])+' bis '+deDate(c[1])+', vom Höchst- zum Tiefststand des S&P 500. Eine einzelne Aktie kann ihren Tiefpunkt an einem anderen Tag gehabt haben. Veränderung in Euro = (1 + Aktie) × (1 + Dollar) − 1. ')
+  +'Geschätzte Aktien: Beta × Marktveränderung, höchstens −100 %. Beta aus bis zu 5 Jahren: '+q.assets.map(a=>a.sym+' '+simNum(a.beta,2).replace('-','−')).join(', ')+'. '
+  +'Der S&P 500 ist ein ETF, Dividenden sind bei allen Kursen eingerechnet. Unternehmen verändern sich: Eine Aktie, die damals klein und riskant war, kann heute anders reagieren. Die Finanzkrise 2008 fehlt, weil die Kurse erst 2016 beginnen. Keine Empfehlung zum Kaufen oder Verkaufen.';
+}
+const STRESS=[['Corona-Crash 2020','corona'],['Zinsschock 2022','zins'],['Eigenes Szenario','own']];
+simPick('stpick',STRESS,stressCase,v=>{
+ stressCase=v;
+ [...$('stpick').children].forEach((b,i)=>b.setAttribute('aria-pressed',STRESS[i][1]===v));
+ drawStress();
+});
+$('stmove').oninput=drawStress;
+const SPANBOX=['srspan','drspan','clspan'];
+const setSpan=v=>{
+ riskSpan=v;save('riskspan',v);
+ for(const id of SPANBOX)[...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',SPANS[i][1]===v));
+ showStockRisk();showDepotRisk();
+};
+for(const id of SPANBOX)simPick(id,SPANS,riskSpan,setSpan);
+$('riskprof').ontoggle=()=>{stockKey='';showStockRisk()};
 function goBack(){if(view==='chart')saveView();if(backTo==='tools')showTools();setView(backTo);backTo='home'}
 // In der Aktienansicht ist höchstens eines der Formulare für Kauf, Verkauf, Bearbeiten und Dividende offen
 const FORMS=['qform','sform','eform','dform'];
@@ -2081,6 +2411,7 @@ function render(){
  showSplits();
  drawSim();
  drawProg();
+ showDepotRisk();showStockRisk();
  checkBuy();
 }
 

@@ -1,6 +1,6 @@
 // Rechenkern der Monte-Carlo-Simulation. Kennt weder Oberfläche noch Kursquelle: Zahlen hinein, Zahlen heraus.
 // Läuft als normales Skript, als Web Worker (Berechnung im Hintergrund) und in Node (Tests).
-// Bei jeder Änderung einen neuen Dateinamen vergeben (simulation-4.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
+// Bei jeder Änderung einen neuen Dateinamen vergeben (simulation-5.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
 // Nur Schreibweisen bis Chromium 66, siehe start-1.js. Im Worker fehlen die Ergänzungen aus start-1.js.
 //
 // Methode (angelehnt an die gefilterte historische Simulation):
@@ -49,10 +49,11 @@ const Simulation=(()=>{
   for(const x of a)v=LAMBDA*v+(1-LAMBDA)*(x-m)*(x-m);
   return v;
  }
- function betaOf(stock,index){
+ // Beta aus gemeinsamen Tagen. null = weniger als min Tage
+ function betaOf(stock,index,min=MIN_DAYS){
   const x=[],y=[];
   for(const [d,r] of stock)if(index.has(d)){x.push(index.get(d));y.push(r)}
-  if(x.length<MIN_DAYS)return null;
+  if(x.length<min)return null;
   const mx=mean(x),my=mean(y);
   let c=0,v=0;
   for(let i=0;i<x.length;i++){c+=(x[i]-mx)*(y[i]-my);v+=(x[i]-mx)*(x[i]-mx)}
@@ -150,7 +151,8 @@ const Simulation=(()=>{
  }
  // Reicht die Historie einer Aktie für die Simulation?
  const enough=(total,fx)=>returns(total,fx).size>=MIN_DAYS;
- return{run,reach,enough,riskShares,HORIZONS,MIN_DAYS,FEW_DAYS,PATHS,varianceOver,random};
+ // returns, variance, betaOf und riskShares benutzen auch die Analysen in index.html
+ return{run,reach,enough,returns,variance,betaOf,riskShares,YEAR,HORIZONS,MIN_DAYS,FEW_DAYS,PATHS,varianceOver,random};
 })();
 if(typeof module==='object'&&module.exports)module.exports=Simulation;
 else if(typeof document==='undefined'&&typeof importScripts==='function')onmessage=e=>{

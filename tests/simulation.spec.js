@@ -1,5 +1,5 @@
 const {test,expect,FIRESTORE,stored,local,openPosition,download,appHtml,SOURCE}=require('./helpers');
-const Simulation=require('../simulation-3.js'),{world,tradingDays,normal}=require('./kurse');
+const Simulation=require('../simulation-4.js'),{world,tradingDays,normal}=require('./kurse');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:120},MSFT={sym:'MSFT',name:'Microsoft Corporation'};
 const input=(w,o={})=>({assets:[{sym:'AAPL',weight:1,total:w.total,price:w.price}],index:w.index,fx:w.fx,rf:.032,erp:.045,scenario:'mid',...o});
 const flatFx=w=>w.fx.map(([d])=>[d,.9]);
