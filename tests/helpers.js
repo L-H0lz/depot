@@ -199,6 +199,13 @@ function recordClicks(){
  addEventListener('scroll',()=>add('gerollt '+Math.round(scrollY)),true);
  new PerformanceObserver(l=>l.getEntries().forEach(e=>add('verrutscht seit '+Math.round(e.startTime)+': '+e.sources.map(s=>(s.node?name(s.node):'?')+' '+Math.round(s.previousRect.y)+'>'+Math.round(s.currentRect.y)).join(', ')))).observe({type:'layout-shift',buffered:true});
 }
+// Diese Tests klicken mit der Maus: Schon beim Drücken verliert ein Feld den Fokus, die Bildschirmtastatur schließt sich, die Seite
+// verrutscht, und das Loslassen trifft etwas anderes. Deshalb öffnen die Felder hier keine Tastatur. Die prüfen app.spec.js und alt.spec.js
+// in tests-android/ mit echten Fingertipps. Abschalten im System hält nicht: Android schaltet sie von selbst wieder ein
+function noKeyboard(){
+ const quiet=()=>document.querySelectorAll('input:not([inputmode=none]),textarea:not([inputmode=none])').forEach(e=>e.setAttribute('inputmode','none'));
+ new MutationObserver(quiet).observe(document,{childList:true,subtree:true});
+}
 // Eine offene Rückfrage liegt über dem Anmelde-Fenster und muss zuerst beantwortet werden
 const skipSignin=page=>page.addLocatorHandler(page.locator('body:not(:has(#ask:not([hidden]))) #signskip'),b=>b.click());
 const test=base.test.extend({
@@ -225,7 +232,7 @@ const test=base.test.extend({
    if(!app)contexts.push(context);
    if(native)await context.addInitScript(fakePhone,native===true?{}:native);
    const page=app||await context.newPage();
-   if(app){inApp=app;await app.addInitScript(recordClicks)}
+   if(app){inApp=app;await app.addInitScript(recordClicks);await app.addInitScript(noKeyboard)}
    if(!signin)await skipSignin(page);
    await simulate(context,page,{accounts,problems,source,market:m});
    await(app?page.reload():page.goto('/index.html'));
