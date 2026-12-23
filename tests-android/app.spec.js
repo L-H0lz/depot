@@ -279,9 +279,13 @@ test('Beim Öffnen erscheint das Anmelde-Fenster, nach der Anmeldung nicht mehr'
  await expect(page.locator('#signin')).toBeHidden();
  await expect(page.locator('#acctstate')).toContainText('Abgeglichen um');
  await page.waitForTimeout(6000);
- page=await open({signin:true});
- await expect(page.locator('#acctmail')).toContainText('fenster@example.com');
- await expect(page.locator('#signin')).toBeHidden();
+ // Ohne Internet neu starten: Das echte Firebase kennt das Testkonto nicht und würde es sonst abmelden
+ await sh('svc wifi disable');await sh('svc data disable');
+ try{
+  page=await open({signin:true});
+  await expect(page.locator('#acctmail')).toContainText('fenster@example.com');
+  await expect(page.locator('#signin')).toBeHidden();
+ }finally{await sh('svc wifi enable');await sh('svc data enable')}
  expect(problems).toEqual([]);
  await sh(`pm clear ${PKG}`);
 });

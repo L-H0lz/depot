@@ -210,7 +210,8 @@ const test=base.test.extend({
   const accounts=new Map(),contexts=[],problems=[];
   let free=!!phone;
   await use(async({storage={},source,keys=source?null:KEYS,market:m=market(),serviceWorkers='block',native,signin}={})=>{
-   const app=free&&await openPhone(phone);free=false;
+   // Eine andere Kursquelle lässt sich nur auf der Webseite einsetzen, nicht in der fertig gebauten App: dann ein Browser
+   const app=free&&!source&&await openPhone(phone);if(app)free=false;
    const context=app?app.context():await browser.newContext({serviceWorkers});
    if(!app)contexts.push(context);
    if(native)await context.addInitScript(fakePhone,native===true?{}:native);
