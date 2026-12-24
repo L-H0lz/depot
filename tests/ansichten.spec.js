@@ -14,7 +14,7 @@ test('Depot sortieren, auch nach einem Neustart',async({device})=>{
   await expect.poll(()=>order(page,'#list')).toEqual(want);
  }
  await page.reload();
- await expect(page.locator('#sort [aria-pressed=true]')).toHaveText('Position');
+ await expect(page.locator('#sort [aria-pressed=true]')).toHaveText('A–Z');
  await expect.poll(()=>order(page,'#list')).toEqual(['Apple','Microsoft','Tesla']);
 });
 
