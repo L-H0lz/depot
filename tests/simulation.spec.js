@@ -1,4 +1,4 @@
-const {test,expect,HOME,NEU,FIRESTORE,stored,local,openPosition,download,appHtml,SOURCE}=require('./helpers');
+const {test,expect,FIRESTORE,stored,local,openPosition,download,appHtml,SOURCE}=require('./helpers');
 const Simulation=require('../simulation-4.js'),{world,tradingDays,normal}=require('./kurse');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80,target:120},MSFT={sym:'MSFT',name:'Microsoft Corporation'};
 const input=(w,o={})=>({assets:[{sym:'AAPL',weight:1,total:w.total,price:w.price}],index:w.index,fx:w.fx,rf:.032,erp:.045,scenario:'mid',...o});
@@ -357,10 +357,10 @@ test('Beide Achsen des Fächers lassen sich zoomen, ein neuer Kurs behält den Z
  await drag(page,[b.x+b.width*.6,b.y+b.height-12],[b.x+b.width*.2,b.y+b.height-12]);
  const zoomed=await zoomState(page,'progView');
  expect(Math.abs(zoomed.width-z.width)).toBeGreaterThan(5);
- // Die Fläche des Fächers ist auch zu sehen, wenn der bisherige Verlauf aus dem Bild ist: grüner (neue Fassung: blauer) Punkt nahe dem rechten Rand
+ // Die Fläche des Fächers ist auch zu sehen, wenn der bisherige Verlauf aus dem Bild ist: blauer Punkt nahe dem rechten Rand
  expect(await page.evaluate(()=>progView.chart.timeScale().getVisibleLogicalRange().from)).toBeGreaterThan(130);
- const green=()=>page.evaluate(c=>{const s=progView.chart.takeScreenshot(),k=s.width/document.getElementById('progchart').clientWidth,d=s.getContext('2d').getImageData(Math.round(s.width-(progView.chart.priceScale('right').width()+12)*k),0,1,s.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+c]>d[i]+12)n++;return n/s.height},NEU?2:1);
- expect(await green()).toBeGreaterThan(.2);
+ const blue=()=>page.evaluate(()=>{const s=progView.chart.takeScreenshot(),k=s.width/document.getElementById('progchart').clientWidth,d=s.getContext('2d').getImageData(Math.round(s.width-(progView.chart.priceScale('right').width()+12)*k),0,1,s.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+2]>d[i]+12)n++;return n/s.height});
+ expect(await blue()).toBeGreaterThan(.2);
  // Neuer Kurs zeichnet neu, der Ausschnitt bleibt
  const drawn=await page.evaluate(()=>progDrawn);
  page.push('AAPL',201);
@@ -383,7 +383,7 @@ test('Fächer am Handy: Achse mit dem Finger zoomen, senkrechtes Wischen scrollt
  const context=await browser.newContext({baseURL:info.project.use.baseURL,viewport:{width:360,height:640},hasTouch:true,isMobile:true,serviceWorkers:'block'}),page=await context.newPage(),m=two();
  const {simulate,KEYS}=require('./helpers');
  await simulate(context,page,{accounts:new Map(),problems:[],market:m});
- await page.goto(HOME);
+ await page.goto('/index.html');
  await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{keys:KEYS,pos:[AAPL,MS]});
  await page.reload();
  await openPosition(page,'Apple');
@@ -472,15 +472,15 @@ test('Kaufvorschau in „Nachkauf erfassen“, inkognito ohne Eurobeträge',asyn
  expect(t).toContain(span(mixed(m,1000,1000).ends[3]));expect(t).toContain(span(mixed(m,1000,3000).ends[3]));
  expect(t).toContain('Anteil dieser Aktie am Depot 50 % 75 %');
  expect(t).toContain('€');
- // In der neuen Fassung liegt das Formular als Fenster über der Seite: schließen, umschalten, wieder öffnen; die Eingabe bleibt stehen
- if(NEU)await page.locator('#sheetx').click();
+ // Das Formular liegt als Fenster über der Seite: schließen, umschalten, wieder öffnen; die Eingabe bleibt stehen
+ await page.locator('#sheetx').click();
  await page.locator('#eyebtn2').click();
- if(NEU)await page.locator('#actPos').click();
+ await page.locator('#actPos').click();
  await buyDone(page);
  await expect(page.locator('#buybox')).not.toContainText('€');
  await expect(buyInfo(page)).toContainText('75 %');
  // Formular zu: Vorschau weg
- await page.locator(NEU?'#sheetx':'#actPos').click();
+ await page.locator('#sheetx').click();
  await expect(page.locator('#buybox')).toBeHidden();
 });
 

@@ -1,8 +1,8 @@
 {
- "name": "Depot (neues Design)",
- "short_name": "Depot neu",
- "start_url": "./",
- "scope": "./",
+ "name": "Depot",
+ "short_name": "Depot",
+ "start_url": "../",
+ "scope": "../",
  "display": "standalone",
  "background_color": "#000000",
  "theme_color": "#000000",

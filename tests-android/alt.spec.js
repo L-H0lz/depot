@@ -231,6 +231,18 @@ test('startet vollständig, alle Hauptknöpfe reagieren auf Fingertipps',async()
  await expect.poll(front).toBe(false);
  expect(p.errors).toEqual([]);
 });
+test('Dunkel ohne eigene Wahl wie bisher, Hell lässt sich festlegen und bleibt nach dem Neustart',async()=>{
+ let p=await open();
+ const dark=()=>p.run(()=>document.documentElement.classList.contains('dark')+' '+getComputedStyle(document.body).backgroundColor);
+ expect(await dark()).toBe('true rgb(0, 0, 0)');
+ await p.tap('#farbe button:nth-child(2)');
+ await expect.poll(dark).toBe('false rgb(237, 240, 243)');
+ await sleep(6000);
+ p=await open();
+ expect(await dark()).toBe('false rgb(237, 240, 243)');
+ await shot('alt-hell');
+ expect(p.errors).toEqual([]);
+});
 test('Ganzer Ablauf: Zugang, Position, Konto, Neustart, Chart, Verkauf, Dividende, Watchlist, Sicherung',async()=>{
  const services={accounts:new Map(),problems:[]};
  let p=await openSimulated(services);

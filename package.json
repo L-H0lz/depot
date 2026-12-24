@@ -4,9 +4,7 @@
   "description": "Android-App (Capacitor) und automatische Tests. Die Web-App selbst braucht keine Pakete.",
   "scripts": {
     "test": "firebase emulators:exec --only firestore --project demo-depot \"playwright test\"",
-    "test:neu": "FASSUNG=neu firebase emulators:exec --only firestore --project demo-depot \"playwright test\"",
     "test:app": "playwright test app.spec zahlen.spec offline.spec",
-    "neu": "node scripts/neu.js",
     "app:www": "node scripts/www.js",
     "app:sync": "node scripts/www.js && cap sync android",
     "test:android": "firebase emulators:exec --only firestore --project demo-depot \"playwright test -c tests-android/playwright.config.js\"",

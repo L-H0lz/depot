@@ -10,7 +10,6 @@ Nötig sind Node 22 und Java 21.
 npm ci
 npx playwright install chromium   # einmalig
 npm test                          # alles
-npm run test:neu                  # alles noch einmal für die neue Fassung unter neu/
 npm run test:app                  # nur App, Zahleneingabe und Offline-Start, ohne Java
 npm run test:android              # gebaute App in einem laufenden Android-Emulator (tests-android/)
 npm run test:android-alt          # dasselbe auf Android 9 mit dem Browser-Teil von 2018, den Playwright nicht steuern kann
@@ -18,10 +17,6 @@ npm run test:android-alt          # dasselbe auf Android 9 mit dem Browser-Teil 
 
 Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Regeln muss der Emulator laufen:
 `npx firebase emulators:exec --only firestore --project demo-depot "npx playwright test sync.spec"`
-
-## Zwei Fassungen der Web-App
-
-Zum Vergleich steht unter `neu/` dieselbe App in einem neuen Design. Sie wird aus `index.html` (Logik) und `scripts/neu/` (Aufbau, Aussehen, Bewegung) gebaut. Nach jeder Änderung an `index.html`, `sw.js` oder `scripts/neu/`: `npm run neu` ausführen und `neu/` mit einchecken, sonst schlägt `neu.spec.js` fehl. `FASSUNG=neu` lässt alle Tests gegen die neue Fassung laufen, auf GitHub laufen beide.
 
 ## Dateien
 
@@ -37,8 +32,8 @@ Zum Vergleich steht unter `neu/` dieselbe App in einem neuen Design. Sie wird au
 | `datenverlust.spec.js` | Mehrere Tabs und Geräte, voller Speicher, beschädigte Einträge |
 | `sicherung.spec.js` | Datensicherung: Datei speichern, prüfen und wiederherstellen |
 | `handy.spec.js` | Handy-App: Zurück-Taste, Dateien speichern, Rückkehr aus dem Hintergrund (Handy-Seite nachgebaut) |
+| `design.spec.js` | Fenster zum Wegziehen, Diagrammränder, Hell und Dunkel, großer Bildschirm, Börsentage, Weiterleitung von `/neu/` |
 | `ansichten.spec.js` | Sortierung, Charts, Watchlist, Logos, Passwort vergessen, Abmelden |
-| `neu.spec.js` | Neue Fassung: aktuell gebaut, verträgt sich mit der jetzigen, Fenster zum Wegziehen, hell und dunkel, großer Bildschirm |
 | `alte-browser.spec.js` | Schreibweisen und Funktionen für alte Browser (ab Chromium 66), Meldung bei gescheitertem Start |
 | `simulation.spec.js` | Simulation: Rechenkern gegen bekannte Ergebnisse, Anzeige, Depotprognose mit Risikobeitrag, Kaufvorschau, Zoom, Bereich „Analysen“, eigene Werte im Konto und in der Sicherung |
 | `vergleich.spec.js` | Marktvergleich mit dem S&P 500 und der gemeinsame Speicher für Tageskurse |

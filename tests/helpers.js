@@ -44,7 +44,7 @@ async function stored(uid,sub){
 function alpaca(url,headers,m){
  if(headers['apca-api-key-id']!==KEYS.key||headers['apca-api-secret-key']!==KEYS.secret)return[401,{message:'forbidden'}];
  const p=url.pathname,list=()=>url.searchParams.get('symbols').split(',');
- if(p==='/v2/clock')return[200,{is_open:true,next_open:'2030-01-02T14:30:00Z',next_close:'2030-01-02T21:00:00Z'}];
+ if(p==='/v2/clock')return[200,m.clock||{is_open:true,next_open:'2030-01-02T14:30:00Z',next_close:'2030-01-02T21:00:00Z'}];
  if(p==='/v2/assets')return[200,Object.entries(m.stocks).map(([symbol,s])=>({symbol,name:s.name,tradable:true,exchange:'NASDAQ'}))];
  if(p.startsWith('/v2/assets/')){const s=m.stocks[p.slice(11)];return s?[200,{name:s.name}]:[404,{message:'asset not found'}]}
  // Splits: market.splits=[{symbol,old_rate,new_rate,ex_date}], market.splitStatus=403 lehnt die Abfrage ab
@@ -72,9 +72,7 @@ function alpaca(url,headers,m){
 
 // Startseite mit einer anderen Kursquelle: Nur der Skriptblock „quelle“ wird ersetzt, alles andere bleibt die echte App.
 const SOURCE=/<script id="quelle">[\s\S]*?<\/script>/;
-// FASSUNG=neu prüft mit denselben Tests die neue Fassung unter /neu/ (siehe scripts/neu.js)
-const NEU=process.env.FASSUNG==='neu',FILE=NEU?'neu/index.html':'index.html',HOME='/'+FILE;
-const appHtml=()=>fs.readFileSync(path.join(__dirname,'..',FILE),'utf8');
+const appHtml=()=>fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 function withSource(createSource){
  const html=appHtml();
  if(!SOURCE.test(html))throw Error('Skriptblock „quelle“ fehlt in index.html');
@@ -121,7 +119,7 @@ function identity(url,body,accounts){
 // Nachgebaute Handy-Seite: läuft in der Seite vor den Skripten der App und stellt bereit, was Capacitor dort einsetzt.
 // phone.calls = Aufrufe an das Handy, phone.back() = Zurück-Taste, phone.pick/phone.fail steuern den Speicherdialog
 function fakePhone(opt){
- const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),pause:()=>on['App.pause'](),resume:()=>on['App.resume'](),...opt};
+ const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),pause:()=>on['App.pause'](),resume:()=>on['App.resume'](),night:false,turn:dark=>{phone.night=dark;on['Farbe.changed']({dark})},...opt};
  let name;
  window.Capacitor={
   isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},
@@ -131,7 +129,8 @@ function fakePhone(opt){
    switch(p+'.'+m){
     case 'Datei.pick':name=a.name;return{picked:phone.pick};
     case 'Datei.write':if(phone.fail)throw Error('Speicher voll');phone.files[name]=a.text;return;
-    case 'App.minimizeApp':return;
+    case 'App.minimizeApp':case 'SystemBars.setStyle':return;
+    case 'Farbe.set':phone.color=a.mode;return{dark:phone.night};
    }
    throw Error('Unbekannter Aufruf an das Handy: '+p+'.'+m);
   }
@@ -157,7 +156,7 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
   if(!res){problems.push('Nicht nachgebauter Abruf: '+req.method()+' '+url.origin+url.pathname);return route.abort()}
   return route.fulfill({status:res[0],json:res[1],headers:CORS});
  });
- if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname===HOME,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
+ if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname==='/index.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
  // Live-Kurse: bestätigt Anmeldung und Aktien und bleibt danach still. page.push(kurs) schickt einen Kurs.
  let socket,trades=new Set();
  await context.routeWebSocket(/.*/,ws=>{
@@ -237,7 +236,7 @@ const test=base.test.extend({
    if(app){inApp=app;await app.addInitScript(recordClicks);await app.addInitScript(noKeyboard)}
    if(!signin)await skipSignin(page);
    await simulate(context,page,{accounts,problems,source,market:m});
-   await(app?page.reload():page.goto(HOME));
+   await(app?page.reload():page.goto('/index.html'));
    if(keys||Object.keys(storage).length){
     await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{...(keys&&{keys}),...storage});
     await page.reload();
@@ -275,4 +274,4 @@ async function download(page,button){
  return{name:d.suggestedFilename(),text:fs.readFileSync(await d.path(),'utf8')};
 }
 
-module.exports={NEU,FILE,HOME,skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};
+module.exports={skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};

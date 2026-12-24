@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Die App ist immer dunkel, deshalb auch Dialoge und Datumsauswahl -->
-    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar" />
+    <!-- Hell oder dunkel nach FarbePlugin, auch für Dialoge und Datumsauswahl -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar" />
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
         <item name="android:background">@null</item>
     </style>
 

@@ -1,8 +1,8 @@
 // Die App muss ab Chromium 66 laufen (Android 9, dessen Browser nie aktualisiert wurde). Version 1.0.14 startete dort wegen eines einzigen ||= nicht.
 const fs=require('fs'),path=require('path'),acorn=require('acorn');
-const {test,expect,HOME,FILE,appHtml,openPosition}=require('./helpers');
+const {test,expect,appHtml,openPosition}=require('./helpers');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-const html=appHtml(),files=[...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(m=>m[1].replace(/^\.\.\//,''));
+const html=appHtml(),files=[...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(m=>m[1]);
 const inline=[...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 
 test('Alle Skripte sind für alte Browser lesbar',()=>{
@@ -13,7 +13,7 @@ test('Alle Skripte sind für alte Browser lesbar',()=>{
  expect(files[0]).toMatch(/^start-\d+\.js$/);
  check(files[0],read(files[0]),5);
  for(const f of files.slice(1))check(f,read(f),2019);
- inline.forEach((code,i)=>check(FILE+', Skript '+(i+1),code,2019));
+ inline.forEach((code,i)=>check('index.html, Skript '+(i+1),code,2019));
 });
 
 test('Keine Funktionen, die alte Browser nicht kennen und start-N.js nicht nachrüstet',()=>{
@@ -45,8 +45,8 @@ test('Läuft auch ohne die Funktionen, die in Chromium 66 fehlen',async({device}
 test('Scheitert der Start, erscheint eine Erklärung statt einer Seite ohne Funktion',async({browser})=>{
  for(const [userAgent,want] of [['Mozilla/5.0 (Linux; Android 9; SM-G950F) AppleWebKit/537.36 Chrome/60.0.3112.107 Mobile Safari/537.36','Android 9, Chromium 60'],[undefined,'Browser zu alt']]){
   const context=await browser.newContext({userAgent,serviceWorkers:'block'}),page=await context.newPage();
-  await page.route('**/*',r=>new URL(r.request().url()).pathname===HOME?r.fulfill({contentType:'text/html; charset=utf-8',body:html.replace('let pos=read(','let pos=@read(')}):new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
-  await page.goto(HOME);
+  await page.route('**/*',r=>new URL(r.request().url()).pathname==='/index.html'?r.fulfill({contentType:'text/html; charset=utf-8',body:html.replace('let pos=read(','let pos=@read(')}):new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  await page.goto('/index.html');
   await expect(page.locator('#startfail')).toContainText('Depot konnte nicht starten');
   await expect(page.locator('#startfail')).toContainText(want);
   await expect(page.locator('#startfail a')).toHaveCount(userAgent?2:0);

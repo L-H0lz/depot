@@ -1,10 +1,9 @@
 // Offline-Start (sw.js) und zuletzt gespeicherte Kurse
-const {test:base,expect,local,NEU,FILE}=require('./helpers');
+const {test:base,expect,local}=require('./helpers');
 const http=require('http'),fs=require('fs'),path=require('path'),{createHash}=require('crypto');
 const ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
-const DIR=NEU?'neu/':'';
-const LIB=read(FILE).match(/<script src="(?:\.\.\/)?(lightweight[^"]+)"/)[1];
-const version=n=>read(FILE).replace('<title>Depot</title>',`<title>V${n}</title>`);
+const LIB=read('index.html').match(/<script src="(lightweight[^"]+)"/)[1];
+const version=n=>read('index.html').replace('<title>Depot</title>',`<title>V${n}</title>`);
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80};
 
@@ -13,7 +12,7 @@ const test=base.extend({
  site:async({browser},use)=>{
   const site={files:{},delay:0,status:0,redirect:''};
   const server=http.createServer((req,res)=>setTimeout(()=>{
-   const f=req.url.split('?')[0].replace('/depot/','').replace(/(^|\/)$/,'$1index.html'),file=path.join(ROOT,f);
+   const f=req.url.split('?')[0].replace('/depot/','')||'index.html',file=path.join(ROOT,f);
    if(site.redirect){res.writeHead(301,{location:site.redirect});return res.end()}
    if(site.status){res.writeHead(site.status);return res.end()}
    const body=site.files[f]??(fs.existsSync(file)?fs.readFileSync(file):null);
@@ -25,7 +24,7 @@ const test=base.extend({
   const listen=port=>new Promise(ok=>server.listen(port,'127.0.0.1',ok));
   await listen(0);
   const port=server.address().port,context=await browser.newContext();
-  site.url=`http://127.0.0.1:${port}/depot/${NEU?'neu/':''}`;
+  site.url=`http://127.0.0.1:${port}/depot/`;
   site.stop=()=>new Promise(ok=>{server.close(ok);server.closeAllConnections()});
   site.start=()=>listen(port);
   // Kein context.route: Es schaltet den Browser-Cache ab, und genau der darf neue Versionen nicht aufhalten
@@ -45,7 +44,7 @@ const test=base.extend({
    await then?.(page);
    await page.close();
   };
-  site.install=async v=>{site.files[FILE]=version(v);await site.expectVersion(v,p=>p.evaluate(()=>navigator.serviceWorker.ready.then(()=>{})))};
+  site.install=async v=>{site.files['index.html']=version(v);await site.expectVersion(v,p=>p.evaluate(()=>navigator.serviceWorker.ready.then(()=>{})))};
   await use(site);
   await context.close();
   if(server.listening)await site.stop();
@@ -61,14 +60,14 @@ const keeps=v=>page=>expect.poll(async()=>Object.values(await cached(page)).some
 
 test('Jede neue Version kommt sofort an und startet danach auch offline',async({site})=>{
  await site.install(1);
- for(const v of [2,3]){site.files[FILE]=version(v);await site.expectVersion(v,keeps(v))}
+ for(const v of [2,3]){site.files['index.html']=version(v);await site.expectVersion(v,keeps(v))}
  await site.stop();
  await site.expectVersion(3);
 });
 
 test('Langsames Netz: erst die gespeicherte Version, beim nächsten Start die neue',async({site})=>{
  await site.install(1);
- site.files[FILE]=version(2);site.delay=6000;
+ site.files['index.html']=version(2);site.delay=6000;
  await site.expectVersion(1,keeps(2));
  site.delay=0;
  await site.stop();
@@ -83,7 +82,7 @@ test('Serverfehler: die gespeicherte Version startet',async({site})=>{
 
 test('Startseite und Chart-Bibliothek wechseln nur gemeinsam',async({site})=>{
  await site.install(1);
- site.files[FILE]=version(2).replace(LIB,'neue-bibliothek.js');
+ site.files['index.html']=version(2).replace(LIB,'neue-bibliothek.js');
  // Die neue Bibliothek fehlt noch auf dem Server: offline bleibt der alte, vollständige Stand
  await site.expectVersion(2,null,'LightweightCharts');
  await site.stop();await site.expectVersion(1);await site.start();
@@ -96,16 +95,16 @@ test('Im Cache liegen nur Dateien der App und keine Schlüssel',async({site})=>{
  await site.install(1);
  await site.expectVersion(1,async page=>{
   const c=await cached(page);
-  expect(Object.keys(c).map(u=>u.split('/depot/')[1]).sort()).toEqual([DIR,LIB,'start-1.js','handy-2.js','simulation-4.js','icon-180.png','icon-192.png','icon-512.png',DIR+'manifest.webmanifest',...(NEU?[]:['inter-tight-5.woff2'])].sort());
+  expect(Object.keys(c).map(u=>u.replace(site.url,'')).sort()).toEqual(['',LIB,'start-1.js','handy-3.js','simulation-4.js','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].sort());
   expect(JSON.stringify(c)).not.toContain('GEHEIM');
  });
 });
 
 test('Ein geänderter Service Worker löst den alten ab',async({site})=>{
  await site.install(1);
- const next=read(DIR+'sw.js').replace(/depot-(app|neu)-\d+/,'depot-$1-neu');
- site.files[DIR+'sw.js']=next;
- await site.expectVersion(1,page=>expect.poll(()=>page.evaluate(()=>caches.keys())).toEqual([NEU?'depot-neu-neu':'depot-app-neu']));
+ const next=read('sw.js').replace(/depot-app-\d+/,'depot-app-neu');
+ site.files['sw.js']=next;
+ await site.expectVersion(1,page=>expect.poll(()=>page.evaluate(()=>caches.keys())).toEqual(['depot-app-neu']));
 });
 
 test('Eine Weiterleitung auf eine andere Domain wird befolgt',async({site})=>{
