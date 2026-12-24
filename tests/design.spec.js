@@ -44,9 +44,10 @@ test('Fenster: folgt dem Finger, federt zurück, schließt bei weitem Zug und be
   await page.waitForTimeout(600);
   expect(await page.evaluate(()=>scrollY)).toBe(y0);
   await expect(form).toBeVisible();
-  // Der Emulator führt den Wisch manchmal stockend aus. Deshalb das wirkliche Tempo messen und nur dann wiederholen
+  // Der Emulator hebt den Finger oft erst 80 bis 130 ms nach der letzten Bewegung. Das ist kein Schwung, und das Fenster federt zu Recht zurück.
+  // Deshalb das wirkliche Tempo messen und nur dann wiederholen
   await page.evaluate(()=>{window.trail=[];for(const t of ['pointerdown','pointermove','pointerup'])document.querySelector('#sheet .grab').addEventListener(t,e=>trail.push([t,e.timeStamp,e.clientY]))});
-  for(let n=1;n<=5;n++){
+  for(let n=1;n<=15;n++){
    await page.evaluate(()=>{trail.length=0});
    await wipe(g.y+20,g.y+110,80);
    await expect.poll(()=>page.evaluate(()=>trail.some(x=>x[0]==='pointerup'))).toBe(true);
@@ -54,8 +55,7 @@ test('Fenster: folgt dem Finger, federt zurück, schließt bei weitem Zug und be
    const speed=up-last[1]>80||last===old?0:(last[2]-old[2])/(last[1]-old[1])*1e3;
    console.log('Wisch '+n+': '+Math.round(speed)+' Punkte je Sekunde, '+JSON.stringify(t.map(x=>[x[0].slice(7),Math.round(x[1]-t[0][1]),Math.round(x[2]-t[0][2])])));
    if(speed>700)break;
-   await page.waitForTimeout(800);
-   if(await form.isHidden())break;
+   expect(await rest(page)).toBe(Math.round(g.y));await expect(form).toBeVisible();
   }
  }else{await pull(page,70,60,4);await page.mouse.up()}
  await expect(form).toBeHidden();await expect(page.locator('#sheet')).toBeHidden();
