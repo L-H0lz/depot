@@ -3187,7 +3187,7 @@ handy.onBack(()=>{
 });
 $('wsort').onchange=e=>{wsortBy=e.target.value;save('wsort',wsortBy);render()};
 // Spaltenköpfe sortieren die Positionen
-for(const [t,v] of [['Position','name'],['Heute','heute'],['Gewinn','gewinn'],['Wert','wert']]){
+for(const [t,v] of [['A–Z','name'],['Heute','heute'],['Gewinn','gewinn'],['Wert','wert']]){
  const b=document.createElement('button');
  b.type='button';b.textContent=t;b.value=v;b.setAttribute('aria-pressed',v===sortBy);
  b.onclick=()=>{sortBy=v;save('sort',v);$('sort').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
