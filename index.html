@@ -3936,32 +3936,33 @@ addEventListener('pointerdown',()=>document.documentElement.classList.remove('ke
 for(const o of overs.filter(x=>DISMISS[x.id])){
  const grab=o.el.querySelector('.grab'),inner=o.el.querySelector('.inner');
  let h=1,start=0,q0=0,trail=null;
- const begin=y=>{if(o.run)o.run.stop();o.run=null;h=o.panel.offsetHeight;start=y;q0=o.q;trail=[[performance.now(),y]]};
- const drag=y=>{
-  const now=performance.now(),d=(1-q0)*h+y-start;
+ // Zeiten aus den Ereignissen selbst: Ist das Gerät beschäftigt, kommen sie verspätet an, und das Tempo wäre falsch
+ const begin=(y,t)=>{if(o.run)o.run.stop();o.run=null;h=o.panel.offsetHeight;start=y;q0=o.q;trail=[[t,y]]};
+ const drag=(y,now)=>{
+  const d=(1-q0)*h+y-start;
   trail.push([now,y]);while(trail.length>2&&now-trail[0][0]>90)trail.shift();
   // Nach oben gibt das Fenster nur zunehmend schwerer nach
   place(o,1-(d<0?d*h*.55/(h-.55*d)*.35:d)/h);
  };
- const drop=()=>{
+ const drop=e=>{
   if(!trail)return;
-  const a=trail[0],b=trail[trail.length-1],late=performance.now()-b[0]>80,v=late||b[0]===a[0]?0:(b[1]-a[1])/(b[0]-a[0])*1000;
+  const a=trail[0],b=trail[trail.length-1],late=e.timeStamp-b[0]>80,v=late||b[0]===a[0]?0:(b[1]-a[1])/(b[0]-a[0])*1000;
   trail=null;
   // Wohin würde der Schwung das Fenster tragen? Das entscheidet, nicht der Ort des Loslassens
   if((1-o.q)*h+v*.499>h/2){o.v=-v/h;DISMISS[o.id]()}else move(o,1,-v/h,Math.abs(v)>200?.8:1);
  };
- grab.addEventListener('pointerdown',e=>{if(e.button||!slides(o)||!o.open||e.target.closest('button'))return;grab.setPointerCapture(e.pointerId);begin(e.clientY)});
- grab.addEventListener('pointermove',e=>{if(trail)drag(e.clientY)});
+ grab.addEventListener('pointerdown',e=>{if(e.button||!slides(o)||!o.open||e.target.closest('button'))return;grab.setPointerCapture(e.pointerId);begin(e.clientY,e.timeStamp)});
+ grab.addEventListener('pointermove',e=>{if(trail)drag(e.clientY,e.timeStamp)});
  for(const t of ['pointerup','pointercancel'])grab.addEventListener(t,drop);
  let y0=null;
  inner.addEventListener('touchstart',e=>{y0=slides(o)&&e.touches.length===1&&inner.scrollTop<=0?e.touches[0].clientY:null},{passive:true});
  inner.addEventListener('touchmove',e=>{
   if(y0===null)return;
   const y=e.touches[0].clientY;
-  if(!trail){if(y<=y0||!e.cancelable){y0=null;return}if(y-y0<6)return e.preventDefault();begin(y)}
-  e.preventDefault();drag(y);
+  if(!trail){if(y<=y0||!e.cancelable){y0=null;return}if(y-y0<6)return e.preventDefault();begin(y,e.timeStamp)}
+  e.preventDefault();drag(y,e.timeStamp);
  },{passive:false});
- for(const t of ['touchend','touchcancel'])inner.addEventListener(t,()=>{if(y0!==null)drop();y0=null});
+ for(const t of ['touchend','touchcancel'])inner.addEventListener(t,e=>{if(y0!==null)drop(e);y0=null});
 }
 // Der Browser rollt beim Tippen manchmal auch die feste Fläche hinter dem Fenster; sie gehört immer an den Anfang
 for(const o of overs)o.el.addEventListener('scroll',()=>{o.el.scrollTop=0});

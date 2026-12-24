@@ -10,7 +10,7 @@ const pull=async(page,dy,ms,steps=10)=>{
  for(let i=1;i<=steps;i++){await page.mouse.move(x,y+dy*i/steps);await page.waitForTimeout(ms/steps)}
 };
 
-test('Fenster: folgt dem Finger, federt zurück, schließt bei weitem Zug und bei Schwung',async({device})=>{
+test('Fenster: folgt dem Finger, federt zurück, schließt bei weitem Zug und bei Schwung',async({device,phone})=>{
  const page=await device({storage:{pos:[AAPL]}}),form=page.locator('#sform');
  await openPosition(page,'AAPL');
  await page.locator('#actSell').click();
@@ -31,7 +31,11 @@ test('Fenster: folgt dem Finger, federt zurück, schließt bei weitem Zug und be
  await pull(page,280,300);await page.waitForTimeout(150);await page.mouse.up();
  await expect(form).toBeHidden();
  await page.locator('#actSell').click();await rest(page);
- await pull(page,70,60,4);await page.mouse.up();
+ // In der App mit einem echten Wisch: Die Mausbefehle kommen im Emulator zu langsam an, um Schwung zu ergeben
+ if(phone){
+  const g=await page.locator('#sheet .grab').boundingBox(),[dpr,sy]=await page.evaluate(()=>[devicePixelRatio,screenY]),px=v=>Math.round(v*dpr);
+  await phone.shell(`input swipe ${px(g.x+60)} ${px(g.y+20+sy)} ${px(g.x+60)} ${px(g.y+110+sy)} 80`);
+ }else{await pull(page,70,60,4);await page.mouse.up()}
  await expect(form).toBeHidden();await expect(page.locator('#sheet')).toBeHidden();
 });
 
