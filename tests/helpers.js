@@ -72,7 +72,9 @@ function alpaca(url,headers,m){
 
 // Startseite mit einer anderen Kursquelle: Nur der Skriptblock „quelle“ wird ersetzt, alles andere bleibt die echte App.
 const SOURCE=/<script id="quelle">[\s\S]*?<\/script>/;
-const appHtml=()=>fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+// FASSUNG=neu prüft mit denselben Tests die neue Fassung unter /neu/ (siehe scripts/neu.js)
+const NEU=process.env.FASSUNG==='neu',FILE=NEU?'neu/index.html':'index.html',HOME='/'+FILE;
+const appHtml=()=>fs.readFileSync(path.join(__dirname,'..',FILE),'utf8');
 function withSource(createSource){
  const html=appHtml();
  if(!SOURCE.test(html))throw Error('Skriptblock „quelle“ fehlt in index.html');
@@ -155,7 +157,7 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
   if(!res){problems.push('Nicht nachgebauter Abruf: '+req.method()+' '+url.origin+url.pathname);return route.abort()}
   return route.fulfill({status:res[0],json:res[1],headers:CORS});
  });
- if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname==='/index.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
+ if(source)await context.route(u=>u.hostname==='127.0.0.1'&&u.pathname===HOME,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:withSource(source)}));
  // Live-Kurse: bestätigt Anmeldung und Aktien und bleibt danach still. page.push(kurs) schickt einen Kurs.
  let socket,trades=new Set();
  await context.routeWebSocket(/.*/,ws=>{
@@ -235,7 +237,7 @@ const test=base.test.extend({
    if(app){inApp=app;await app.addInitScript(recordClicks);await app.addInitScript(noKeyboard)}
    if(!signin)await skipSignin(page);
    await simulate(context,page,{accounts,problems,source,market:m});
-   await(app?page.reload():page.goto('/index.html'));
+   await(app?page.reload():page.goto(HOME));
    if(keys||Object.keys(storage).length){
     await page.evaluate(s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))},{...(keys&&{keys}),...storage});
     await page.reload();
@@ -273,4 +275,4 @@ async function download(page,button){
  return{name:d.suggestedFilename(),text:fs.readFileSync(await d.path(),'utf8')};
 }
 
-module.exports={skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};
+module.exports={NEU,FILE,HOME,skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};

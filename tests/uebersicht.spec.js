@@ -1,5 +1,5 @@
 // Kompakte Ansichten: Tabelle mit kleinen Kurven, Kennzahlen der Aktie, Weg zum Kursziel, Kurzfassungen in „Analysen“
-const {test,expect,local,openPosition}=require('./helpers');
+const {test,expect,NEU,local,openPosition}=require('./helpers');
 const {world}=require('./kurse');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:5,buy:100};
 const market=()=>{
@@ -75,10 +75,10 @@ test('Knöpfe stehen über der Leiste, bei offenem Formular darunter im Text; de
  // Im echten Handy lässt sich das Fenster nicht verkleinern, darum die Seite künstlich verlängern
  await page.evaluate(()=>{$('riskprof').after(Object.assign(document.createElement('div'),{style:'height:600px'}))});
  const gap=()=>page.evaluate(()=>Math.round($('nav').getBoundingClientRect().top-$('acts').getBoundingClientRect().bottom));
- await expect.poll(gap).toBe(0);
+ await expect.poll(gap).toBe(NEU?10:0);
  await page.locator('#actSell').click();
  await expect(page.locator('#acts')).toHaveCSS('position','static');
- await page.locator('#actSell').click();
+ await page.locator(NEU?'#sheetx':'#actSell').click();
  await expect.poll(gap).toBeGreaterThanOrEqual(0);
  await page.locator('#actWatch').click();
  await expect.poll(async()=>(await local(page,'watch')||[]).map(w=>w.sym)).toEqual(['AAPL']);
