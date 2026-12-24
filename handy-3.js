@@ -1,6 +1,6 @@
 // Brücke zum Handy: Nur diese Datei spricht mit dem nativen Teil der App (Capacitor, android/).
 // Auf der Website gibt es window.Capacitor nicht, dann gilt überall das gewohnte Verhalten des Browsers.
-// Bei jeder Änderung einen neuen Dateinamen vergeben (handy-2.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
+// Bei jeder Änderung einen neuen Dateinamen vergeben (handy-4.js, …) und in index.html anpassen: sw.js liefert Skripte zuerst aus dem Cache.
 // Für iOS genügt es, das kleine Plugin „Datei“ (pick, write) dort nachzubauen; alles andere kommt aus @capacitor/app.
 const handy=(()=>{
  const cap=window.Capacitor,app=!!(cap==null?undefined:(cap.isNativePlatform==null?undefined:cap.isNativePlatform())),native=(plugin,method,args)=>cap.nativePromise(plugin,method,args||{});
@@ -37,5 +37,23 @@ const handy=(()=>{
  function onAway(leave,back){
   if(app){cap.addListener('App','pause',leave);cap.addListener('App','resume',back)}
  }
- return{app,saveFile,onBack,onAway};
+ // Hell oder dunkel: „auto“ folgt dem Gerät, gespeichert unter farbe. Steht in dieser Datei, weil sie vor dem ersten Zeichnen läuft und der
+ // native Teil Statusleiste, Hintergrund und Android-Dialoge mitfärben muss.
+ // Android vor Version 10 meldet der App keine Systemfarbe; dort bleibt „auto“ dunkel, wie die App immer war.
+ const root=document.documentElement,sys=matchMedia('(prefers-color-scheme:dark)'),ver=(navigator.userAgent.match(/Android (\d+)/)||[])[1],fixedDark=app&&ver<10,heard=[];
+ const color=()=>{let v='auto';try{v=JSON.parse(localStorage.getItem('farbe'))}catch(e){}return v==='hell'||v==='dunkel'?v:'auto'};
+ function paint(tell){
+  const mode=color(),dark=mode==='dunkel'||mode==='auto'&&(fixedDark||sys.matches),was=root.classList.contains('dark');
+  root.classList.toggle('dark',dark);
+  const meta=document.querySelector('meta[name=theme-color]');
+  if(meta)meta.content=dark?'#000000':'#edf0f3';
+  // Erst färbt die App ihre Fläche um, dann bekommen die Leisten die passende Schriftfarbe
+  if(app)native('Farbe','set',{mode}).then(()=>native('SystemBars','setStyle',{style:dark?'DARK':'LIGHT'})).catch(()=>{});
+  if(was!==dark||tell===true)heard.forEach(f=>f());
+ }
+ function setColor(v){try{localStorage.setItem('farbe',JSON.stringify(v))}catch(e){}paint(true)}
+ paint();
+ sys.addListener(paint);
+ addEventListener('storage',e=>{if(e.key==='farbe'||e.key===null)paint(true)});
+ return{app,saveFile,onBack,onAway,color,setColor,fixedDark,onColor:f=>{heard.push(f)}};
 })();

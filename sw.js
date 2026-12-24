@@ -5,7 +5,7 @@
 // Zum Abschalten sw.js nicht löschen (Geräte behielten die alte Fassung), sondern durch eine ersetzen, die registration.unregister() aufruft.
 const CACHE='depot-app-1';
 const HOME=new URL('./',self.registration.scope).href;
-const EXTRAS=['manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','inter-tight-5.woff2'].map(f=>new URL(f,HOME).href);
+const EXTRAS=['manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(f=>new URL(f,HOME).href);
 const WAIT=4000;
 // no-cache: beim Server nachfragen, statt die bis zu 10 Minuten alte Kopie aus dem Browser-Cache zu nehmen
 const fresh=url=>fetch(url,{cache:'no-cache',redirect:'manual'});

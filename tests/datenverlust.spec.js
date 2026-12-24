@@ -1,5 +1,5 @@
 // Mehrere Tabs, mehrere Geräte, voller Speicher und beschädigte Einträge dürfen keine Käufe oder Verkäufe kosten
-const {test,expect,HOME,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download,deletePosition}=require('./helpers');
+const {test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download,deletePosition}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:2,buy:150},TSLA={sym:'TSLA',name:'Tesla, Inc.',qty:4,buy:100};
 const SALE={id:1,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:1,price:120,buy:100};
 const symbols=a=>a.filter(p=>p.sym).map(p=>p.sym).sort();
@@ -9,7 +9,7 @@ async function secondTab(page){
  const tab=await page.context().newPage();
  tab.dialogs=[];
  tab.on('dialog',d=>{tab.dialogs.push(d.message());return d.accept()});
- await tab.goto(HOME);
+ await tab.goto('/index.html');
  return tab;
 }
 async function sell(page,sym,n,price){
@@ -45,7 +45,7 @@ test.describe('Zwei Tabs',()=>{
  test('Auch ein Tab, der keine Nachricht über die Änderung bekam, überschreibt sie nicht',async({device})=>{
   const a=await device({storage:{pos:[AAPL]}}),b=await a.context().newPage();
   await b.addInitScript(()=>addEventListener('storage',e=>e.stopImmediatePropagation(),true));
-  await b.goto(HOME);
+  await b.goto('/index.html');
   await addPosition(a,'MSFT','2','150');
   await expect.poll(async()=>symbols(await local(a,'pos'))).toEqual(['AAPL','MSFT']);
   await expect(b.locator('#list')).not.toContainText('Microsoft');

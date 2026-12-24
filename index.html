@@ -5,32 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Depot">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Depot</title>
 <script src="start-1.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
-<script src="handy-2.js"></script>
+<script src="handy-3.js"></script>
 <script id="simcore" src="simulation-4.js"></script>
 <style>
-@font-face{font-family:"Inter Tight";src:url(inter-tight-5.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:dark;--bg:#000;--card:#000;--ink:#e8eff4;--mute:#a3b1bc;--line:#23282d;--edge:#59646d;--soft:#1c2227;--nav:64px;--up:#35c2a3;--down:#f0687c}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-html{scroll-padding-bottom:140px}
-main{max-width:640px;margin:auto;padding:8px 16px 72px}
-h1{font-size:2.125rem;line-height:1.1;margin:0;letter-spacing:-.02em}
-h2{font-size:1.75rem;line-height:1.15;letter-spacing:-.01em;margin:12px 0 16px}
-p{margin:4px 0}small{color:var(--mute)}
+/* Grundlage: Apples Gestaltungsregeln nach https://github.com/emilkowalski/skills (apple-design).
+   Hell oder dunkel: Klasse dark an <html>, gesetzt in handy-3.js. --accent steht für alles, was man antippen kann, und für die eigene Kurve;
+   Grün und Rot bedeuten immer nur Gewinn und Verlust. */
+:root{color-scheme:light;
+--bg:#edf0f3;--card:#fff;--ink:#0c1420;--mute:#566170;--line:#e1e6eb;--edge:#939eaa;--soft:#e4e8ed;--thumb:#fff;--field:#f3f5f7;
+--accent:#1f55e0;--on:#fff;--up:#0b7a54;--down:#c42f38;--goal:#a86a00;
+--glass:rgba(250,251,252,.74);--rim:rgba(12,20,32,.08);--lift:0 8px 28px rgba(12,20,32,.16),0 1px 3px rgba(12,20,32,.1);--scrim:rgba(12,20,32,.38);
+--s1:#1f55e0;--s2:#6d93f2;--s3:#143a9c;--s4:#8792a0;--s5:#aeb8c3;--s6:#5b6673;
+--nav:60px;--gap:12px;--pad:16px;--ease:cubic-bezier(.32,.72,0,1);--kb:0px}
+:root.dark{color-scheme:dark;
+--bg:#000;--card:#14171b;--ink:#f3f6f9;--mute:#9da8b4;--line:#262b31;--edge:#68737f;--soft:#23282e;--thumb:#434b54;--field:#1f2328;
+--accent:#83a2ff;--on:#071230;--up:#35c79b;--down:#ff7378;--goal:#dd9f33;
+--glass:rgba(34,39,45,.72);--rim:rgba(255,255,255,.1);--lift:0 8px 28px rgba(0,0,0,.6);--scrim:rgba(0,0,0,.6);
+--s1:#83a2ff;--s2:#4a6fe0;--s3:#b9caff;--s4:#7d8894;--s5:#56606b;--s6:#a9b3bd}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{scroll-padding:72px 0 160px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;padding:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{overflow-x:clip;max-width:640px;margin:auto;padding:8px var(--pad) 120px}
+h1,h2,h3,h4{text-wrap:balance}
+h1{font-size:2.75rem;line-height:1.05;font-weight:700;letter-spacing:-.03em;margin:0;white-space:nowrap}
+h2{font-size:2rem;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:10px 0 16px}
+h3{font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;margin:0}
+h4{margin:16px 0 4px;font-size:.9375rem;font-weight:600}
+p{margin:4px 0}p>small:only-child{display:block}small{color:var(--mute);font-size:.8125rem;line-height:1.4}
 .up{color:var(--up)}.down{color:var(--down)}
-#chart{height:230px;background:var(--card);overflow:hidden;touch-action:none;margin:0 28px 0 -16px}
-#wrap{position:relative}
+.note{font-size:.875rem;color:var(--mute)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.sh{font-size:1.0625rem;font-weight:600;margin:28px 0 8px}
+.card{background:var(--card);border-radius:20px;padding:14px var(--pad)}
+.col>.card+.card{margin-top:var(--gap)}
+a{color:var(--accent);font-weight:600;text-decoration:none}
+
+/* Bedienelemente: Antwort schon beim Berühren, nicht erst beim Loslassen */
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid transparent;border-radius:12px;padding:10px 14px;min-height:44px;min-width:0}
+input,textarea{width:100%}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent)}
+::-webkit-input-placeholder{color:var(--mute)}::placeholder{color:var(--mute);opacity:1}
+button{background:var(--soft);border:0;border-radius:14px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .25s var(--ease),background-color .2s,color .2s,opacity .2s}
+button:active{transform:scale(.97);opacity:.8;transition-duration:.08s}
+button:focus,summary:focus,a:focus{outline:0}
+.keys button:focus,.keys summary:focus,.keys a:focus,.keys input[type=range]:focus{outline:2px solid var(--accent);outline-offset:2px}
+form{display:grid;gap:10px}
+form>button:not([type=button]),#aska,#actPos{background:var(--accent);color:var(--on)}
+.link{background:none;color:var(--accent);justify-self:start;padding:10px 0;font-weight:500}
+textarea{resize:vertical;font-size:.8125rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.two>button{padding:10px 8px}
+.round{display:flex;flex:none}
+.round button,#backbtn,#actWatch,#actEdit,#sheetx{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;padding:0;border-radius:50%;background:none;color:var(--accent)}
+summary{position:relative;margin:4px 0 0;padding:12px 28px 12px 0;font-weight:600;cursor:pointer;list-style:none;border-radius:8px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;top:50%;right:4px;width:8px;height:8px;margin-top:-7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .35s var(--ease)}
+details[open]>summary::after{transform:translateY(4px) rotate(-135deg)}
+.more>summary{color:var(--accent);font-size:.9375rem;font-weight:500}
+
+details[open]>*:not(summary){animation:zeig .3s}
+@keyframes zeig{from{opacity:0}}
+
+/* Umschalter mit gleitendem Feld. --x und --w setzt bewegung.js */
+.seg{position:relative;display:flex;margin:0 0 12px;padding:2px;border-radius:12px;background:var(--soft)}
+.seg>div{display:flex;flex:3 1 auto}.seg>#hp{flex:1 1 auto}
+.seg button{position:relative;z-index:1;flex:1 1 auto;min-height:40px;padding:0 4px;border-radius:10px;background:none;color:var(--mute);font-size:.8438rem;font-weight:500;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--thumb);color:var(--ink);font-weight:600}
+.seg.live::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;left:0;width:1px;width:var(--w);border-radius:10px;background:var(--thumb);box-shadow:0 1px 3px rgba(12,20,32,.16);transform:translateX(var(--x))}
+.seg.moving::before{transition:transform .38s var(--ease),width .38s var(--ease)}
+.seg.live button[aria-pressed=true]{background:none}
+
+/* Kopf */
+#totalrow,#pricerow,#toolrow{display:flex;justify-content:space-between;align-items:center}
+#totalrow{min-height:44px}
+#totalrow .round,#toolrow .round,#pricerow .round{margin-right:-11px}
+#tlabel{position:static;width:auto;height:auto;clip:auto;margin:0;font-size:.9375rem;color:var(--mute)}
+#toolrow h2{margin:10px 0 16px}
+.strip{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;grid-column-gap:12px}
+.strip>div,.facts>div{min-width:0}
+.strip small,.facts small{display:block}
+.strip b,.facts b{display:block;margin-top:1px;font-weight:600;line-height:1.3}
+.strip b{white-space:nowrap}
+#pl{margin:14px 0}
+#rz{font-size:.875rem;margin-bottom:12px}
+#stwarn{margin-top:8px}
+#topbar{position:fixed;top:0;right:0;left:0;z-index:12;display:flex;justify-content:center;align-items:flex-end;height:48px;height:calc(48px + env(safe-area-inset-top));padding-bottom:13px;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;line-height:22px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .22s,transform .3s var(--ease),visibility 0s .3s}
+#topbar.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+#topbar::before{content:attr(data-t)}
+#topbar::after{content:attr(data-v);margin-left:8px;font-weight:500;color:var(--mute)}
+#topbar[data-v=""]::after{display:none}
+.glass,#topbar,#nav>div,#acts,#titlerow.stuck{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+
+/* Diagramme */
+#histbox,#chartcard{padding:12px var(--pad)}
+#hwrap,.simwrap,#wrap{position:relative}
+#hchart{height:190px;margin:0 -16px 8px;margin:0 calc(-1*var(--pad)) 8px;overflow:hidden}
+#htip{position:absolute;z-index:5;pointer-events:none;padding:4px 10px;border-radius:10px;background:var(--ink);color:var(--card);font-size:.8125rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
+#histview p:empty,#histview p>small:empty{display:none}
+#histview .seg{margin-bottom:8px}
+.days{margin:8px 0;font-size:.875rem}
+#chart{height:260px;background:var(--card);overflow:hidden;touch-action:none;margin:0 12px 8px -16px;margin:0 calc(28px - var(--pad)) 8px calc(-1*var(--pad))}
 #cmsg{position:absolute;top:40%;right:100px;bottom:auto;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
-/* Rahmen 43 × 36 px; die Tippflächen reichen unsichtbar darüber hinaus */
-#zoom{position:absolute;left:0;bottom:38px;z-index:5;width:65px;height:36px;display:grid;grid-template:1fr 1fr/22px 19px 22px;grid-auto-flow:column;border:1px solid var(--line);border-radius:4px;background:var(--card);opacity:.7;touch-action:manipulation}
-#zoom button{position:relative;width:100%;height:100%;min-height:0;padding:0;border:0;background:none;font-size:16px;line-height:17px}
+/* Rahmen 65 × 36 px; die Tippflächen reichen unsichtbar darüber hinaus */
+#zoom{position:absolute;left:0;bottom:38px;z-index:5;width:65px;height:36px;display:grid;grid-template:1fr 1fr/22px 19px 22px;grid-auto-flow:column;border-radius:10px;background:var(--soft);opacity:.85;touch-action:manipulation}
+#zoom button{position:relative;width:100%;height:100%;min-height:0;padding:0;border-radius:0;background:none;font-size:16px;line-height:17px}
 #zoom button::after{content:"";position:absolute}
 #zoom #reset{grid-row:span 2;font-size:18px;line-height:34px}
 #reset::after{top:-4px;right:0;bottom:-4px;left:-8px}
@@ -40,240 +126,268 @@ p{margin:4px 0}small{color:var(--mute)}
 #zin::after{top:-4px;right:-8px;bottom:0;left:0}
 #zout::after{top:0;right:-8px;bottom:-4px;left:0}
 #tv-attr-logo{top:8px!important;bottom:auto!important}
-button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;min-height:44px;min-width:0}
-button{border-radius:999px;font-weight:600}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.row{display:flex;align-items:stretch}
-.row .pick{flex:1;display:flex;justify-content:space-between;align-items:center;background:none;border:0;border-radius:0;font-weight:400;text-align:left;padding:10px 0;min-width:0}
-.row .av{position:relative;flex:none;width:40px;height:40px;margin-right:12px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:1.06rem;overflow:hidden}
-.row .av .logo{position:absolute;top:0;left:0;width:40px;height:40px;margin:0;border-radius:0}
-.row .lt{flex:1;min-width:0}
-.row .nm{display:block;font-weight:600;font-size:1.06rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .tk{color:var(--mute);font-size:.85rem}
-.row .rt{text-align:right;flex-shrink:0;margin-left:12px}
-.row .del{background:none;border:0;color:var(--mute);padding:10px 6px}
-.row .sb{font-size:.85rem}
-.row .sb small{font-size:inherit}
-.row .rt b{font-size:1.06rem;font-weight:600}
-.row .rt{font-size:.88rem}
-.row .rt small{font-size:.85rem}
-form{display:grid;gap:8px}
-/* Reiter über den Diagrammen und Zeiträume darunter */
-.tabs{display:flex;border-bottom:1px solid var(--line);margin:8px -16px 12px;padding:0 16px}
-.tabs>div{display:flex}
-.tabs button{margin-right:20px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);font-size:.94rem}
-.tabs button[aria-pressed=true]{background:none;color:var(--ink);border-bottom-color:var(--ink)}
-#hr,#tfs,#simh,#sims,#progh,#progs,#buyh,.pills{display:flex;margin-bottom:8px}
-#hr button,#tfs button,#simh button,#sims button,#progh button,#progs button,#buyh button,.pills button{flex:1 1 auto;padding:0 4px;border:0;font-size:.94rem;color:var(--mute);white-space:nowrap}
-#hr button,#tfs button,#simh button,#progh button,#sims button,#progs button,#buyh button,.pills button{font-size:.85rem}
-#hr button[aria-pressed=true],#tfs button[aria-pressed=true],#simh button[aria-pressed=true],#sims button[aria-pressed=true],#progh button[aria-pressed=true],#progs button[aria-pressed=true],#buyh button[aria-pressed=true],.pills button[aria-pressed=true]{color:var(--bg)}
-#hwrap{position:relative}
-#htip{position:absolute;z-index:5;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:600;white-space:nowrap;transform:translate(-50%,-100%)}
-#toollist button{display:block;width:100%;text-align:left;margin-top:4px;padding:10px 16px}
-#toollist p{margin:12px 0 4px;color:var(--mute);font-size:.85rem}
-#toollist small{display:block;margin-top:12px}
-#siminfo,#simdet,#proginfo,#progdet,#buydet{grid-template-columns:minmax(0,1fr) auto}
-/* Analysen: je Abschnitt links die Frage, rechts das Ergebnis */
-#toolsview section{margin:0 -16px;padding:14px 16px 12px;border-top:1px solid var(--line)}
-#toolsview h3{margin:0;font-size:1rem;font-weight:600}
-.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
-.head b{margin-left:12px;font-weight:600;text-align:right}
-#toolsview summary{position:relative;margin:4px 0 0;padding:10px 24px 10px 0;list-style:none}
-#toolsview summary::-webkit-details-marker{display:none}
-#toolsview summary::after{content:"";position:absolute;top:50%;right:4px;width:8px;height:8px;margin-top:-7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
-#toolsview details[open]>summary::after{margin-top:-3px;transform:rotate(-135deg)}
-#toolsview .more>summary{color:var(--mute);font-size:.88rem;font-weight:500}
-#toolsim>details>summary,#toolsimcfg>details>summary{margin:0;padding:6px 24px 6px 0}
-.hb{display:grid;grid-template-columns:128px minmax(0,1fr) auto;grid-column-gap:10px;align-items:center;width:100%;min-height:26px;font-size:.88rem;font-weight:400;text-align:left}
-.hb>span{color:var(--mute)}
-.hb i{display:block;height:8px;border-radius:4px;background:var(--ink)}
-.hb i.ref{background:var(--edge)}.hb i.loss{background:var(--down)}.hb i.gain{background:var(--up)}
-.hb b{min-width:48px;font-weight:600;text-align:right}
-#stpick{display:block;margin:0}
-#stpick button{display:block;width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:none}
-#stpick button[aria-pressed=true]{background:none}
-#stpick button[aria-pressed=true] .hb>span{color:var(--ink)}
-#drspan{margin:6px 0 0}
-#tpfan svg{display:block;width:100%;height:104px}
-#tpfoot{display:flex;justify-content:space-between;margin-top:8px;font-size:.82rem;color:var(--mute)}
-#toolprogbtn{padding:0;border:0;background:none;color:var(--mute);font-size:.88rem;font-weight:500;text-align:left}
-#clbar{display:flex;height:12px}
-#clbar i{border-radius:2px;margin-right:2px;min-width:2px}
-#clbar i:last-child{margin-right:0}
-#cllegend{display:flex;flex-wrap:wrap;margin:8px 0 6px;font-size:.82rem;color:var(--mute)}
-#cllegend span{margin-right:14px}
-#cllegend i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px}
-#srmsg,#drmsg,#clmsg,#stmsg{color:var(--mute)}
-#toolcluster h4,#toolstress h4{margin:16px 0 4px;font-size:.9rem}
-#clpairs p{margin:6px 0}
-#clall{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
-#clall>span{color:var(--mute)}#clall>b{font-weight:600;text-align:right}
-#stmove{width:100%;padding:0;margin:12px 0;accent-color:#c98a12}
-.risk i.loss{background:var(--down)}.risk i.gain{background:var(--up)}
-.metric{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
-.metric b{font-weight:600;text-align:right;white-space:nowrap}
-.metric small{grid-column:1/-1}
-#progpart{font-size:.9rem}
-.risk{margin:12px 0}
-.risk i{display:block;height:6px;border-radius:3px;margin-top:4px;min-width:2px;background:var(--mute)}
-.risk i+i{background:#c98a12}
-.simwrap{position:relative}
-.simchart{height:300px;margin:0 -16px;overflow:hidden}
-.simreset{position:absolute;left:0;bottom:38px;z-index:5;width:44px;height:44px;min-height:0;padding:0;font-size:18px;opacity:.8;touch-action:manipulation}
+.simchart{height:300px;margin:0 -16px;margin:0 calc(-1*var(--pad));overflow:hidden}
+.simreset{position:absolute;left:0;bottom:38px;z-index:5;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:18px;opacity:.9}
 .simmsg{position:absolute;top:40%;right:16px;left:16px;z-index:4;text-align:center;color:var(--mute);pointer-events:none}
-.simhint{margin:8px 0}
-#buybox{min-width:0}
-#buybox h3{margin:8px 0}
-#buymsg{color:var(--mute);margin:0}
-#buyinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:12px;border:1px solid var(--line);border-radius:12px}
-#buyinfo>small,#buyinfo>span{color:var(--mute)}
-#buyinfo>span{grid-column:1/-1;margin-top:8px;font-size:.85rem}
-#buyinfo b{font-weight:600;font-size:.92rem}
-#buyinfo i{font-style:normal;white-space:nowrap}
-#simbox summary,#progbox summary{margin-top:12px}
-#hchart{height:160px;margin:0 -16px;overflow:hidden}
-#wsort{width:100%;margin-bottom:8px}
-/* Kennzahlen nebeneinander: Beschriftung über dem Wert */
-.strip{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;grid-column-gap:12px}
-.strip>div,.facts>div{min-width:0}
-.strip small,.facts small{display:block;font-size:.82rem}
-.strip b,.facts b{display:block;margin-top:1px;font-weight:600;line-height:1.3}
-.strip b{white-space:nowrap}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:12px;padding:14px 0}
-.facts .all{grid-column:1/-1;font-size:.82rem;color:var(--mute)}
-.goalbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
-.goalbar span:last-of-type{color:var(--ink)}
-.goalbar i{display:block;width:100%;height:6px;margin-top:8px;border-radius:3px;background:var(--line);overflow:hidden}
-.goalbar u{display:block;height:6px;border-radius:3px;background:var(--up)}
-#setgoal{padding:0;margin:-8px 0}
-/* Positionen als Tabelle. --last: Breite der Wertspalte */
-#posbox{--last:92px;margin-top:4px}
-#posbox.wide{--last:108px}
-.cells{display:grid;grid-template-columns:minmax(0,1fr) 52px 60px var(--last);grid-column-gap:10px;align-items:center;width:100%}
-#sort{border-bottom:1px solid var(--line)}
-#sort button{padding:0;border:0;border-radius:0;background:none;color:var(--mute);font-size:.88rem;text-align:left}
-#sort button[aria-pressed=true]{color:var(--ink)}
-#sort>button:first-child{grid-column:1/3}
-#sort>button:nth-child(2){text-align:right}
-#sort>span{display:flex;justify-content:space-between}
-#list .row{border-bottom:1px solid var(--line)}
-#list .pick{min-height:60px;padding:6px 0}
-#list .nm{font-size:1rem}
-#list .sb,#list .rt small{display:block;font-size:.82rem}
-#list .rt{margin:0;font-size:.82rem;white-space:nowrap}
-#list .rt b{display:block;font-size:1rem}
-#list .dy{font-size:.94rem;font-weight:500;text-align:right;white-space:nowrap}
-#list svg{display:block}
-@media(max-width:359px){.cells{grid-template-columns:minmax(0,1fr) 58px var(--last)}#list .sp{display:none}#sort>button:first-child{grid-column:auto}}
-summary{font-size:1.25rem;font-weight:700}
-#simbox summary,#progbox summary,#buybox summary,#toolsview summary{font-size:1rem;font-weight:600}
-#salebox{border-top:1px solid var(--line);margin-top:8px}
-#salebox summary{font-size:1rem;font-weight:600;margin:0;padding:16px 0}
-#statbox summary{margin:0;padding:8px 0;font-size:.88rem;font-weight:400;color:var(--mute);list-style:none}
-#statbox summary::-webkit-details-marker{display:none}
-.note{font-size:.88rem;color:var(--mute)}
-[hidden]{display:none!important}
-/* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
-.bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
-#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:1fr auto;margin:10px 0}
+.simhint{margin:10px 0;font-size:.875rem}
+#siminfo,#simdet,#proginfo,#progdet,#buydet{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:10px 0}
 #siminfo>*,#simdet>*,#proginfo>*,#progdet>*,#buydet>*{padding:10px 0;border-top:1px solid var(--line)}
 #siminfo>b,#simdet>b,#proginfo>b,#progdet>b,#buydet>b{padding-left:12px}
 #siminfo b,#simdet b,#proginfo b,#progdet b,#buydet b{font-weight:600;text-align:right;white-space:nowrap}
 #siminfo>span,#simdet>span,#proginfo>span,#progdet>span,#buydet>span{color:var(--mute)}
-.logo{width:20px;height:20px;border-radius:5px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:6px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-.link{border:0;background:none;color:var(--mute);text-decoration:underline;justify-self:start;padding:10px 4px}
-#acctmsg,#bkmsg{color:var(--mute);min-height:1.4em}
-textarea{resize:vertical;font-size:.8rem}
-.sh{font-size:1.25rem;font-weight:700;margin:28px 0 8px}
-#addbtn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:none}
-#modal{overflow:auto}
-#modal,#ask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:rgba(0,0,0,.75);display:grid;align-items:start;justify-items:center;padding:40px 16px 16px;padding:calc(env(safe-area-inset-top) + 40px) 16px 16px}
-#modal .card,#ask .card{width:100%;max-width:420px;background:#0d1012;border:1px solid var(--line);border-radius:20px;padding:20px 16px;display:grid;gap:8px}
-#modal h2,#ask h2{margin:0 0 4px;font-size:1.35rem}
-form>button:not([type=button]),#aska{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-/* Anmeldung beim Öffnen der Handy-App; top statt inset, das ältere Android-Fassungen nicht kennen */
-#signin{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;overflow:auto;background:var(--bg);padding:32px 16px 16px;padding:calc(env(safe-area-inset-top) + 32px) 16px calc(env(safe-area-inset-bottom) + 16px)}
-#signin .card{max-width:420px;margin:auto;display:grid;gap:8px}
-#signin h2{font-size:1.5rem;margin:0}
-#signin .card>p{margin:0 0 8px}
-#signskip{justify-self:center}
-#q{width:100%;padding:12px 16px;-webkit-appearance:none;appearance:none}
-#results button{font-weight:400}
-#totalrow,#pricerow,#toolrow{display:flex;justify-content:space-between;align-items:center}
-#totalrow h1{white-space:nowrap}
-#totalrow>span{display:flex;flex:none;margin-right:-11px}
-#toolrow h2{margin:4px 0 10px;font-size:1.75rem}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-#pl{margin:4px 0 8px}
-#rz{font-size:.88rem}
-#eyebtn,#eyebtn2,#eyebtn3,#backbtn,#actWatch,#actEdit{width:44px;height:44px;flex:none;padding:0;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center}
-#eyebtn2,#eyebtn3{margin:0 -11px 0 auto}#backbtn{margin-left:-15px;color:var(--ink)}
-#actEdit{margin-right:-11px}#actWatch[aria-pressed=true]{background:none;color:var(--ink)}#actWatch[aria-pressed=true] path{fill:currentColor}
-#title{display:flex;flex:1;align-items:center;min-width:0;font-size:1.06rem;letter-spacing:0;margin:0}
+#progpart{font-size:.9rem}
+.risk{margin:12px 0}
+.risk i{display:block;height:6px;border-radius:3px;margin-top:4px;min-width:2px;background:var(--mute)}
+.risk i+i{background:var(--goal)}
+.risk i.loss{background:var(--down)}.risk i.gain{background:var(--up)}
+
+/* Listen */
+.row{position:relative;display:flex;align-items:stretch}
+.row+.row::before{content:"";position:absolute;top:0;right:0;left:52px;height:1px;background:var(--line)}
+.row .pick{position:relative;flex:1;display:flex;justify-content:space-between;align-items:center;min-height:64px;padding:8px 0;border-radius:0;background:none;font-weight:400;text-align:left}
+.row .pick::before{content:"";position:absolute;top:2px;right:-10px;bottom:2px;left:-10px;border-radius:14px;background:var(--soft);opacity:0;transition:opacity .25s}
+.row .pick:active{transform:none;opacity:1}
+.row .pick:active::before{opacity:.7;transition-duration:.05s}
+.row .pick>*{position:relative}
+.row .av{position:relative;flex:none;width:40px;height:40px;margin-right:12px;border-radius:12px;background:var(--soft);color:var(--mute);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:1.0625rem;overflow:hidden}
+.row .av .logo{position:absolute;top:0;left:0;width:40px;height:40px;margin:0;border-radius:0}
+.row .lt{flex:1;min-width:0}
+.row .nm{display:block;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tk,.row .sb,.row .sb small{color:var(--mute);font-size:.8125rem}
+.row .rt{flex-shrink:0;margin-left:12px;text-align:right;font-size:.8438rem}
+.row .rt b{font-size:1rem;font-weight:600}
+.row .rt small{font-size:.8125rem}
+.row .del{padding:10px 2px 10px 14px;background:none;color:var(--mute);font-weight:400}
+#list,#wlist{padding-top:4px;padding-bottom:4px}
+#list>small,#wlist>small{display:block;padding:14px 0;font-size:.9375rem}
+#posbox{--last:88px;margin-top:28px}
+#posbox.wide{--last:108px}
+#posbox h2{font-size:1.375rem;margin:0 0 10px}
+.row .mid{flex:none;width:54px;margin-left:8px;text-align:right}
+#list .sp{display:block;height:24px}#list svg{display:block}
+#list .dy{display:block;font-size:.8125rem;font-weight:500;white-space:nowrap}
+#list .sb{display:block;overflow:hidden;text-overflow:ellipsis}
+#list .av{margin-right:10px}
+#list .rt{width:88px;width:var(--last);margin-left:8px;white-space:nowrap}
+#list .rt b,#list .rt small{display:block}
+.logo{width:22px;height:22px;border-radius:6px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:8px}
+#statbox summary{margin-top:8px;padding:10px 0;font-size:.875rem;font-weight:400;color:var(--mute)}
+#statbox summary::after{display:none}
+#salebox{margin-top:12px;padding-top:2px;padding-bottom:2px}
+#salebox summary{margin:0}
+#slist .row+.row::before{left:0}
+#wsort{width:100%;margin-bottom:12px;background-color:var(--card)}
+
+/* Aktie */
+#titlerow{position:-webkit-sticky;position:sticky;top:0;z-index:8;display:flex;align-items:center;margin:-8px -16px 0;padding:4px 8px 4px 4px;padding-top:4px}
+#title{display:flex;flex:1;align-items:center;min-width:0;font-size:1.0625rem;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0}
 #title>span{white-space:nowrap}#title>span:first-child{overflow:hidden;text-overflow:ellipsis}
 #title>span+span{margin-left:.3em;color:var(--mute);font-weight:400}
-#cprice{font-size:2.125rem;line-height:1.1;letter-spacing:-.02em;font-weight:700}
-#cday{margin:4px 0 8px}
-#titlerow{display:flex;align-items:center}
-/* Leiste unten; Fenster (z-index 20) liegen darüber */
-#nav{position:fixed;right:0;bottom:0;left:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
-#nav>div{display:flex;max-width:640px;margin:auto}
-#nav button{flex:1 1 0;height:var(--nav);padding:0;border:0;border-radius:0;background:none;color:var(--mute);font-size:.8rem;font-weight:500}
-#nav button[aria-current]{color:var(--ink);font-weight:600}
-#nav svg{display:block;margin:0 auto 3px}
-#results{margin-bottom:4px}
-#histbox{margin-top:0}
-#results button{display:block;width:100%;text-align:left;margin-top:2px;padding:10px 16px}
-#results p{margin:4px 0}
-/* Bleibt über der Leiste stehen; solange ein Formular offen ist, steht die Reihe darunter */
-#acts{position:-webkit-sticky;position:sticky;bottom:65px;bottom:calc(var(--nav) + 1px + env(safe-area-inset-bottom));z-index:6;display:flex;margin:8px -16px 0;padding:8px 12px;background:var(--bg)}
+#title[data-v]::after{content:attr(data-v);margin-left:auto;padding-left:10px;white-space:nowrap}
+#actWatch[aria-pressed=true] path{fill:currentColor}
+#cprice{font-size:2.75rem;line-height:1.05;letter-spacing:-.03em;font-weight:700}
+#cday{margin:10px 0 14px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:14px 12px}
+#posinfo{margin-top:12px}
+.facts .all{grid-column:1/-1;font-size:.8125rem;color:var(--mute)}
+.goalbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.goalbar span:last-of-type{color:var(--ink)}
+.goalbar i{display:block;width:100%;height:8px;margin-top:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.goalbar u{display:block;height:8px;border-radius:4px;background:var(--accent)}
+#setgoal{padding:0 0 0 12px;margin:-10px 0}
+/* Schwebt über der Leiste, solange kein Fenster offen ist */
+#acts{position:-webkit-sticky;position:sticky;bottom:84px;bottom:calc(var(--nav) + 20px + env(safe-area-inset-bottom));z-index:11;display:flex;margin:12px 0 0;padding:6px;border-radius:20px;box-shadow:inset 0 0 0 1px var(--rim),var(--lift)}
 #acts.still{position:static}
-#acts button{flex:1 1 0;min-height:46px;margin:0 4px;padding:0 4px;font-size:.94rem}
-#actPos{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#editbox{padding-top:8px;border-top:1px solid var(--line)}
-#actDel{display:block;margin:0 auto 8px;color:var(--mute);font-weight:500}
-#sform,#eform,#dform{margin-bottom:8px;align-items:end}
-#sform label,#eform label,#dform label{display:grid;gap:2px;min-width:0}
-#qform>small,#sform>small,#eform>small,#dform>small{grid-column:1/-1}
-#warn{margin:4px 0 12px;padding:12px;border:1px solid var(--down);border-radius:12px;font-size:.9rem}
-#warn button{padding:6px 12px;font-size:.8rem;margin:6px 6px 0 0}
-#splitbox{margin:8px 0 12px;padding:12px;border:1px solid #c98a12;border-radius:12px}
-summary{margin-top:20px;margin-bottom:8px;padding:8px 0;cursor:pointer}
-/* Nur in der Handy-App: Inhalt nie unter Statusleiste, Navigationsleiste oder Kameraloch, auch quer; Dialoge bleiben bei offener Tastatur scrollbar */
+#acts button{flex:1 1 0;margin:0 3px;padding:0 4px;font-size:.9375rem}
+#actDel{display:block;margin:12px auto 0;color:var(--down)}
+#warn,#splitbox{margin:4px 0 12px;padding:14px 16px;border-radius:20px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--down);font-size:.9375rem}
+#warn button{padding:6px 14px;margin:8px 8px 0 0;font-size:.875rem}
+#splitbox{box-shadow:inset 0 0 0 1.5px var(--goal)}
+
+/* Analysen */
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.head b{margin-left:12px;font-weight:600;text-align:right}
+.hb{display:grid;grid-template-columns:136px minmax(0,1fr) auto;grid-column-gap:10px;align-items:center;width:100%;min-height:28px;font-size:.875rem;font-weight:400;text-align:left}
+.hb>span{color:var(--mute)}
+.hb i{display:block;height:8px;border-radius:4px;background:var(--accent)}
+.hb i.ref{background:var(--edge)}.hb i.loss{background:var(--down)}.hb i.gain{background:var(--up)}
+.hb b{min-width:48px;font-weight:600;text-align:right}
+#stpick{margin:0 -10px}
+#stpick button{display:block;width:100%;min-height:44px;padding:0 10px;border-radius:12px;background:none}
+#stpick button[aria-pressed=true]{background:var(--field)}
+#stpick button[aria-pressed=true] .hb>span{color:var(--ink);font-weight:500}
+#toolsview>section{margin-top:14px}
+#drspan{margin:12px 0 4px}
+#tpfan svg{display:block;width:100%;height:120px}
+#tpfoot{display:flex;justify-content:space-between;margin-top:8px;font-size:.8125rem;color:var(--mute)}
+#toolprogbtn{padding:0;background:none;color:var(--accent);font-size:.9375rem;font-weight:500;text-align:left}
+#clbar{display:flex;height:14px}
+#clbar i{border-radius:3px;margin-right:2px;min-width:2px}
+#clbar i:last-child{margin-right:0}
+#cllegend{display:flex;flex-wrap:wrap;margin:10px 0 4px;font-size:.8125rem;color:var(--mute)}
+#cllegend span{margin-right:14px}
+#cllegend i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px}
+#srmsg,#drmsg,#clmsg,#stmsg{color:var(--mute)}
+#clpairs p{margin:6px 0}
+#clall{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;padding:12px;border-radius:12px;background:var(--field)}
+#clall>span{color:var(--mute)}#clall>b{font-weight:600;text-align:right}
+#stmove{padding:0;margin:12px 0;background:none;accent-color:var(--accent)}
+.metric{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+.metric b{font-weight:600;text-align:right;white-space:nowrap}
+.metric small{grid-column:1/-1}
+#toolsim>details>summary,#toolsimcfg>details>summary{margin:0;padding-top:4px;padding-bottom:4px}
+#toolsim>details>summary::after,#toolsimcfg>details>summary::after{color:var(--mute)}
+#toollist button,#results button{display:block;width:100%;text-align:left;font-weight:500}
+#toollist button{margin-top:6px}
+#toollist p{margin:14px 0 4px;color:var(--mute);font-size:.8125rem}
+#toollist small{display:block;margin-top:12px}
+#toolsimcfg form{align-items:end}
+
+/* Suche und Einstellungen */
+#q{padding:12px 16px;border-radius:14px;background:var(--card);font-size:1.0625rem;-webkit-appearance:none;appearance:none}
+#results{margin-top:12px}
+#results p{margin:12px 4px}
+#results button{position:relative;margin:0;padding:12px 16px;border-radius:0;background:var(--card);font-weight:400}
+#results button+button{border-top:1px solid var(--line)}
+#results button:first-child{border-radius:20px 20px 0 0}#results button:last-child{border-radius:0 0 20px 20px}#results button:first-child:last-child{border-radius:20px}
+#results button:active{transform:none}
+#settingsview .card>.two{margin-top:0}
+#settingsview form>div{display:flex;flex-wrap:wrap;justify-content:space-between}
+#farbe{margin-bottom:8px}
+#acctmsg:empty,#bkmsg:empty{display:none}
+#acctmsg,#bkmsg{color:var(--mute)}
+
+/* Leiste: schwebt über dem Inhalt, der darunter weich ausläuft */
+body::after{content:"";position:fixed;right:0;bottom:0;left:0;z-index:9;height:110px;pointer-events:none;background:linear-gradient(to top,var(--bg) 20%,transparent)}
+#nav{position:fixed;right:0;bottom:10px;bottom:calc(10px + env(safe-area-inset-bottom));left:0;z-index:10;padding:0 12px;pointer-events:none}
+#nav>div{position:relative;display:flex;max-width:440px;margin:auto;padding:4px;border-radius:30px;box-shadow:inset 0 0 0 1px var(--rim),var(--lift);pointer-events:auto}
+#nav>div::before{content:"";position:absolute;top:0;left:0;width:1px;width:var(--w);height:0;height:var(--h);border-radius:26px;background:var(--soft);opacity:.85;transform:translate(var(--x),var(--y))}
+#nav>div.moving::before{transition:transform .42s var(--ease),width .42s var(--ease)}
+#nav button{position:relative;flex:1 1 0;height:52px;height:calc(var(--nav) - 8px);padding:0;border-radius:26px;background:none;color:var(--mute);font-size:.6875rem;font-weight:500;letter-spacing:.005em;line-height:1.2}
+#nav button[aria-current]{color:var(--accent);font-weight:600}
+#nav svg{display:block;margin:0 auto 3px}
+
+/* Fenster von unten; am PC mittig */
+.over{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;overflow:hidden}
+.over::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:var(--scrim);opacity:1;opacity:var(--dim)}
+.over{--dim:1}
+.panel{background:var(--card)}
+#sheet .panel,#modal .panel{position:absolute;right:0;bottom:0;bottom:var(--kb);left:0;display:flex;flex-direction:column;max-width:640px;max-height:calc(100% - 56px);max-height:calc(100% - 44px - env(safe-area-inset-top) - var(--kb));margin:auto;border-radius:28px 28px 0 0;will-change:transform}
+/* Verlängerung nach unten, falls das Fenster über sein Ende hinausfedert. Als Schatten, denn der macht die Fläche dahinter nicht rollbar */
+#sheet .panel,#modal .panel{box-shadow:0 160px 0 var(--card)}
+.grab{position:relative;display:flex;flex:none;justify-content:space-between;align-items:center;padding:20px 12px 8px 20px;touch-action:none;cursor:grab}
+.grab::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--edge);opacity:.6}
+.grab h2{margin:0;font-size:1.375rem;letter-spacing:-.015em}
+#sheetx{width:36px;min-height:36px;height:36px;margin:4px;background:var(--soft);color:var(--mute)}
+#cancel{background:none;color:var(--accent);font-weight:500}
+.inner{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 20px 24px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.inner label{display:grid;gap:4px;min-width:0}
+#qform,#sform,#dform,#eform{grid-template-columns:1fr 1fr;align-items:end}
+#qform>button,#sform>button,#dform>button,#eform>button,#qform>small,#sform>small,#dform>small,#eform>small,#qform>#buybox{grid-column:1/-1}
+#qform>[name=fee]{grid-column:1/-1}
+#goal{grid-template-columns:1fr auto;margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+#goal>button{grid-column:1/-1}
+#buybox{min-width:0}
+#buybox h3{margin:16px 0 10px}
+#buymsg{color:var(--mute);margin:0}
+#buyinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:14px;border-radius:14px;background:var(--field)}
+#buyinfo>small,#buyinfo>span{color:var(--mute)}
+#buyinfo>span{grid-column:1/-1;margin-top:8px;font-size:.8438rem}
+#buyinfo b{font-weight:600;font-size:.9375rem}
+#buyinfo i{font-style:normal;white-space:nowrap}
+#ask{z-index:22;display:flex;align-items:center;justify-content:center;padding:16px}
+#ask .panel{position:relative;display:grid;gap:10px;width:100%;max-width:380px;max-height:100%;overflow:auto;padding:22px 20px 20px;border-radius:26px;box-shadow:var(--lift)}
+#ask h2{margin:0;font-size:1.25rem;letter-spacing:-.01em}
+#ask p{margin:0 0 6px;color:var(--mute);font-size:.9375rem}
+.leaving{pointer-events:none}
+.leaving[hidden]{display:block!important}
+form.leaving[hidden]{display:grid!important}
+#ask.leaving[hidden]{display:flex!important}
+#signin{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;overflow:auto;background:var(--card);padding:32px 20px 16px;padding:calc(env(safe-area-inset-top) + 32px) 20px calc(env(safe-area-inset-bottom) + 16px)}
+#signin .panel{max-width:420px;margin:auto;display:grid;gap:10px}
+#signin h2{margin:0}
+#signskip{justify-self:center}
+
+/* Weichzeichner relativ zur Schriftgröße, damit auch der große Depotwert unleserlich wird */
+.bl{display:inline-block;filter:blur(.4em);-webkit-user-select:none;user-select:none;pointer-events:none}
 .app body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.app #nav{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .app body::before{content:"";position:fixed;top:0;right:0;bottom:auto;left:0;z-index:15;height:env(safe-area-inset-top);background:var(--bg)}
-.app #modal,.app #ask{overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
-/* Browser vor Chromium 87 kennen gap bei flex nicht; inset dient nur zum Erkennen */
-@supports not (inset:0){
-input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
+
+@media(max-width:374px){:root{--pad:14px}h1,#cprice{font-size:2.25rem}#list .av,#list .sp{display:none}#list .row+.row::before{left:0}.seg button{font-size:.7812rem}.hb{grid-template-columns:110px minmax(0,1fr) auto}}
+
+/* Großer Bildschirm: Leiste links, Inhalt in zwei Spalten */
+@media(min-width:900px){
+:root{--pad:20px;--gap:16px}
+html{scroll-padding:24px 0}
+body{padding-left:232px}
+.app body{padding-left:232px}
+main{max-width:1240px;padding:24px 32px 48px}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr);grid-column-gap:28px;align-items:start}
+#toolsview .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-column-gap:16px}
+.narrow{max-width:640px}
+#topbar,body::after{display:none}
+#nav{top:0;right:auto;bottom:0;width:232px;padding:0;pointer-events:auto;background:var(--card)}
+#nav>div{flex-direction:column;max-width:none;height:100%;padding:76px 12px 12px;border-radius:0;box-shadow:none;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#nav>div::after{content:"Depot";position:absolute;top:26px;left:24px;font-size:1.375rem;font-weight:700;letter-spacing:-.02em}
+#nav>div::before{border-radius:12px}
+#nav button{display:flex;flex:none;align-items:center;height:44px;margin-bottom:4px;padding:0 12px;border-radius:12px;font-size:.9375rem;letter-spacing:0}
+#nav button[aria-current]{color:var(--ink)}#nav button[aria-current] svg{color:var(--accent)}
+#nav svg{flex:none;margin:0 12px 0 0}
+h1,#cprice{font-size:3.25rem}
+.strip{justify-content:start;grid-column-gap:44px}
+#hchart{height:340px}#chart{height:420px}.simchart{height:380px}
+#histbox,#chartcard{padding:16px var(--pad)}
+#posbox{margin-top:0}#posbox h2{min-height:44px;margin:0;line-height:44px}
+#titlerow{position:static;margin:0 0 8px -12px;padding:0}#title{font-size:1.375rem}
+#posinfo{margin-top:0}
+#acts{position:static;padding:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#acts button{margin:0 0 0 8px;background:var(--card)}#acts button:first-child{margin-left:0}#acts #actPos{background:var(--accent)}
+#sheet,#modal{display:flex;align-items:center;justify-content:center}
+#sheet.leaving[hidden],#modal.leaving[hidden]{display:flex!important}
+#sheet .panel,#modal .panel{position:relative;right:auto;bottom:auto;left:auto;width:460px;max-height:calc(100% - 64px);margin:0;border-radius:26px;box-shadow:var(--lift)}
+.grab{cursor:default;touch-action:auto}.grab::before{display:none}
 }
+@media(min-width:900px) and (max-width:1099px){body,.app body{padding-left:200px}#nav{width:200px}main{padding-left:20px;padding-right:20px}.cols,#toolsview .cols{grid-template-columns:minmax(0,1fr)}#posbox{margin-top:24px}#toolsview .col+.col{margin-top:16px}#posinfo{margin-top:16px}}
+/* Kopf und Knöpfe der Aktie sollen über die ganze Seite haften, nicht nur in ihrer Spalte */
+@media(max-width:899px){#chartview .cols,#chartview .col{display:contents}#toolsview .col+.col{margin-top:12px}}
+@media(hover:hover){button:hover{opacity:.86}.row .pick:hover{opacity:1}.row .pick:hover::before{opacity:.45}#nav button:hover{opacity:1}#nav button:not([aria-current]):hover{color:var(--ink)}}
+
+/* Einstellungen des Systems: weniger Bewegung, weniger Transparenz, mehr Kontrast */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}button:active{transform:none}#topbar{transform:none}}
+@media(prefers-reduced-transparency:reduce){:root{--glass:var(--card)}#topbar,#nav>div,#acts,#titlerow.stuck{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-contrast:more){:root{--glass:var(--card);--mute:#38424e;--rim:var(--ink)}.card,.panel{box-shadow:inset 0 0 0 1px var(--edge)}input,select,textarea{border-color:var(--edge)}}
+@media(prefers-contrast:more){:root.dark{--mute:#ccd4dc}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:var(--card)}}
+/* Browser vor Chromium 81 kennen kein dunkles Farbschema für Formularfelder; inset dient nur zum Erkennen */
+@supports not (inset:0){.dark input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}}
 </style>
 </head>
 <body>
+<div id="topbar" aria-hidden="true"></div>
 <main>
 <div id="warn" role="alert" hidden></div>
 <div id="splitbox" role="status" hidden></div>
 <div id="homeview">
-<p id="tlabel" class="vh">Depotwert</p>
-<div id="totalrow"><h1 id="total">–</h1><span><button id="eyebtn" type="button"></button><button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
+<div class="cols"><div class="col">
+<div id="totalrow"><p id="tlabel" class="vh">Depotwert</p><span class="round"><button id="eyebtn" type="button"></button><button id="addbtn" type="button" aria-label="Position hinzufügen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
+<h1 id="total">–</h1>
 <p id="stwarn" class="note" role="status" hidden></p>
 <div id="pl" class="strip"></div>
 <p id="pnote" hidden></p>
 <p id="rz" hidden></p>
-<div id="histbox">
-<div class="tabs"><div id="hm" role="group" aria-label="Verlauf"></div><div id="hp" role="group" aria-label="Prognose"></div></div>
+<div id="histbox" class="card">
+<div class="tabs seg"><div id="hm" role="group" aria-label="Verlauf"></div><div id="hp" role="group" aria-label="Prognose"></div></div>
 <div id="histview">
 <div id="hwrap"><div id="hchart"></div><div id="htip" hidden></div></div>
-<div id="hr" role="group" aria-label="Zeitraum"></div>
+<div id="hr" class="seg" role="group" aria-label="Zeitraum"></div>
+<p id="hdays" class="days" hidden></p>
 <p id="hcmp" role="status" hidden></p>
 <p><small id="hnote"></small></p>
 <p><small id="hlegend"></small></p>
 </div>
 <div id="progbox" hidden>
-<div id="progh" role="group" aria-label="Zeitraum"></div>
-<div id="progs" role="group" aria-label="Szenario"></div>
+<div id="progh" class="seg" role="group" aria-label="Zeitraum"></div>
+<div id="progs" class="seg" role="group" aria-label="Szenario"></div>
 <div class="simwrap"><div id="progchart" class="simchart"></div><div id="progmsg" class="simmsg" role="status" hidden></div></div>
 <p class="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
 <div id="progout" hidden>
@@ -292,24 +406,33 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 </div>
 </div>
-
+</div>
+<div class="col">
 <section id="posbox" aria-label="Positionen">
-<div id="sort" class="cells" role="group" aria-label="Positionen sortieren"></div>
-<div id="list"></div>
+<h2>Positionen</h2>
+<div id="sort" class="seg" role="group" aria-label="Positionen sortieren"></div>
+<div id="list" class="card"></div>
 </section>
 <details id="statbox"><summary><span id="market"></span><span id="stat"></span></summary>
 <p><small id="status">Noch nicht verbunden</small></p>
 <p><small id="fx"></small></p>
 </details>
-<details id="salebox" hidden>
+<details id="salebox" class="card" hidden>
 <summary>Verkäufe und Dividenden</summary>
 <div id="slist"></div>
 <p><small>Realisierter Gewinn = Verkaufskurs minus Ø Kaufkurs beim Verkauf und minus Gebühr, vor Steuern. Das Finanzamt rechnet anders (zuerst gekaufte Stücke zuerst).</small></p>
 </details>
+</div></div>
 </div>
-<div id="settingsview" hidden>
+<div id="settingsview" class="narrow" hidden>
 <h2>Einstellungen</h2>
+<h3 class="sh">Darstellung</h3>
+<div class="card">
+<div id="farbe" class="seg" role="group" aria-label="Darstellung"></div>
+<small id="farbnote"></small>
+</div>
 <h3 class="sh">Konto</h3>
+<div class="card">
 <form id="fbform" hidden>
 <textarea name="cfg" rows="4" placeholder="firebaseConfig hier einfügen" aria-label="Firebase-Konfiguration" autocomplete="off" spellcheck="false" required></textarea>
 <button>Konto-Dienst verbinden</button>
@@ -335,54 +458,62 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </form>
 </div>
 <p id="acctmsg" role="status"></p>
+</div>
 <h3 class="sh">Datensicherung</h3>
+<div class="card">
 <div class="two"><button id="bksave" type="button">Als Datei sichern</button><button id="bkload" type="button">Wiederherstellen</button></div>
 <input id="bkfile" type="file" accept="application/json,.json" aria-label="Sicherungsdatei" hidden>
 <p id="bkmsg" role="status"></p>
 <small>Die Datei enthält Positionen, Verkäufe, Dividenden, Watchlist, Depotverlauf und die Werte für die Simulation, aber keine Zugangsdaten. Sie ist nicht verschlüsselt.</small>
+</div>
 <h3 class="sh" id="srctitle"></h3>
+<div class="card">
 <form id="keys">
 <button>Zugang speichern</button>
 <small id="srcnote"></small>
 <small id="splitstate"></small>
 </form>
+</div>
 <h3 class="sh">Firmenlogos</h3>
+<div class="card">
 <form id="lform">
 <input name="lkey" placeholder="Logo.dev Schlüssel (pk_…), optional" autocomplete="off">
 <button>Logo-Schlüssel speichern</button>
 <small>Für Firmenlogos. Den öffentlichen Schlüssel (pk_) verwenden, nie den geheimen (sk_). Leer speichern schaltet die Logos ab.</small>
 </form>
 </div>
-<div id="searchview" hidden>
+</div>
+<div id="searchview" class="narrow" hidden>
 <h2>Suche</h2>
 <input id="q" type="search" placeholder="Aktie suchen" aria-label="Aktie suchen" autocomplete="off" autocapitalize="off" enterkeyhint="search">
 <div id="results"></div>
 </div>
-<div id="watchview" hidden>
+<div id="watchview" class="narrow" hidden>
 <h2>Watchlist</h2>
 <select id="wsort" aria-label="Sortierung der Watchlist"><option value="neu">Zuletzt hinzugefügt</option><option value="abc">Alphabet</option><option value="wert_ab">Wert (absteigend)</option><option value="wert_auf">Wert (aufsteigend)</option><option value="aenderung">Größte Veränderung (24 h)</option></select>
-<div id="wlist"></div>
+<div id="wlist" class="card"></div>
 </div>
 <div id="toolsview" hidden>
-<div id="toolrow"><h2>Analysen</h2><button id="eyebtn3" type="button"></button></div>
-<section id="toolprog">
+<div id="toolrow"><h2>Analysen</h2><span class="round"><button id="eyebtn3" type="button"></button></span></div>
+<div class="cols"><div class="col">
+<section class="card" id="toolprog">
 <div class="head"><h3 id="tptitle">Prognose</h3><b id="tphead"></b></div>
 <p id="tpmsg" class="note" role="status" hidden></p>
 <div id="tpout" hidden><div id="tpfan"></div><div id="tpfoot"></div><p id="tppart" class="note" hidden></p></div>
 <button id="toolprogbtn" type="button">Zeitraum und Szenario ändern</button>
 </section>
-<section id="toolrisk">
+<section class="card" id="toolrisk">
 <div class="head"><h3>Schwankung im Jahr</h3><b id="drhead"></b></div>
 <p id="drmsg" class="note" role="status" hidden></p>
 <p id="drleft" class="note" hidden></p>
 <div id="drbars"></div>
-<div id="drspan" class="pills" role="group" aria-label="Zeitraum"></div>
+<div id="drspan" class="pills seg" role="group" aria-label="Zeitraum"></div>
 <details id="drmore" class="more"><summary>Alle Kennzahlen</summary>
 <p><small>Berechnet für dein heutiges Depot, nicht für deinen tatsächlichen Verlauf.</small></p>
 <div id="drout" hidden></div>
 </details>
 </section>
-<section id="toolcluster" hidden>
+<section class="card" id="toolcluster" hidden>
 <div class="head"><h3>Streuung</h3><b id="clhead"></b></div>
 <p id="clmsg" class="note" role="status" hidden></p>
 <div id="clout" hidden>
@@ -401,7 +532,8 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </details>
 </div>
 </section>
-<section id="toolstress">
+</div><div class="col">
+<section class="card" id="toolstress">
 <div class="head"><h3>Stresstest</h3><b id="sthead"></b></div>
 <p id="stleft" class="note" hidden></p>
 <div id="stpick" role="group" aria-label="Szenario"></div>
@@ -420,12 +552,12 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 </details>
 </section>
-<section id="toolsim"><details>
+<section class="card" id="toolsim"><details>
 <summary>Eine Aktie simulieren</summary>
 <p><small>Zeigt, wie sich ein Kurs in den nächsten Monaten entwickeln könnte und wie wahrscheinlich das ist. Wähle eine Aktie:</small></p>
 <div id="toollist"></div>
 </details></section>
-<section id="toolsimcfg"><details>
+<section class="card" id="toolsimcfg"><details>
 <summary>Werte für die Simulation</summary>
 <form id="simform" class="two">
 <label><small>Risikofreier Zins in %</small><input name="rf" inputmode="decimal" autocomplete="off" required style="width:100%"></label>
@@ -434,16 +566,19 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <small id="simcfgnote" style="grid-column:1/-1"></small>
 </form>
 </details></section>
+</div></div>
 <section><p class="note">Simulationen für dein heutiges Depot, keine Vorhersagen und keine Empfehlung zum Kaufen oder Verkaufen.</p></section>
 </div>
 <div id="chartview" hidden>
-<div id="titlerow"><button id="backbtn" type="button" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="title">Chart</h2><button id="actWatch" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button><button id="actEdit" type="button" aria-label="Position bearbeiten"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/></svg></button></div>
-<div id="pricerow"><div id="cprice" hidden></div><button id="eyebtn2" type="button"></button></div>
+<div class="cols"><div class="col">
+<div id="titlerow"><button id="backbtn" type="button" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="title">Chart</h2><button id="actWatch" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button><button id="actEdit" type="button" aria-label="Position bearbeiten"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/></svg></button></div>
+<div id="pricerow"><div id="cprice" hidden></div><span class="round"><button id="eyebtn2" type="button"></button></span></div>
 <div id="cday" class="strip" hidden></div>
-<div id="simrow" class="tabs" hidden><button id="kursbtn" type="button" aria-pressed="true">Kurs</button><button id="simbtn" type="button" aria-pressed="false">Simulation</button><button id="riskbtn" type="button" aria-pressed="false">Risiko</button></div>
+<div class="card" id="chartcard">
+<div id="simrow" class="tabs seg" role="group" aria-label="Ansicht" hidden><button id="kursbtn" type="button" aria-pressed="true">Kurs</button><button id="simbtn" type="button" aria-pressed="false">Simulation</button><button id="riskbtn" type="button" aria-pressed="false">Risiko</button></div>
 <div id="simbox" hidden>
-<div id="simh" role="group" aria-label="Zeitraum"></div>
-<div id="sims" role="group" aria-label="Szenario"></div>
+<div id="simh" class="seg" role="group" aria-label="Zeitraum"></div>
+<div id="sims" class="seg" role="group" aria-label="Szenario"></div>
 <div class="simwrap"><div id="simchart" class="simchart"></div><div id="simmsg" class="simmsg" role="status" hidden></div></div>
 <p class="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
 <div id="simout" hidden>
@@ -457,39 +592,50 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 <div id="riskprof" hidden>
 <p><small>Wie stark schwankt diese Aktie?</small></p>
-<div id="srspan" class="pills" role="group" aria-label="Zeitraum"></div>
+<div id="srspan" class="pills seg" role="group" aria-label="Zeitraum"></div>
 <p id="srmsg" role="status" hidden></p>
 <div id="srout" hidden></div>
 </div>
 <div id="wrap"><div id="chart"></div><div id="cmsg" hidden></div><div id="zoom"><button id="reset" type="button" aria-label="Zoom zurücksetzen">⟲</button><button id="zin" type="button" aria-label="Hineinzoomen">+</button><button id="zout" type="button" aria-label="Herauszoomen">−</button><button id="mode" type="button"></button></div></div>
-<div id="tfs"></div>
-<section id="posinfo" class="facts" aria-label="Deine Position" hidden></section>
-<form id="qform" hidden style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
-<form id="sform" hidden style="grid-template-columns:1fr 1fr"><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
-<form id="dform" hidden style="grid-template-columns:1fr 1fr"><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button style="grid-column:1/-1">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
+<div id="tfs" class="seg" role="group" aria-label="Kerzenlänge"></div>
+<p id="cdays" class="days" hidden></p>
+</div>
+</div><div class="col">
+<section id="posinfo" class="facts card" aria-label="Deine Position" hidden></section>
+<div id="acts" hidden><button id="actPos" type="button"></button><button id="actSell" type="button" aria-label="Verkauf erfassen">Verkauf</button><button id="actDiv" type="button" aria-label="Dividende erfassen">Dividende</button></div>
+</div></div>
+</div>
+</main>
+<nav id="nav" aria-label="Hauptbereiche"><div>
+<button id="homebtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Depot</button>
+<button id="watchbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Watchlist</button>
+<button id="searchbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>Suche</button>
+<button id="toolbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 17v-5M12 17V4M18 17V9"/></svg>Analysen</button>
+<button id="setbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Mehr</button>
+</div></nav>
+<div id="sheet" class="over" hidden>
+<div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheett">
+<div class="grab"><h2 id="sheett"></h2><button id="sheetx" type="button" aria-label="Schließen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+<div class="inner">
+<form id="qform" hidden><input name="qty" placeholder="Stückzahl" inputmode="decimal" required><input name="buy" placeholder="Kaufkurs in €" inputmode="decimal" required><input name="fee" placeholder="Gebühr (optional)" aria-label="Gebühr in €, optional" inputmode="decimal" autocomplete="off"><button>Speichern</button><small>Eine Gebühr wird in den Ø Kaufkurs eingerechnet.</small></form>
+<form id="sform" hidden><label><small>Verkaufte Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Verkaufskurs je Stück in €</small><input name="price" inputmode="decimal" autocomplete="off" required></label><label><small>Gebühr in € (optional)</small><input name="fee" inputmode="decimal" autocomplete="off"></label><label><small>Verkauft am</small><input name="date" type="date" required></label><button class="wide">Verkauf speichern</button><small>Der Ø Kaufkurs der übrigen Stücke und das Kursziel bleiben gleich.</small></form>
+<form id="dform" hidden><label><small>Dividende in €</small><input name="amount" inputmode="decimal" autocomplete="off" required></label><label><small>Erhalten am</small><input name="date" type="date" required></label><button class="wide">Dividende speichern</button><small>Der ganze Betrag für alle Stücke, so wie er auf deinem Konto ankam, also nach Steuern.</small></form>
 <div id="editbox" hidden>
-<form id="eform" style="grid-template-columns:1fr 1fr auto"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
-<form id="goal" hidden style="grid-template-columns:1fr auto auto;margin-top:8px">
+<form id="eform"><label><small>Stückzahl</small><input name="qty" inputmode="decimal" autocomplete="off" required></label><label><small>Ø Kaufkurs in €</small><input name="buy" inputmode="decimal" autocomplete="off" required></label><button>Speichern</button><small>Ersetzt die bisherigen Angaben. Das Kursziel bleibt erhalten; ein Ziel in % richtet sich nach dem neuen Kaufkurs.</small></form>
+<form id="goal" hidden>
 <input name="target" placeholder="Kursziel (leer = weg)" aria-label="Kursziel" inputmode="decimal">
 <select name="unit" aria-label="Einheit"><option value="eur">€</option><option value="pct">+ %</option></select>
 <button>Ziel speichern</button>
 </form>
 <button id="actDel" type="button" class="link">Position löschen</button>
 </div>
-<div id="acts" hidden><button id="actPos" type="button"></button><button id="actSell" type="button" aria-label="Verkauf erfassen">Verkauf</button><button id="actDiv" type="button" aria-label="Dividende erfassen">Dividende</button></div>
-
 </div>
-</main>
-<nav id="nav" aria-label="Hauptbereiche"><div>
-<button id="homebtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Depot</button>
-<button id="watchbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Watchlist</button>
-<button id="searchbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>Suche</button>
-<button id="toolbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 17v-5M12 17V4M18 17V9"/></svg>Analysen</button>
-<button id="setbtn" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Mehr</button>
-</div></nav>
-<div id="modal" hidden>
-<div class="card" role="dialog" aria-label="Position hinzufügen">
-<h2>Position hinzufügen</h2>
+</div>
+</div>
+<div id="modal" class="over" hidden>
+<div class="panel" role="dialog" aria-modal="true" aria-label="Position hinzufügen">
+<div class="grab"><h2>Position hinzufügen</h2><button id="cancel" type="button">Abbrechen</button></div>
+<div class="inner">
 <form id="add">
 <input name="sym" placeholder="US-Kürzel, z. B. AAPL" autocapitalize="characters" autocomplete="off" required>
 <input name="qty" placeholder="Stückzahl" inputmode="decimal" required>
@@ -498,12 +644,11 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 <button>Position speichern</button>
 <small>Bei vorhandenem Kürzel wird der Kauf addiert und der Durchschnittskurs berechnet. Eine Gebühr zählt zum Kaufkurs. Zum Korrigieren oder Verkaufen die Position in der Liste antippen.</small>
 </form>
-<button id="cancel" type="button">Abbrechen</button>
 <div id="buybox" hidden>
 <h3 class="sh">Vorschau: dein Depot mit dem Kauf</h3>
 <p id="buymsg" role="status" hidden></p>
 <div id="buyout" hidden>
-<div id="buyh" role="group" aria-label="Zeitraum"></div>
+<div id="buyh" class="seg" role="group" aria-label="Zeitraum"></div>
 <div id="buyinfo"></div>
 <p class="simhint"><b>Simulation, keine Vorhersage.</b> <small>Auch keine Empfehlung zum Kaufen oder Verkaufen.</small></p>
 <p><small id="buytext"></small></p>
@@ -515,16 +660,17 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
 </div>
 </div>
 </div>
+</div>
 <div id="signin" hidden>
-<div class="card" role="dialog" aria-modal="true" aria-labelledby="signt">
+<div class="panel" role="dialog" aria-modal="true" aria-labelledby="signt">
 <h2 id="signt">Willkommen bei Depot</h2>
 <p>Melde dich an oder lege ein Konto an. Dann hast du deine Positionen auf allen Geräten.</p>
 <div id="signbox"></div>
 <button id="signskip" type="button" class="link">Ohne Konto weiter</button>
 </div>
 </div>
-<div id="ask" hidden>
-<div class="card" role="dialog" aria-modal="true" aria-labelledby="askt">
+<div id="ask" class="over" hidden>
+<div class="panel" role="dialog" aria-modal="true" aria-labelledby="askt">
 <h2 id="askt"></h2>
 <p id="askx"></p>
 <button id="aska" type="button"></button>
@@ -959,6 +1105,65 @@ if(!isObj(keys)||!source.settings.fields.every(f=>typeof keys[f.name]==='string'
 let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,stream=null,seq=0;
 if(!Array.isArray(assets))assets=[];
 
+// ---------- Börsentage ----------
+// Ganztägig geschlossene und verkürzte Tage der US-Börsen nach den festen Regeln der NYSE (geprüft an deren Kalender für 2026 bis 2028).
+// Ein Feiertag am Samstag wird am Freitag nachgeholt, einer am Sonntag am Montag; nur Neujahr fällt am Samstag ersatzlos aus.
+const HOLIDAYS={},ymd=(y,m,d)=>new Date(Date.UTC(y,m-1,d)).toISOString().slice(0,10),dow=d=>new Date(d).getUTCDay();
+function holidays(y){
+ if(HOLIDAYS[y])return HOLIDAYS[y];
+ const off={},early={},nth=(m,day,n)=>ymd(y,m,1+(day-dow(ymd(y,m,1))+7)%7+7*(n-1));
+ const fixed=(m,d,name)=>{const w=dow(ymd(y,m,d));if(!(w===6&&m===1))off[ymd(y,m,d+(w===6?-1:w===0?1:0))]=name};
+ // Ostersonntag nach Gauß/Meeus
+ const a=y%19,b=Math.floor(y/100),c=y%100,g=Math.floor((8*b+13)/25),h=(19*a+b-Math.floor(b/4)-g+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),x=h+l-7*m+114;
+ fixed(1,1,'Neujahr');
+ off[nth(1,1,3)]='Martin-Luther-King-Tag';
+ off[nth(2,1,3)]='Presidents’ Day';
+ off[ymd(y,Math.floor(x/31),x%31+1-2)]='Karfreitag';
+ off[ymd(y,5,31-(dow(ymd(y,5,31))+6)%7)]='Memorial Day';
+ fixed(6,19,'Juneteenth');
+ fixed(7,4,'Unabhängigkeitstag');
+ off[nth(9,1,1)]='Labor Day';
+ off[nth(11,4,4)]='Thanksgiving';
+ fixed(12,25,'Weihnachten');
+ early[ymd(y,7,3)]='vor dem Unabhängigkeitstag';
+ early[new Date(Date.parse(nth(11,4,4))+864e5).toISOString().slice(0,10)]='nach Thanksgiving';
+ early[ymd(y,12,24)]='Heiligabend';
+ for(const d in early)if(off[d]||dow(d)%6===0)delete early[d];
+ return HOLIDAYS[y]={off,early};
+}
+const closedOn=d=>holidays(+d.slice(0,4)).off[d]||'',earlyOn=d=>holidays(+d.slice(0,4)).early[d]||'';
+const tradingDay=d=>dow(d)%6!==0&&!closedOn(d);
+// Zeitpunkt zu einer New Yorker Uhrzeit (Minuten ab Mitternacht)
+function nyAt(d,min){
+ const t=Date.parse(d)+min*6e4,n=nyTime(t);
+ return t+(Date.parse(d)-Date.parse(n.d))+(min-n.m)*6e4;
+}
+// Die Kursquelle kennt auch außerplanmäßige Schließungen: Vormittags in New York liegt die nächste Öffnung dann nicht mehr am selben Tag
+function closedToday(){
+ const n=nyTime(Date.now());
+ if(dow(n.d)%6===0||clock&&clock.open)return'';
+ return closedOn(n.d)||(clock&&clock.nextOpen>Date.now()&&n.m>=240&&n.m<780&&nyTime(clock.nextOpen).d>n.d?'außerplanmäßig':'');
+}
+const longDay=d=>new Date(d+'T12:00:00Z').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',timeZone:'UTC'});
+// Hinweis unter den Diagrammen: heute zu oder verkürzt, der nächste Werktag zu, dazu die Feiertage im gezeigten Zeitraum
+function dayNotes(from){
+ // Nach Mitternacht in Deutschland ist in New York noch der Tag davor
+ const today=nyTime(Date.now()).d,why=closedToday(),out=[],now=new Date(),at=now.getDate()===+today.slice(8)?'heute':'am '+longDay(today);
+ let next=today;
+ do next=nextDay(next);while(dow(next)%6===0);
+ if(why){
+  let open=next;
+  while(!tradingDay(open))open=nextDay(open);
+  out.push('US-Börse '+at+' ganztägig geschlossen: '+why+'. Nächster Handelstag: '+longDay(open));
+ }else if(earlyOn(today)&&dow(today)%6!==0)out.push('US-Börse '+at+' verkürzt ('+earlyOn(today)+'), Schluss um '+hhmm(nyAt(today,780))+'.');
+ if(closedOn(next))out.push('US-Börse am '+longDay(next)+' ganztägig geschlossen: '+closedOn(next)+'.');
+ if(from){
+  const past=[];
+  for(let d=nyTime(from).d;d<today;d=nextDay(d))if(closedOn(d))past.push(d.slice(8)+'.'+d.slice(5,7)+'. ('+closedOn(d)+')');
+  if(past.length)out.push('Im gezeigten Zeitraum ganztägig geschlossen: '+past.join(', ')+'.');
+ }
+ return out.join(' ');
+}
 let clock=null;
 async function loadClock(){
  if(ready())try{clock=await source.clock()||clock}catch{}
@@ -970,16 +1175,23 @@ function showMarket(){
  const mins=(+g('hour')%24)*60+ +g('minute'),weekday=!['Sat','Sun'].includes(g('weekday'));
  const hm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
  const day=t=>new Date(t).toLocaleDateString('de-DE',{weekday:'short'});
- const open=clock?clock.open:weekday&&mins>=570&&mins<960;
+ const today=nyTime(Date.now()).d,why=closedToday(),end=earlyOn(today)?780:960,late=end===780?1020:1200;
+ const open=clock?clock.open:weekday&&!why&&mins>=570&&mins<end;
  const dot=c=>`<span style="color:${c}">●</span> `;
  let h;
  if(open)h=dot('var(--up)')+'Börse offen'+(clock?' bis '+hm(clock.nextClose):'');
  else{
-  const ext=weekday?(mins>=240&&mins<570?'Vorbörse':mins>=960&&mins<1200?'Nachbörse':''):'';
-  h=ext?dot('#c98a12')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'Börse geschlossen';
+  const ext=weekday&&!why?(mins>=240&&mins<570?'Vorbörse':mins>=end&&mins<late?'Nachbörse':''):'';
+  h=ext?dot('var(--goal)')+ext+' (reguläre Börse geschlossen)':dot('var(--down)')+'Börse geschlossen'+(why?' ('+why+')':'');
   if(clock)h+=', öffnet '+day(clock.nextOpen)+' '+hm(clock.nextOpen)+' Uhr';
  }
  $('market').innerHTML=h;
+ showDays();
+}
+// Lange Zeiträume lassen die einzelnen Feiertage weg
+function showDays(){
+ const days={'1d':1,'1w':7,'1m':30}[hrange],first=days&&hist.length?Math.max(Date.now()-days*864e5,hist[0].t):0;
+ for(const [id,t] of [['hdays',dayNotes(first)],['cdays',dayNotes(0)]]){$(id).textContent=t;$(id).hidden=!t||id==='cdays'&&!($('simbox').hidden&&$('riskprof').hidden)}
 }
 // ---------- Verbindungsstatus und Alter der Kurse ----------
 // priceAt: Zeitpunkt des Handels hinter price; seenAt: wann die Kursquelle diesen Kurs zuletzt bestätigt hat; rejected: von ihr abgelehnte Kürzel
@@ -1024,11 +1236,11 @@ function nyTime(t){
  const g={};for(const x of NY.formatToParts(t))g[x.type]=x.value;
  return{d:g.year+'-'+g.month+'-'+g.day,m:g.hour%24*60+ +g.minute};
 }
-// Letzter Werktag, an dem die US-Börse schon geöffnet hat. Feiertage sind nicht bekannt: dann steht das (richtige) Datum am Kurs.
+// Letzter Handelstag, an dem die US-Börse schon geöffnet hat
 function sessionDay(){
  const n=nyTime(Date.now()),d=new Date(n.d+'T12:00:00Z');
  if(n.m<570)d.setUTCDate(d.getUTCDate()-1);
- while(d.getUTCDay()%6===0)d.setUTCDate(d.getUTCDate()-1);
+ while(!tradingDay(d.toISOString().slice(0,10)))d.setUTCDate(d.getUTCDate()-1);
  return d.toISOString().slice(0,10);
 }
 const isOld=(s,day=sessionDay())=>!!priceAt[s]&&nyTime(priceAt[s]).d<day;
@@ -1066,7 +1278,9 @@ const eur=v=>hide?`<span class="bl">${eurRaw(v)}</span>`:eurRaw(v);
 const local=t=>t-new Date(t*1000).getTimezoneOffset()*60;
 
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const UP=css('--up'),DOWN=css('--down'),MUTE=css('--mute');
+let UP,DOWN,MUTE,LINE;
+const plots=[],readColors=()=>{UP=css('--up');DOWN=css('--down');MUTE=css('--mute');LINE=css('--accent')};
+readColors();
 const chart=LightweightCharts.createChart($('chart'),{autoSize:true,localization:{locale:'de-DE'}});
 const series=chart.addCandlestickSeries();
 const vol=chart.addHistogramSeries({priceScaleId:'',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
@@ -1082,13 +1296,13 @@ function applyMode(){
  const u=UP,d=DOWN,t='rgba(0,0,0,0)';
  // Im Linienmodus bleiben die Kerzen unsichtbar im Hintergrund, damit Skala und Linien (Ziel, Kauf) unverändert funktionieren
  series.applyOptions(lineMode?{upColor:t,downColor:t,wickUpColor:t,wickDownColor:t,borderVisible:false}:{upColor:u,downColor:d,wickUpColor:u,wickDownColor:d,borderVisible:false});
- lineSeries.applyOptions({visible:lineMode,color:u});
+ lineSeries.applyOptions({visible:lineMode,color:LINE});
 }
 function theme(){
  chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
  applyMode();
 }
-chart.applyOptions({rightPriceScale:{minimumWidth:76,borderVisible:false},timeScale:{borderVisible:false}});
+chart.applyOptions({rightPriceScale:{minimumWidth:76,borderVisible:false},timeScale:{borderVisible:false,fixLeftEdge:true,fixRightEdge:true}});
 // iOS: verhindert, dass eine Zwei-Finger-Geste die Seite bzw. den Tab verkleinert
 for(const ev of ['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1212,7 +1426,7 @@ function setLine(l,price,o){
 }
 function showTarget(){
  const p=pos.find(x=>x.sym===sym);
- line=setLine(line,hide?null:targetOf(p),{color:'#c98a12',title:'Ziel'});
+ line=setLine(line,hide?null:targetOf(p),{color:css('--goal'),title:'Ziel'});
  buyLine=setLine(buyLine,hide?null:(p==null?undefined:p.buy),{color:MUTE,lineStyle:2,title:'Kauf'});
 }
 function showInput(){
@@ -1596,8 +1810,8 @@ function returnPoints(d){
 const HRANGES=[['1 T','1d'],['1 W','1w'],['1 M','1m'],['1 J','1y'],['Alles','all']],HMODES=[['Wert','wert'],['Gewinn','gewinn'],...(source.daily?[['Vergleich',CMP]]:[])];
 function histLegend(){
  $('hlegend').textContent=hmode===CMP?cmpLegend():hmode==='gewinn'
-  ?(hide?'Grün: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Grün: Gewinn in €, mit realisiertem Gewinn und Dividenden. Käufe und Verkäufe verändern ihn nicht.')
-  :(hide?'Grün: Veränderung zum eingesetzten Geld in %.':'Grün: Depotwert in €. Gestrichelt: eingezahlt.');
+  ?(hide?'Blau: Rendite seit Beginn des Zeitraums in %. Käufe und Verkäufe verändern sie nicht.':'Blau: Gewinn in €, mit realisiertem Gewinn und Dividenden. Käufe und Verkäufe verändern ihn nicht.')
+  :(hide?'Blau: Veränderung zum eingesetzten Geld in %.':'Blau: Depotwert in €. Gestrichelt: eingezahlt.');
 }
 // ---------- Gemeinsamer Kursspeicher ----------
 // Tagesschlusskurse und Wechselkurse ab 2016 für Simulation und Analysen. Sie gelten bis zum nächsten New Yorker Tag.
@@ -1729,7 +1943,7 @@ function weekChange(s){
 let cmp=null,cmpNote='',cmpNo=0,cmpWait=0;
 function cmpLegend(){
  const d=cmp&&cmp.day===nyToday()?cmp:null,from=d&&d.index.length?', ab '+deDate(d.index[0][0]):'';
- return'Grün: dein Depot. Weiß: S&P 500 in Euro (ETF '+source.index+'). Beide starten bei 0 %, Käufe und Verkäufe verändern sie nicht. Der ETF enthält alle Dividenden vor Steuern, dein Depot nur die eingetragenen. Alles sind Werte der Vergangenheit.'
+ return'Blau: dein Depot. Gegenlinie: S&P 500 in Euro (ETF '+source.index+'). Beide starten bei 0 %, Käufe und Verkäufe verändern sie nicht. Der ETF enthält alle Dividenden vor Steuern, dein Depot nur die eingetragenen. Alles sind Werte der Vergangenheit.'
   +(!d||d.all===undefined?'':' Vergleichskurse: '+(d.all?'alle US-Börsen':'nur Börse '+source.feed)+from+'.');
 }
 async function loadCmp(){
@@ -1767,12 +1981,12 @@ function drawCmp(fit){
   $('hcmp').textContent='Dein Depot: '+sign(a)+' · S&P 500: '+sign(b)+' · '+(diff?num(Math.abs(diff))+' Prozentpunkte '+(diff>0?'besser':'schlechter'):'gleichauf');
  }
  if(fit){hshown=hkey();restoreHView(hn?d[hn-1].depot:null)}
- showHNote();
+ showHNote();showDays();
 }
 // Linien, Skala und Knöpfe passend zur gewählten Ansicht
 function styleHist(){
  const on=hmode===CMP,f={type:'custom',formatter:hide||on?pctAxis:eurRaw};
- hv.applyOptions({priceFormat:f,topColor:on?'transparent':'rgba(53,194,163,.16)',bottomColor:on?'transparent':'rgba(53,194,163,.04)'});
+ hv.applyOptions({priceFormat:f,topColor:on?'transparent':LINE+'2e',bottomColor:on?'transparent':LINE+'05'});
  hc.applyOptions({priceFormat:f,color:css(on?'--ink':'--mute'),lineWidth:on?2:1,lineStyle:on?0:2,lastValueVisible:on});
  hchart.applyOptions({timeScale:{timeVisible:!on}});
  $('hr').children[0].hidden=on;$('hcmp').hidden=true;
@@ -1790,13 +2004,13 @@ function drawHist(fit){
  hv.setData(pv);hc.setData(asc(pt('c')));
  hn=pv.length;
  if(fit){hshown=hkey();restoreHView(pv.length?pv[pv.length-1].value:null)}
- hcount=d.length;showHNote();
+ hcount=d.length;showHNote();showDays();
 }
 {
  const fmt={type:'custom',formatter:hide?pctAxis:eurRaw};
- hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true,borderVisible:false},rightPriceScale:{borderVisible:false},
+ hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true,borderVisible:false,fixLeftEdge:true,fixRightEdge:true},rightPriceScale:{borderVisible:false},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
- hv=hchart.addAreaSeries({lineColor:css('--up'),lineWidth:2,priceFormat:fmt});
+ hv=hchart.addAreaSeries({lineColor:LINE,lineWidth:2,priceFormat:fmt});
  hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
  drawHist(true);
 }
@@ -1887,7 +2101,7 @@ function showTab(t){
  if(tab==='kurs')saveView();
  tab=t;simOn=t==='sim';simRun++;
  for(const k in TABS)$(TABS[k]).setAttribute('aria-pressed',k===t);
- $('simbox').hidden=t!=='sim';$('riskprof').hidden=t!=='risk';$('tfs').hidden=$('wrap').hidden=t!=='kurs';
+ $('simbox').hidden=t!=='sim';$('riskprof').hidden=t!=='risk';$('tfs').hidden=$('wrap').hidden=t!=='kurs';showDays();
  stockKey='';showStockRisk();
  if(simOn)return runSim();
  simRes=null;simRows=[];simDrawn='';
@@ -1905,7 +2119,7 @@ function simBand(){
   if(!all.length||all.some(p=>p[0]===null||p[1]===null))return;
   c.beginPath();
   all.forEach((p,i)=>c[i?'lineTo':'moveTo'](p[0]*hx,p[1]*vx));
-  c.closePath();c.fillStyle=UP+'33';c.fill();
+  c.closePath();c.fillStyle=LINE+'2e';c.fill();
  })})};
  return{attached:p=>{host=p},detached:()=>{host=null},updateAllViews(){},paneViews:()=>[view],set(d){data=d;if(host)host.requestUpdate()}};
 }
@@ -1918,7 +2132,7 @@ function simPlot(id){
  const c=LightweightCharts.createChart($(id),{autoSize:true,handleScroll:scroll(false),handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},timeScale:{fixLeftEdge:true,fixRightEdge:true},localization:{locale:'de-DE'},rightPriceScale:{scaleMargins:{top:.08,bottom:.08}},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
  const line=o=>c.addLineSeries({lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...o});
- const past=line({color:UP,lineWidth:2}),low=line({color:MUTE,lineWidth:1}),high=line({color:MUTE,lineWidth:1}),mid=line({color:css('--ink'),lineWidth:2,lineStyle:2}),band=simBand();
+ const past=line({color:LINE,lineWidth:2}),low=line({color:MUTE,lineWidth:1}),high=line({color:MUTE,lineWidth:1}),mid=line({color:css('--ink'),lineWidth:2,lineStyle:2}),band=simBand();
  // Am mittleren Verlauf, denn eine Linie außerhalb des Ausschnitts liefert keine Koordinaten
  mid.attachPrimitive(band);
  // home: sichtbarer Bereich ohne Zoom
@@ -1935,6 +2149,11 @@ function simPlot(id){
  },true);
  for(const e of ['pointerup','pointercancel','touchend'])addEventListener(e,()=>{if(home)setTimeout(check,50)},true);
  again.onclick=reset;box.after(again);
+ plots.push(()=>{
+  c.applyOptions({layout:{background:{color:css('--card')},textColor:MUTE},grid:{horzLines:{color:css('--line')}}});
+  past.applyOptions({color:LINE});low.applyOptions({color:MUTE});high.applyOptions({color:MUTE});mid.applyOptions({color:css('--ink')});
+  if(v.goal)v.goal.applyOptions({color:css('--goal')});
+ });
  const v={
   goal:null,chart:c,
   // before: Kurve bis heute, fan: ab heute [{time,low,mid,high}], goal: Kursziel oder 0. Ohne fan bleibt das Diagramm leer.
@@ -1946,7 +2165,7 @@ function simPlot(id){
    for(const [l,k] of [[low,'low'],[mid,'mid'],[high,'high']])l.setData(fan.map(x=>({time:x.time,value:x[k]})));
    band.set(fan);
    if(v.goal){past.removePriceLine(v.goal);v.goal=null}
-   if(goal)v.goal=past.createPriceLine({price:goal,color:'#c98a12',title:'Ziel'});
+   if(goal)v.goal=past.createPriceLine({price:goal,color:css('--goal'),title:'Ziel'});
    if(again.hidden||what!==view)reset();
    view=what;
   }
@@ -2137,7 +2356,7 @@ function drawToolProg(){
  const at=[];for(let i=0;i<=60;i++)at.push(Math.round(days*i/60));
  const val=(k,d)=>d?res[k][d]:1,lo=Math.min(...at.map(d=>val('low',d))),hi=Math.max(...at.map(d=>val('high',d))),h=hi-lo||1;
  const pts=(k,a)=>a.map(d=>(d/days*358).toFixed(1)+','+(102-(val(k,d)-lo)/h*100).toFixed(1)),y=(102-(1-lo)/h*100).toFixed(1);
- setHTML($('tpfan'),'<svg viewBox="0 0 358 104" preserveAspectRatio="none" role="img" aria-label="Fächer der simulierten Verläufe"><polygon fill="'+UP+'" fill-opacity=".28" points="'+[...pts('high',at),...pts('low',[...at].reverse())].join(' ')+'"/><path d="M0 '+y+'H358" stroke="'+css('--edge')+'" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="'+css('--ink')+'" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts('mid',at).join(' ')+'"/></svg>');
+ setHTML($('tpfan'),'<svg viewBox="0 0 358 104" preserveAspectRatio="none" role="img" aria-label="Fächer der simulierten Verläufe"><polygon style="fill:var(--accent)" fill-opacity=".2" points="'+[...pts('high',at),...pts('low',[...at].reverse())].join(' ')+'"/><path d="M0 '+y+'H358" style="stroke:var(--edge)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><polyline fill="none" style="stroke:var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts('mid',at).join(' ')+'"/></svg>');
  setHTML($('tpfoot'),'<span>Mitte '+(hide?simPct(end.mid-1):whole(end.mid)+' €')+'</span><span>Verlust in '+simProb(end.loss)+' der Fälle</span>');
  $('tppart').hidden=!o.names;$('tppart').textContent=o.names?'Deckt '+Math.floor(o.part*100)+' % deines Depots ab. Nicht enthalten: '+o.names+'.':'';
 }
@@ -2168,7 +2387,7 @@ function checkBuy(){
  $('buybox').hidden=!on;$('buyout').hidden=true;
  if(!on)return;
  // Unter den Knöpfen, damit beim Tippen nichts verrutscht
- const above=f.id==='add'?$('cancel'):$('qform');
+ const above=$(f.id);
  if(above.nextElementSibling!==$('buybox'))above.after($('buybox'));
  if(q.length>1)return buyMsg('Die Stückzahl „'+f.qty+'“ ist nicht eindeutig. Schreibe zum Beispiel '+q.map(v=>plainNum(v,3)).join(' oder ')+'.');
  buyMsg('Vorschau wird berechnet …');
@@ -2320,6 +2539,8 @@ showNav();
  addEventListener('focusout',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!typing())$('nav').hidden=false},1000)});
 }
 function setView(v){
+ const was=view;
+ if(v!=='chart')showForm(null);
  if(view==='home'&&v!=='home')saveHView();
  view=v;$('homeview').hidden=v!=='home';$('watchview').hidden=v!=='watch';$('settingsview').hidden=v!=='settings';$('toolsview').hidden=v!=='tools';$('chartview').hidden=v!=='chart';$('searchview').hidden=v!=='search';
  showNav();
@@ -2329,6 +2550,7 @@ function setView(v){
  if($('srout').hidden)stockKey='';
  showToolProg();showDepotRisk();showStockRisk();
  try{scrollTo(0,0)}catch{}
+ if(typeof moveView==='function')moveView(was,v);
 }
 function openChart(s){
  if(view!=='chart')backTo=view;else saveView();
@@ -2452,7 +2674,7 @@ function drawDepotRisk(r,name,left){
 }
 // ---------- Klumpenrisiko ----------
 const together=v=>v>=.7?'laufen meist gemeinsam':v>=.4?'laufen teilweise gemeinsam':'weitgehend unabhängig';
-const SHADES=['#35c2a3','#2a8f7a','#1f6355','#8b98a2','#5b6a74','#3a444c'];
+const SHADES=[1,2,3,4,5,6].map(i=>'var(--s'+i+')');
 function drawCluster(r,name,left){
  if(!r.pairs)return clMsg('Nötig sind mindestens '+Kennzahlen.FEW+' Handelstage, an denen alle Positionen Kurse haben. Bisher sind es '+r.days+'. '+left);
  const el=(t,x)=>Object.assign(document.createElement(t),{textContent:x||''}),whole=x=>Math.round(x*100)+' %',n=r.parts.length,few=Math.round(r.count);
@@ -2553,7 +2775,18 @@ function goBack(){if(view==='chart')saveView();if(backTo==='tools')showTools();s
 const FORMS=['qform','sform','editbox','dform'];
 function showForm(id){for(const f of FORMS)$(f).hidden=f!==id;stickActs();checkBuy()}
 // Ein offenes Formular braucht den Platz über der Bildschirmtastatur
-function stickActs(){$('acts').classList.toggle('still',FORMS.some(f=>!$(f).hidden))}
+function stickActs(){$('acts').classList.toggle('still',FORMS.some(f=>!$(f).hidden));syncSheet()}
+let sheetForm='';
+function syncSheet(){
+ const id=FORMS.find(f=>!$(f).hidden);
+ if(id){
+  $('sheett').textContent=id==='qform'?pos.some(p=>p.sym===sym)?'Kauf erfassen':'Position anlegen':{sform:'Verkauf erfassen',dform:'Dividende erfassen',editbox:'Position bearbeiten'}[id];
+  sheetForm=id;
+ }
+ // Beim Schließen bleibt der Inhalt stehen, bis das Fenster weg ist
+ for(const f of FORMS)$(f).classList.toggle('leaving',!id&&f===sheetForm);
+ if($('sheet').hidden===!!id)$('sheet').hidden=!id;
+}
 function updateActs(){
  const has=!!sym&&pos.some(p=>p.sym===sym);
  $('simrow').hidden=!sym||!source.daily;
@@ -2599,7 +2832,7 @@ function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
 function mkRow(table){
  const row=document.createElement('div');
  row.className='row';
- if(table)row.innerHTML='<button class="pick"><span class="cells"><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="sp"></span><span class="dy"></span><span class="rt"></span></span></button>';
+ if(table)row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="mid"><span class="sp"></span><span class="dy"></span></span><span class="rt"></span></button>';
  else row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><span class="tk"></span><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
  return row;
 }
@@ -2615,11 +2848,11 @@ function syncRows(box,rows,empty){
   if(!row){
    have.set(id,row=mkRow(day!==undefined));row.dataset.sym=p.sym;
    row.querySelector('.nm').textContent=p.name||p.sym;
-   if(day===undefined){
+   {
    const av=row.querySelector('.av'),im=logoImg(p.sym);
    av.textContent=(p.name||p.sym)[0].toUpperCase();
    if(im)av.append(im);
-   row.querySelector('.tk').textContent=p.name?p.sym+(sub?' · ':''):'';
+   if(day===undefined)row.querySelector('.tk').textContent=p.name?p.sym+(sub?' · ':''):'';
    }
   }
   keep.add(id);
@@ -2958,9 +3191,7 @@ for(const [t,v] of [['Position','name'],['Heute','heute'],['Gewinn','gewinn'],['
  const b=document.createElement('button');
  b.type='button';b.textContent=t;b.value=v;b.setAttribute('aria-pressed',v===sortBy);
  b.onclick=()=>{sortBy=v;save('sort',v);$('sort').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
- // Gewinn und Wert stehen in derselben Spalte
- if(v==='gewinn')$('sort').append(document.createElement('span'));
- (v==='gewinn'||v==='wert'?$('sort').lastChild:$('sort')).append(b);
+ $('sort').append(b);
 }
 $('q').oninput=showResults;
 $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const r=$('q').value.trim()&&assets.length?search($('q').value):[];if(r[0])pick(r[0])}};
@@ -3568,6 +3799,16 @@ async function restoreBackup(file){
   bkNote('Wiederhergestellt: '+backupTxt(b)+'.');
  }catch(e){bkNote(e.message)}
 }
+{
+ const names=[['Wie das Gerät','auto'],['Hell','hell'],['Dunkel','dunkel']],show=()=>[...$('farbe').children].forEach((b,i)=>b.setAttribute('aria-pressed',names[i][1]===handy.color()));
+ for(const [t,v] of names){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=t;b.onclick=()=>{handy.setColor(v);show()};
+  $('farbe').append(b);
+ }
+ show();handy.onColor(show);
+ $('farbnote').textContent=handy.fixedDark?'Dieses Android kennt keine eigene Einstellung für Hell und Dunkel. „Wie das Gerät“ heißt hier dunkel.':'Gilt nur auf diesem Gerät.';
+}
 $('bksave').onclick=saveBackup;
 // Android graut Sicherungen sonst aus, wenn die Dateiverwaltung sie nicht als JSON erkennt; geprüft wird der Inhalt ohnehin
 if(handy.app)$('bkfile').accept='*/*';
@@ -3612,7 +3853,171 @@ setInterval(loadClock,3e5);
 // In der Android-App liegen alle Dateien auf dem Gerät, dort wäre der Service Worker überflüssig.
 if(!window.Capacitor&&'serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 // Ab hier sind alle Knöpfe verbunden. Fehlt das, zeigt start-1.js nach dem Laden eine Meldung.
+// Wechselt Hell und Dunkel, während die App offen ist, färben sich auch die Diagramme um
+handy.onColor(()=>{
+ readColors();theme();draw();
+ hchart.applyOptions({layout:{background:{color:css('--card')},textColor:MUTE},grid:{horzLines:{color:css('--line')}}});
+ hv.applyOptions({lineColor:LINE});styleHist();
+ if(line)line.applyOptions({color:css('--goal')});if(buyLine)buyLine.applyOptions({color:MUTE});
+ plots.forEach(f=>f());
+});
 depotReady=true;
+</script>
+<script>
+// ---------- Bewegung ----------
+// Fenster von unten, gleitende Felder in Umschaltern und Leiste, Übergänge zwischen den Ansichten.
+// Regeln: Jede Bewegung startet beim Wert, der gerade zu sehen ist, lässt sich jederzeit umkehren und sperrt nie die Bedienung.
+// Der Rest der App setzt nur hidden, aria-pressed und aria-current. Hier wird darauf reagiert; fehlt dieses Skript, bleibt alles bedienbar.
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),big=matchMedia('(min-width:900px)');
+// Feder mit Startgeschwindigkeit. damp 1 = kein Nachschwingen, resp = ungefähre Dauer in Sekunden
+function spring({from,to,v=0,damp=1,resp=.34,step,done}){
+ const w=2*Math.PI/resp;
+ let x=from,last=performance.now(),id=requestAnimationFrame(function tick(now){
+  for(let t=Math.min(.064,Math.max(0,now-last)/1000);t>0;t-=.004){const h=Math.min(t,.004);v+=(-w*w*(x-to)-2*damp*w*v)*h;x+=v*h}
+  last=now;
+  if(Math.abs(x-to)<.001&&Math.abs(v)<.01){step(to);id=0;if(done)done();return}
+  step(x);id=requestAnimationFrame(tick);
+ });
+ return{stop(){cancelAnimationFrame(id)}};
+}
+
+// ---------- Fenster ----------
+// q: 0 = zu, 1 = offen, über 1 = beim Ziehen über den Rand hinaus
+const DISMISS={sheet:()=>showForm(null),modal:closeAdd},overs=['sheet','modal','ask'].map(id=>({id,el:$(id),panel:$(id).querySelector('.panel'),q:0,open:false,run:null,v:0}));
+const slides=o=>o.id!=='ask'&&!big.matches;
+function place(o,q){
+ o.q=q;
+ o.el.style.setProperty('--dim',Math.max(0,Math.min(1,q)));
+ if(calm.matches){o.panel.style.transform='';o.panel.style.opacity=q;return}
+ o.panel.style.opacity=slides(o)?'':Math.min(1,q*1.4);
+ o.panel.style.transform=slides(o)?q===1?'':'translateY('+(1-q)*o.panel.offsetHeight+'px)':q===1?'':'scale('+(.94+.06*q)+')';
+}
+function move(o,to,v,damp){
+ if(o.run)o.run.stop();
+ o.run=spring({from:o.q,to,v,damp,resp:slides(o)?.38:.3,step:q=>place(o,q),done(){o.run=null;if(!to){o.el.classList.remove('leaving');if(o.id==='sheet'){sheetForm='';for(const f of FORMS)$(f).classList.remove('leaving')}}}});
+}
+let from=null;
+addEventListener('focusin',e=>{if(document.querySelector('main').contains(e.target))from=e.target});
+function follow(o){
+ const open=!o.el.hidden;
+ if(open===o.open)return;
+ o.open=open;
+ if(open){
+  o.el.classList.remove('leaving');
+  place(o,o.q);move(o,1,0);
+  if(!o.el.contains(document.activeElement)&&o.id==='sheet')$('sheetx').focus();
+ }else{
+  o.el.classList.add('leaving');
+  move(o,0,o.v);o.v=0;
+ }
+ // Was unter einem Fenster liegt, ist für Tastatur und Vorlesen nicht erreichbar
+ const top=overs.filter(x=>x.open).pop();
+ for(const e of [document.querySelector('main'),$('nav')])e.inert=!!top;
+ for(const x of overs)x.el.inert=x.open&&x!==top;
+ if(!top&&from&&from.tagName==='BUTTON'&&from.offsetWidth&&(document.activeElement===document.body||o.el.contains(document.activeElement)))from.focus({preventScroll:true});
+}
+{
+ const seen=new MutationObserver(()=>{syncSheet();overs.forEach(follow)});
+ for(const id of [...FORMS,'sheet','modal','ask'])seen.observe($(id),{attributes:true,attributeFilter:['hidden']});
+}
+overs.forEach(follow);
+$('sheetx').onclick=()=>showForm(null);
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))showForm(null)});
+addEventListener('keydown',e=>{
+ if(e.key==='Tab')document.documentElement.classList.add('keys');
+ if(e.key!=='Escape')return;
+ const top=overs.filter(x=>x.open).pop();
+ if(!top)return;
+ if(DISMISS[top.id])DISMISS[top.id]();
+ else if(!$('askc').hidden&&$('askc').textContent==='Abbrechen')$('askc').click();
+});
+addEventListener('pointerdown',()=>document.documentElement.classList.remove('keys'),true);
+// Am Kopf oder, wenn der Inhalt ganz oben steht, auch am Inhalt nach unten wegziehen
+for(const o of overs.filter(x=>DISMISS[x.id])){
+ const grab=o.el.querySelector('.grab'),inner=o.el.querySelector('.inner');
+ let h=1,start=0,q0=0,trail=null;
+ const begin=y=>{if(o.run)o.run.stop();o.run=null;h=o.panel.offsetHeight;start=y;q0=o.q;trail=[[performance.now(),y]]};
+ const drag=y=>{
+  const now=performance.now(),d=(1-q0)*h+y-start;
+  trail.push([now,y]);while(trail.length>2&&now-trail[0][0]>90)trail.shift();
+  // Nach oben gibt das Fenster nur zunehmend schwerer nach
+  place(o,1-(d<0?d*h*.55/(h-.55*d)*.35:d)/h);
+ };
+ const drop=()=>{
+  if(!trail)return;
+  const a=trail[0],b=trail[trail.length-1],late=performance.now()-b[0]>80,v=late||b[0]===a[0]?0:(b[1]-a[1])/(b[0]-a[0])*1000;
+  trail=null;
+  // Wohin würde der Schwung das Fenster tragen? Das entscheidet, nicht der Ort des Loslassens
+  if((1-o.q)*h+v*.499>h/2){o.v=-v/h;DISMISS[o.id]()}else move(o,1,-v/h,Math.abs(v)>200?.8:1);
+ };
+ grab.addEventListener('pointerdown',e=>{if(e.button||!slides(o)||!o.open||e.target.closest('button'))return;grab.setPointerCapture(e.pointerId);begin(e.clientY)});
+ grab.addEventListener('pointermove',e=>{if(trail)drag(e.clientY)});
+ for(const t of ['pointerup','pointercancel'])grab.addEventListener(t,drop);
+ let y0=null;
+ inner.addEventListener('touchstart',e=>{y0=slides(o)&&e.touches.length===1&&inner.scrollTop<=0?e.touches[0].clientY:null},{passive:true});
+ inner.addEventListener('touchmove',e=>{
+  if(y0===null)return;
+  const y=e.touches[0].clientY;
+  if(!trail){if(y<=y0||!e.cancelable){y0=null;return}if(y-y0<6)return e.preventDefault();begin(y)}
+  e.preventDefault();drag(y);
+ },{passive:false});
+ for(const t of ['touchend','touchcancel'])inner.addEventListener(t,()=>{if(y0!==null)drop();y0=null});
+}
+// Der Browser rollt beim Tippen manchmal auch die feste Fläche hinter dem Fenster; sie gehört immer an den Anfang
+for(const o of overs)o.el.addEventListener('scroll',()=>{o.el.scrollTop=0});
+// Fenster steht über der Bildschirmtastatur
+if(window.visualViewport)for(const t of ['resize','scroll'])visualViewport.addEventListener(t,()=>{
+ const k=innerHeight-visualViewport.height-visualViewport.offsetTop;
+ document.documentElement.style.setProperty('--kb',(k>80&&visualViewport.scale<1.05?Math.round(k):0)+'px');
+});
+
+// ---------- Gleitende Felder ----------
+{
+ const bar=$('nav').firstElementChild,groups=[...document.querySelectorAll('.seg'),bar],todo=new Set();
+ const fit=(g,glide)=>{
+  const on=g===bar?bar.querySelector('[aria-current]'):[...g.querySelectorAll('[aria-pressed=true]')].find(b=>b.offsetWidth);
+  if(!on||!on.offsetWidth){g.classList.remove('live','moving');return}
+  g.classList.toggle('moving',!!glide&&g.classList.contains('live'));
+  for(const [k,v] of [['--x',on.offsetLeft],['--y',on.offsetTop],['--w',on.offsetWidth],['--h',on.offsetHeight]])g.style.setProperty(k,v+'px');
+  g.classList.add('live');
+ };
+ new MutationObserver(l=>{
+  if(!todo.size)requestAnimationFrame(()=>{todo.forEach(g=>fit(g,true));todo.clear()});
+  for(const m of l){const g=m.target.closest('.seg')||(bar.contains(m.target)?bar:null);if(g)todo.add(g)}
+ }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-current']});
+ groups.forEach(g=>fit(g));
+ if(window.ResizeObserver){const r=new ResizeObserver(l=>l.forEach(e=>{if(!todo.has(e.target))fit(e.target)}));groups.forEach(g=>r.observe(g))}
+}
+
+// ---------- Ansichten ----------
+// Tiefer hinein kommt von rechts, zurück von links; nebeneinander liegende Bereiche in der Richtung, in der sie in der Leiste stehen
+function moveView(was,v){
+ topbar();
+ const el=$(v+'view'),order=Object.keys(NAV);
+ if(was===v||!el.animate)return;
+ const deep=v==='chart'||was==='chart',dir=v==='chart'?1:was==='chart'?-1:Math.sign(order.indexOf(v)-order.indexOf(was));
+ el.animate([{opacity:0,transform:calm.matches?'none':'translateX('+dir*(deep&&!big.matches?44:10)+'px)'},{opacity:1,transform:'none'}],{duration:calm.matches?160:deep?340:220,easing:'cubic-bezier(.32,.72,0,1)'});
+}
+// Beim Rollen wandern Titel und Wert in eine schmale Leiste oben
+function topbar(){
+ const bar=$('topbar'),chart=view==='chart',big=chart?$('cprice'):view==='home'?$('total'):$(view+'view').querySelector('h2'),gone=scrollY>8&&big.getBoundingClientRect().bottom<48;
+ $('titlerow').classList.toggle('stuck',chart&&scrollY>4);
+ if(chart&&gone&&!big.hidden)$('title').setAttribute('data-v',big.textContent);else $('title').removeAttribute('data-v');
+ bar.classList.toggle('on',!chart&&gone);
+ if(chart||!gone)return;
+ bar.setAttribute('data-t',view==='home'?'Depot':big.textContent);
+ bar.setAttribute('data-v',view==='home'&&!hide?big.textContent:'');
+}
+{
+ let due=0;
+ const soon=()=>{due=due||requestAnimationFrame(()=>{due=0;topbar()})};
+ addEventListener('scroll',soon,{passive:true});
+ const watch=new MutationObserver(soon);
+ for(const id of ['total','cprice'])watch.observe($(id),{childList:true,subtree:true,characterData:true});
+ $('topbar').onclick=()=>scrollTo({top:0,behavior:calm.matches?'auto':'smooth'});
+}
+// Erst damit zeigt Safari auf dem iPhone gedrückte Knöpfe sofort an
+document.addEventListener('touchstart',()=>{},{passive:true});
 </script>
 </body>
 </html>

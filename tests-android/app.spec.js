@@ -142,6 +142,40 @@ test('Sicherung speichern und wieder einlesen',async()=>{
  await expect(page.locator('#bkmsg')).toContainText('Wiederhergestellt: 1 Position');
  await shot('wiederhergestellt');
 });
+test('Hell und Dunkel folgen dem Handy oder der Wahl in den Einstellungen, auch nach dem Neustart',async()=>{
+ let page=await open();
+ const dark=()=>page.evaluate(()=>document.documentElement.classList.contains('dark')),pick=t=>page.locator('#farbe').getByRole('button',{name:t}).click();
+ // Statusleiste auf dem Bildschirmfoto: dunkle Fläche mit heller Schrift oder umgekehrt, sonst „unlesbar“
+ const bars=async()=>page.evaluate(async src=>{
+  const i=new Image();i.src=src;await i.decode();
+  const c=document.createElement('canvas');c.width=i.width;c.height=120;
+  const x=c.getContext('2d');x.drawImage(i,0,0);
+  const d=x.getImageData(0,0,c.width,120).data,l=[];
+  for(let k=0;k<d.length;k+=4)l.push((d[k]+d[k+1]+d[k+2])/3);
+  l.sort((a,b)=>a-b);
+  const mid=l[l.length>>1],lo=l[0],hi=l[l.length-1];
+  return mid<60&&hi>150?true:mid>180&&lo<120?false:'unlesbar '+[lo,mid,hi].map(Math.round);
+ },'data:image/png;base64,'+(await dev.screenshot()).toString('base64'));
+ const show=async()=>{if(await page.locator('#settingsview').isHidden())await page.locator('#setbtn').click()};
+ try{
+  for(const [night,want] of [['no',false],['yes',true],['no',false]]){
+   await sh('cmd uimode night '+night);
+   await expect.poll(dark,{message:'Handy nachts '+night}).toBe(want);
+   await expect.poll(bars,{message:'Statusleiste nachts '+night}).toBe(want);
+  }
+  await show();await shot('hell');
+  await pick('Dunkel');
+  expect(await dark()).toBe(true);await expect.poll(bars).toBe(true);
+  await page.waitForTimeout(6000);
+  page=await open();
+  expect(await dark()).toBe(true);await expect.poll(bars).toBe(true);
+  await show();await shot('dunkel');
+  await pick('Hell');await sh('cmd uimode night yes');await page.waitForTimeout(1500);
+  expect(await dark()).toBe(false);await expect.poll(bars).toBe(false);
+  await pick('Wie das Gerät');
+  await expect.poll(dark).toBe(true);
+ }finally{await sh('cmd uimode night no')}
+});
 test('Links nach außen öffnen sich nicht in der App',async()=>{
  const page=await open();
  await page.evaluate(()=>{const a=document.createElement('a');a.href='https://www.tradingview.com/';a.target='_blank';document.body.append(a);a.click()});
