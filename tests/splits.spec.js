@@ -1,4 +1,4 @@
-const {test,expect,FIRESTORE,firestore,docPath,stored,local,addPosition,openPosition}=require('./helpers');
+const {test,expect,HOME,FIRESTORE,firestore,docPath,stored,local,addPosition,openPosition}=require('./helpers');
 // Tage nach New Yorker Datum, relativ zu heute, damit die Tests an jedem Tag gelten
 const ny=(n=0)=>new Date(Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'America/New_York'}))+n*864e5).toISOString().slice(0,10);
 const split=(old_rate,new_rate,ex_date=ny(-1),symbol='AAPL')=>({symbol,old_rate,new_rate,ex_date});
@@ -152,7 +152,7 @@ for(const [name,pos,qty] of [['zum Bestand',[DONE],140],['nach Komplettverkauf',
 
 test('Zwei Tabs: im einen bestätigt, im anderen erledigt',async({device})=>{
  const page=await device({storage:{pos:[AAPL]},market:market([split(1,10)])}),tab=await page.context().newPage();
- await tab.goto('/index.html');
+ await tab.goto(HOME);
  await expect(box(tab)).toBeVisible();
  await yes(page).click();
  await expect(box(tab)).toBeHidden();
