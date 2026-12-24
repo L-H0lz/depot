@@ -88,9 +88,9 @@ test('Verlauf und Aktienchart lassen sich nicht über den ersten und letzten Wer
  // Auch ein früher gespeicherter Ausschnitt im Leeren wird zurechtgerückt
  const page=await device({storage:{pos:[AAPL],hist,hrange:'1m',hviews:{'1m€':{from:-60,to:60,price:null}}}});
  // Leerer Platz links und rechts in Pixeln, von der Mitte des ersten und letzten Werts
- const empty=(c,s)=>page.evaluate(([c,s])=>{const C=c==='hchart'?hchart:chart,S=s==='hv'?hv:series,t=C.timeScale(),d=S.data(),r=t.getVisibleLogicalRange(),step=t.width()/(r.to-r.from);return[Math.max(0,t.logicalToCoordinate(0))-step,Math.max(0,t.width()-t.logicalToCoordinate(d.length-1))-step]},[c,s]);
+ const empty=(c,s)=>page.evaluate(([c,s])=>{const C=c==='hchart'?hchart:chart,S=s==='hv'?hv:series,t=C.timeScale(),d=S.data(),r=t.getVisibleLogicalRange();if(!r)return[1e3];/* noch nicht gezeichnet */const step=t.width()/(r.to-r.from);return[Math.max(0,t.logicalToCoordinate(0))-step,Math.max(0,t.width()-t.logicalToCoordinate(d.length-1))-step]},[c,s]);
  const check=async(id,c,s)=>{
-  const full=async()=>{for(const x of await empty(c,s))expect(x).toBeLessThan(2)},span=()=>page.evaluate(c=>{const r=(c==='hchart'?hchart:chart).timeScale().getVisibleLogicalRange();return r.to-r.from},c),b=await page.locator(id).boundingBox();
+  const full=()=>expect.poll(async()=>Math.max(...await empty(c,s))).toBeLessThan(2),span=()=>page.evaluate(c=>{const r=(c==='hchart'?hchart:chart).timeScale().getVisibleLogicalRange();return r.to-r.from},c),b=await page.locator(id).boundingBox();
   const drag=async(a,z)=>{await page.mouse.move(b.x+b.width*a,b.y+60);await page.mouse.down();await page.mouse.move(b.x+b.width*z,b.y+60,{steps:8});await page.waitForTimeout(120);await page.mouse.up();await page.waitForTimeout(150)};
   await full();
   // Ganz herausgezoomt und in beide Richtungen gezogen
@@ -103,9 +103,9 @@ test('Verlauf und Aktienchart lassen sich nicht über den ersten und letzten Wer
   await expect.poll(from).toBeCloseTo(8,0);
   const at=await from(),wide=await span();
   await drag(.2,.4);
-  expect(await from()).toBeLessThan(at-.5);expect(Math.abs(await span()-wide)).toBeLessThan(.1);
+  await expect.poll(from).toBeLessThan(at-.5);await expect.poll(async()=>Math.abs(await span()-wide)).toBeLessThan(.1);
   for(let i=0;i<4;i++)await drag(.05,.75);
-  await full();expect(Math.abs(await span()-wide)).toBeLessThan(.1);
+  await full();await expect.poll(async()=>Math.abs(await span()-wide)).toBeLessThan(.1);
  };
  await expect.poll(()=>page.evaluate(()=>hv.data().length)).toBeGreaterThan(100);
  await check('#hchart','hchart','hv');
