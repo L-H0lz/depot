@@ -1,5 +1,5 @@
 // Design: Fenster zum Wegziehen, Diagrammränder, Hell und Dunkel, großer Bildschirm, Börsentage. Dazu die Weiterleitung von /neu/.
-const {test,expect,local,openPosition}=require('./helpers');
+const {test,expect,local,openPosition,simulate,KEYS}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:5,buy:90};
 const top=page=>page.locator('#sheet .panel').evaluate(e=>Math.round(e.getBoundingClientRect().top));
 // Steht das Fenster, setzt die Feder keine Verschiebung mehr
@@ -33,8 +33,18 @@ test('Fenster: folgt dem Finger, federt zurück, schließt bei weitem Zug und be
  await page.locator('#actSell').click();await rest(page);
  // In der App mit einem echten Wisch: Die Mausbefehle kommen im Emulator zu langsam an, um Schwung zu ergeben
  if(phone){
-  const g=await page.locator('#sheet .grab').boundingBox(),[dpr,sy]=await page.evaluate(()=>[devicePixelRatio,screenY]),px=v=>Math.round(v*dpr);
-  await phone.shell(`input swipe ${px(g.x+60)} ${px(g.y+20+sy)} ${px(g.x+60)} ${px(g.y+110+sy)} 80`);
+  // Die Seite beginnt je nach Android unter der Statusleiste: Ein Tipp an den Rand des Fensters zeigt, wo die Finger ankommen
+  const g=await page.locator('#sheet .grab').boundingBox(),dpr=await page.evaluate(()=>{window.at=null;addEventListener('touchstart',e=>{window.at=e.touches[0].clientY},{once:true,capture:true});return devicePixelRatio});
+  await phone.shell(`input tap ${Math.round((g.x+8)*dpr)} ${Math.round((g.y+60)*dpr)}`);
+  await expect.poll(()=>page.evaluate(()=>window.at)).not.toBe(null);
+  const off=g.y+60-await page.evaluate(()=>window.at),wipe=(y1,y2,ms)=>phone.shell(['input swipe',g.x+60,y1+off,g.x+60,y2+off].map(v=>typeof v==='number'?Math.round(v*dpr):v).join(' ')+' '+ms);
+  // Neben dem Fenster und an seinem Inhalt gewischt: Die Seite dahinter bleibt stehen
+  const y0=await page.evaluate(()=>scrollY);
+  await wipe(g.y-60,g.y-260,300);await wipe(g.y+160,g.y-60,300);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(()=>scrollY)).toBe(y0);
+  await expect(form).toBeVisible();
+  await wipe(g.y+20,g.y+110,80);
  }else{await pull(page,70,60,4);await page.mouse.up()}
  await expect(form).toBeHidden();await expect(page.locator('#sheet')).toBeHidden();
 });
@@ -257,5 +267,33 @@ test('Die Adresse der Vergleichsfassung führt zur App, Daten bleiben, ihr Servi
  await expect(page).toHaveURL(/^[^/]+\/\/[^/]+\/\?a=1$/);
  expect(await page.evaluate(()=>localStorage.getItem('probe'))).toBe('bleibt');
  await expect.poll(()=>page.evaluate(async()=>[(await navigator.serviceWorker.getRegistrations()).filter(r=>r.scope.endsWith('/neu/')).length,(await caches.keys()).filter(k=>k!=='depot-app-1').length])).toEqual([0,0]);
+ await context.close();
+});
+
+test('Wischen auf oder neben einem Fenster rollt die Seite dahinter nicht',async({browser},info)=>{
+ test.skip(!!process.env.ANDROID,'der Fenster-Test wischt dort mit dem Gerät');
+ const context=await browser.newContext({baseURL:info.project.use.baseURL,hasTouch:true,isMobile:true,viewport:{width:390,height:800}}),page=await context.newPage();
+ await simulate(context,page);
+ await page.goto('/index.html');
+ await page.evaluate(([k,p])=>{localStorage.setItem('keys',JSON.stringify(k));localStorage.setItem('pos',JSON.stringify([p]))},[KEYS,AAPL]);
+ await page.reload();
+ await openPosition(page,'AAPL');
+ await page.evaluate(()=>{document.querySelector('main').style.paddingBottom='900px';scrollTo(0,300)});
+ const cdp=await context.newCDPSession(page),y=()=>page.evaluate(()=>Math.round(scrollY));
+ const wipe=async(y1,y2)=>{
+  const send=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:100,y}]});
+  await send('touchStart',y1);
+  for(let i=1;i<=8;i++){await send('touchMove',y1+(y2-y1)*i/8);await page.waitForTimeout(10)}
+  await send('touchEnd');await page.waitForTimeout(400);
+ };
+ await page.locator('#actSell').click();
+ const g0=await rest(page),at=await y();
+ for(const [a,z] of [[g0-60,g0-260],[g0-260,g0-60],[g0+200,g0-60]]){await wipe(a,z);expect(await y()).toBe(at)}
+ await expect(page.locator('#sform')).toBeVisible();
+ await wipe(g0+20,g0+110);
+ await expect(page.locator('#sheet')).toBeHidden();
+ // Ohne Fenster rollt die Seite wieder
+ await wipe(500,300);
+ expect(await y()).toBeGreaterThan(at+50);
  await context.close();
 });

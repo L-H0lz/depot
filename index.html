@@ -3964,6 +3964,12 @@ for(const o of overs.filter(x=>DISMISS[x.id])){
  },{passive:false});
  for(const t of ['touchend','touchcancel'])inner.addEventListener(t,e=>{if(y0!==null)drop(e);y0=null});
 }
+// Ein Wisch auf oder neben einem Fenster darf die Seite dahinter nicht rollen, wohl aber einen langen Inhalt darin
+for(const o of overs)o.el.addEventListener('touchmove',e=>{
+ if(!e.cancelable||e.touches.length>1)return;
+ for(let n=e.target;n&&n!==o.el;n=n.parentElement)if(n.scrollHeight>n.clientHeight+1&&/auto|scroll/.test(getComputedStyle(n).overflowY))return;
+ e.preventDefault();
+},{passive:false});
 // Der Browser rollt beim Tippen manchmal auch die feste Fläche hinter dem Fenster; sie gehört immer an den Anfang
 for(const o of overs)o.el.addEventListener('scroll',()=>{o.el.scrollTop=0});
 // Fenster steht über der Bildschirmtastatur
