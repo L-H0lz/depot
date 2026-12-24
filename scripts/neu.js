@@ -42,6 +42,9 @@ function buildPage(){
  plots.forEach(f=>f());
 });
 depotReady=true;`);
+ // Verschieben und Zoomen enden am ersten und letzten Wert
+ p('timeScale:{timeVisible:true,borderVisible:false}','timeScale:{timeVisible:true,borderVisible:false,fixLeftEdge:true,fixRightEdge:true}');
+ p('timeScale:{borderVisible:false}});','timeScale:{borderVisible:false,fixLeftEdge:true,fixRightEdge:true}});');
  // Positionen: Zeichen der Firma, darunter Anteil; Kurve und Tagesveränderung teilen sich eine Spalte
  p('<button class="pick"><span class="cells"><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="sp"></span><span class="dy"></span><span class="rt"></span></span></button>','<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="mid"><span class="sp"></span><span class="dy"></span></span><span class="rt"></span></button>');
  p('   if(day===undefined){\n   const av=','   {\n   const av=');

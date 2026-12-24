@@ -118,6 +118,35 @@ test.describe('Nur neue Fassung',()=>{
   await expect.poll(look).toEqual(['rgb(0, 0, 0)','#14171b','#14171b','#83a2ff']);
  });
 
+ test('Verlauf und Aktienchart lassen sich nicht über den ersten und letzten Wert hinaus schieben',async({device})=>{
+  test.skip(!!process.env.ANDROID,'zieht mit der Maus');
+  const T=Date.now(),hist=Array.from({length:120},(_,i)=>({t:T-(120-i)*36e5,v:900+i,c:800}));
+  // Auch ein früher gespeicherter Ausschnitt im Leeren wird zurechtgerückt
+  const page=await device({storage:{pos:[AAPL],hist,hrange:'1m',hviews:{'1m€':{from:-60,to:60,price:null}}}});
+  // Leerer Platz links und rechts in Pixeln, von der Mitte des ersten und letzten Werts
+  const empty=(c,s)=>page.evaluate(([c,s])=>{const C=c==='hchart'?hchart:chart,S=s==='hv'?hv:series,t=C.timeScale(),d=S.data(),r=t.getVisibleLogicalRange(),step=t.width()/(r.to-r.from);return[Math.max(0,t.logicalToCoordinate(0))-step,Math.max(0,t.width()-t.logicalToCoordinate(d.length-1))-step]},[c,s]);
+  const check=async(id,c,s)=>{
+   const full=async()=>{for(const x of await empty(c,s))expect(x).toBeLessThan(2)},span=()=>page.evaluate(c=>{const r=(c==='hchart'?hchart:chart).timeScale().getVisibleLogicalRange();return r.to-r.from},c),b=await page.locator(id).boundingBox();
+   const drag=async(a,z)=>{await page.mouse.move(b.x+b.width*a,b.y+60);await page.mouse.down();await page.mouse.move(b.x+b.width*z,b.y+60,{steps:8});await page.waitForTimeout(120);await page.mouse.up();await page.waitForTimeout(150)};
+   await full();
+   // Ganz herausgezoomt und in beide Richtungen gezogen
+   await page.mouse.move(b.x+b.width*.4,b.y+60);for(let i=0;i<8;i++)await page.mouse.wheel(0,400);
+   await full();await drag(.1,.7);await full();await drag(.7,.1);await full();
+   // Hineingezoomt lässt sich weiter schieben, bis zum Rand
+   await page.evaluate(c=>{const t=(c==='hchart'?hchart:chart).timeScale();t.setVisibleLogicalRange({from:8,to:14})},c);
+   const from=()=>page.evaluate(c=>(c==='hchart'?hchart:chart).timeScale().getVisibleLogicalRange().from,c),at=await from(),wide=await span();
+   await drag(.2,.4);
+   expect(await from()).toBeLessThan(at-.5);expect(Math.abs(await span()-wide)).toBeLessThan(.1);
+   for(let i=0;i<4;i++)await drag(.05,.75);
+   await full();expect(Math.abs(await span()-wide)).toBeLessThan(.1);
+  };
+  await expect.poll(()=>page.evaluate(()=>hv.data().length)).toBeGreaterThan(100);
+  await check('#hchart','hchart','hv');
+  await openPosition(page,'AAPL');
+  await expect.poll(()=>page.evaluate(()=>series.data().length)).toBeGreaterThan(10);
+  await check('#chart','chart','series');
+ });
+
  test('Weniger Bewegung: Fenster blenden nur ein und aus',async({device})=>{
   const page=await device({storage:{pos:[AAPL]}});
   await page.emulateMedia({reducedMotion:'reduce'});

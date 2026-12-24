@@ -1231,7 +1231,7 @@ function theme(){
  chart.applyOptions({layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
  applyMode();
 }
-chart.applyOptions({rightPriceScale:{minimumWidth:76,borderVisible:false},timeScale:{borderVisible:false}});
+chart.applyOptions({rightPriceScale:{minimumWidth:76,borderVisible:false},timeScale:{borderVisible:false,fixLeftEdge:true,fixRightEdge:true}});
 // iOS: verhindert, dass eine Zwei-Finger-Geste die Seite bzw. den Tab verkleinert
 for(const ev of ['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1937,7 +1937,7 @@ function drawHist(fit){
 }
 {
  const fmt={type:'custom',formatter:hide?pctAxis:eurRaw};
- hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true,borderVisible:false},rightPriceScale:{borderVisible:false},
+ hchart=LightweightCharts.createChart($('hchart'),{autoSize:true,localization:{locale:'de-DE'},timeScale:{timeVisible:true,borderVisible:false,fixLeftEdge:true,fixRightEdge:true},rightPriceScale:{borderVisible:false},
   layout:{background:{color:css('--card')},textColor:css('--mute')},grid:{vertLines:{visible:false},horzLines:{color:css('--line')}}});
  hv=hchart.addAreaSeries({lineColor:LINE,lineWidth:2,priceFormat:fmt});
  hc=hchart.addLineSeries({color:css('--mute'),lineWidth:1,lineStyle:2,lastValueVisible:false,priceLineVisible:false,priceFormat:fmt});
