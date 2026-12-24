@@ -119,7 +119,7 @@ function identity(url,body,accounts){
 // Nachgebaute Handy-Seite: läuft in der Seite vor den Skripten der App und stellt bereit, was Capacitor dort einsetzt.
 // phone.calls = Aufrufe an das Handy, phone.back() = Zurück-Taste, phone.pick/phone.fail steuern den Speicherdialog
 function fakePhone(opt){
- const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),pause:()=>on['App.pause'](),resume:()=>on['App.resume'](),...opt};
+ const on={},phone=window.phone={calls:[],files:{},pick:true,fail:false,back:()=>on['App.backButton']({canGoBack:false}),pause:()=>on['App.pause'](),resume:()=>on['App.resume'](),night:false,turn:dark=>{phone.night=dark;on['Farbe.changed']({dark})},...opt};
  let name;
  window.Capacitor={
   isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{},
@@ -130,7 +130,7 @@ function fakePhone(opt){
     case 'Datei.pick':name=a.name;return{picked:phone.pick};
     case 'Datei.write':if(phone.fail)throw Error('Speicher voll');phone.files[name]=a.text;return;
     case 'App.minimizeApp':case 'SystemBars.setStyle':return;
-    case 'Farbe.set':phone.color=a.mode;return;
+    case 'Farbe.set':phone.color=a.mode;return{dark:phone.night};
    }
    throw Error('Unbekannter Aufruf an das Handy: '+p+'.'+m);
   }

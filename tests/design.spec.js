@@ -69,6 +69,7 @@ test('Fenster: Escape, Schließen und Tippen daneben; beim Schließen sofort wie
 });
 
 test('Farben folgen dem System, auch in den Diagrammen und während die App offen ist',async({device})=>{
+ test.skip(!!process.env.ANDROID,'In der App meldet Android die Farbe, das prüft tests-android/app.spec.js');
  const page=await device({storage:{pos:[AAPL]}});
  const look=()=>page.evaluate(()=>[getComputedStyle(document.body).backgroundColor,hchart.options().layout.background.color,chart.options().layout.background.color,hv.options().lineColor]);
  await page.emulateMedia({colorScheme:'light'});
@@ -154,6 +155,7 @@ test('Großer Bildschirm: Leiste links, zwei Spalten, nichts ragt heraus',async(
 });
 
 test('Darstellung: Hell und Dunkel lassen sich festlegen und bleiben nach dem Neuladen',async({device})=>{
+ test.skip(!!process.env.ANDROID,'In der App meldet Android die Farbe, das prüft tests-android/app.spec.js');
  const page=await device({storage:{pos:[AAPL]}});
  const look=()=>page.evaluate(()=>[getComputedStyle(document.body).backgroundColor,hchart.options().layout.background.color,document.querySelector('meta[name=theme-color]').content,getComputedStyle(document.documentElement).colorScheme]);
  const light=['rgb(237, 240, 243)','#fff','#edf0f3','light'],dark=['rgb(0, 0, 0)','#14171b','#000000','dark'],pick=t=>page.locator('#farbe').getByRole('button',{name:t}).click();
@@ -182,6 +184,14 @@ test('In der Handy-App färben sich Leisten und Hintergrund mit',async({device})
  await page.locator('#setbtn').click();
  await page.locator('#farbe').getByRole('button',{name:'Hell'}).click();
  await expect.poll(()=>page.evaluate(()=>[phone.color,phone.calls.slice(-2)])).toEqual(['hell',['Farbe.set','SystemBars.setStyle']]);
+ // Einen Wechsel bei laufender App meldet Android. Er zählt nur ohne eigene Wahl
+ const dark=()=>page.evaluate(()=>document.documentElement.classList.contains('dark'));
+ await page.evaluate(()=>phone.turn(true));expect(await dark()).toBe(false);
+ await page.locator('#farbe').getByRole('button',{name:'Wie das Gerät'}).click();
+ await expect.poll(dark).toBe(true);
+ await page.evaluate(()=>phone.turn(false));expect(await dark()).toBe(false);
+ await page.reload();
+ await page.evaluate(()=>phone.turn(true));expect(await dark()).toBe(true);
 });
 
 test('Börsentage: Feiertage und verkürzte Tage stimmen mit dem Kalender der NYSE überein',async({device})=>{

@@ -1,8 +1,10 @@
 package io.github.lh0lz.depot;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Build;
 import androidx.appcompat.app.AppCompatDelegate;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -25,8 +27,20 @@ public class FarbePlugin extends Plugin {
         getBridge().executeOnMainThread(() -> {
             apply(mode);
             ((MainActivity) getActivity()).paintBackground();
-            call.resolve();
+            call.resolve(night());
         });
+    }
+
+    /** Die Web-Seite erfährt einen Wechsel des Geräts bei laufender App nicht zuverlässig selbst, deshalb meldet ihn dieses Plugin. */
+    @Override
+    protected void handleOnConfigurationChanged(Configuration newConfig) {
+        super.handleOnConfigurationChanged(newConfig);
+        notifyListeners("changed", night());
+    }
+
+    private JSObject night() {
+        int mask = getActivity().getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return new JSObject().put("dark", mask == Configuration.UI_MODE_NIGHT_YES);
     }
 
     static void applySaved(Context context) {

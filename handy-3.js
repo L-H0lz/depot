@@ -41,19 +41,22 @@ const handy=(()=>{
  // native Teil Statusleiste, Hintergrund und Android-Dialoge mitfärben muss.
  // Android vor Version 10 meldet der App keine Systemfarbe; dort bleibt „auto“ dunkel, wie die App immer war.
  const root=document.documentElement,sys=matchMedia('(prefers-color-scheme:dark)'),ver=(navigator.userAgent.match(/Android (\d+)/)||[])[1],fixedDark=app&&ver<10,heard=[];
+ let night=sys.matches;
  const color=()=>{let v='auto';try{v=JSON.parse(localStorage.getItem('farbe'))}catch(e){}return v==='hell'||v==='dunkel'?v:'auto'};
  function paint(tell){
-  const mode=color(),dark=mode==='dunkel'||mode==='auto'&&(fixedDark||sys.matches),was=root.classList.contains('dark');
+  const mode=color(),dark=mode==='dunkel'||mode==='auto'&&(fixedDark||night),was=root.classList.contains('dark');
   root.classList.toggle('dark',dark);
   const meta=document.querySelector('meta[name=theme-color]');
   if(meta)meta.content=dark?'#000000':'#edf0f3';
-  // Erst färbt die App ihre Fläche um, dann bekommen die Leisten die passende Schriftfarbe
-  if(app)native('Farbe','set',{mode}).then(()=>native('SystemBars','setStyle',{style:dark?'DARK':'LIGHT'})).catch(()=>{});
+  if(app)native('SystemBars','setStyle',{style:dark?'DARK':'LIGHT'}).catch(()=>{});
   if(was!==dark||tell===true)heard.forEach(f=>f());
  }
- function setColor(v){try{localStorage.setItem('farbe',JSON.stringify(v))}catch(e){}paint(true)}
- paint();
- sys.addListener(paint);
+ // In der App gilt, was Android meldet: Die Systemabfrage der Web-Seite bemerkt dort einen Wechsel bei laufender App nicht
+ function hear(r){const v=!!(r&&r.dark);if(color()==='auto'&&v!==night){night=v;paint()}}
+ function tellPhone(){if(app)native('Farbe','set',{mode:color()}).then(r=>{hear(r);native('SystemBars','setStyle',{style:root.classList.contains('dark')?'DARK':'LIGHT'}).catch(()=>{})}).catch(()=>{})}
+ function setColor(v){try{localStorage.setItem('farbe',JSON.stringify(v))}catch(e){}paint(true);tellPhone()}
+ paint();tellPhone();
+ if(app)cap.addListener('Farbe','changed',hear);else sys.addListener(e=>{night=e.matches;paint()});
  addEventListener('storage',e=>{if(e.key==='farbe'||e.key===null)paint(true)});
  return{app,saveFile,onBack,onAway,color,setColor,fixedDark,onColor:f=>{heard.push(f)}};
 })();

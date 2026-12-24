@@ -71,7 +71,9 @@ test('Zurück-Taste führt durch die App und verlässt sie erst auf der Startsei
  await expect(page.locator('#modal')).toBeVisible();
  await shot('tastatur');
  // Bei offener Tastatur schließt die erste Zurück-Taste nur diese
- await expect.poll(async()=>{if(await page.locator('#modal').isVisible())await back();return page.locator('#modal').isVisible()}).toBe(false);
+ await expect.poll(async()=>{if(await page.locator('#modal').isVisible())await back();
+  // Das Fenster gleitet erst hinaus. Eine zweite Zurück-Taste in dieser Zeit gälte schon der Startseite
+  await page.waitForTimeout(1000);return page.locator('#modal').isVisible()}).toBe(false);
  await expect(page.locator('#homeview')).toBeVisible();
  expect(await front()).toBe(true);
  await page.locator('#setbtn').click();
