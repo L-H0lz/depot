@@ -93,7 +93,10 @@ test('Verlauf und Aktienchart lassen sich nicht über den ersten und letzten Wer
   await full();await drag(.1,.7);await full();await drag(.7,.1);await full();
   // Hineingezoomt lässt sich weiter schieben, bis zum Rand
   await page.evaluate(c=>{const t=(c==='hchart'?hchart:chart).timeScale();t.setVisibleLogicalRange({from:8,to:14})},c);
-  const from=()=>page.evaluate(c=>(c==='hchart'?hchart:chart).timeScale().getVisibleLogicalRange().from,c),at=await from(),wide=await span();
+  const from=()=>page.evaluate(c=>(c==='hchart'?hchart:chart).timeScale().getVisibleLogicalRange().from,c);
+  // Der Ausschnitt gilt erst mit dem nächsten Zeichnen
+  await expect.poll(from).toBeCloseTo(8,0);
+  const at=await from(),wide=await span();
   await drag(.2,.4);
   expect(await from()).toBeLessThan(at-.5);expect(Math.abs(await span()-wide)).toBeLessThan(.1);
   for(let i=0;i<4;i++)await drag(.05,.75);
