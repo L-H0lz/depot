@@ -6,11 +6,12 @@ test('Langsames Netz: erst die Oberfläche, die Kurse kommen nach',async({device
  const page=await device({storage:{pos:[AAPL]}});
  let free;const gate=new Promise(ok=>{free=ok});
  await page.route(u=>u.hostname.endsWith('alpaca.markets'),async r=>{await gate;await r.fallback()});
- await page.evaluate(()=>localStorage.removeItem('prices'));
+ // Erst beim Neuladen löschen: Vorher könnte die noch offene App die Kurse gleich wieder speichern
+ await page.addInitScript(()=>localStorage.removeItem('prices'));
  await page.reload();
  // Ohne Kurse steht nie ein falscher Wert da, und alles lässt sich schon bedienen
  await expect(page.locator('#list .row')).toHaveCount(1);
- await expect(page.locator('#total')).not.toContainText('0,00');
+ await expect(page.locator('#total')).toHaveText('–');
  await page.locator('#watchbtn').click();
  await expect(page.locator('#watchview')).toBeVisible();
  await page.locator('#homebtn').click();
