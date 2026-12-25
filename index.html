@@ -1134,7 +1134,7 @@ addEventListener('storage',e=>{
 addEventListener('pageshow',e=>{if(e.persisted)refresh()});
 // [Anzeige, Intervallname für die Kursquelle, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),simCfg=read('simcfg'),sortBy=load('sort','wert'),wonEur=load('woneur',false),keys=load('keys',null),sym=null,tf=load('tf',1);
+let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),simCfg=read('simcfg'),sortBy=load('sort','wert'),wonEur=load('woneur',null),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
 if(!isObj(keys)||!source.settings.fields.every(f=>typeof keys[f.name]==='string'))keys=null;
 let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,stream=null,seq=0;
@@ -2865,6 +2865,8 @@ function gainShort(value,cost){
 }
 // Zeilen bleiben bestehen und werden nur bei geändertem Inhalt angefasst: kein Flackern der Logos, kein verlorener Tipp
 function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
+// Gewinn unter dem Wert in Euro oder Prozent: Die Wahl gilt für alle Sortierungen. Vor der ersten Wahl steht bei „Gewinn“ Prozent, sonst Euro
+const inEur=()=>wonEur===null?sortBy!=='gewinn':!!wonEur;
 function mkRow(table){
  const row=document.createElement('div');
  row.className='row';
@@ -2897,8 +2899,8 @@ function syncRows(box,rows,empty){
   row.querySelector('.pick').onclick=onPick||(()=>openChart(p.sym));
   if(day!==undefined){setHTML(row.querySelector('.sp'),curve);setHTML(row.querySelector('.dy'),day);
    const sw=row.querySelector('.sw');
-   sw.hidden=!flip;sw.setAttribute('aria-label',(p.name||p.sym)+': Gewinn in '+(wonEur?'Prozent':'Euro')+' anzeigen');
-   sw.onclick=()=>{wonEur=!wonEur;save('woneur',wonEur);render()}}
+   sw.hidden=!flip;sw.setAttribute('aria-label',(p.name||p.sym)+': Gewinn in '+(inEur()?'Prozent':'Euro')+' anzeigen');
+   sw.onclick=()=>{wonEur=!inEur();save('woneur',wonEur);render()}}
   else row.querySelector('.del').onclick=()=>{if(asks||confirm((p.name||p.sym)+' löschen?'))onDel()};
   if(box.children[i]!==row)box.insertBefore(row,box.children[i]||null);
  });
@@ -2923,9 +2925,9 @@ function render(){
  const nw=t=>`<span style="white-space:nowrap">${t}</span>`,rows=items.map(i=>{
   const p=i.p,sub=nw(p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück'+(i.ok&&value?',':''))+(i.ok&&value?' '+nw(share(i.v/value)):'')+(i.old?'<br>'+nw('Kurs vom '+dayTxt(priceAt[p.sym])):'');
   const tone=i.dd===null?'':' '+signed(i.dd),d=i.dp*100;
-  // Unter dem Wert steht der Gewinn als Betrag, bei ausgeblendeten Beträgen in Prozent. Bei Sortierung nach Gewinn wechselt ein Tippen darauf zwischen beidem
-  const won=i.ok&&`<span ${signed(i.v-i.cost)}>${hide||sortBy==='gewinn'&&!wonEur?pct(i.gp):amount(i.v-i.cost)}</span>`;
-  return{p,sub,flip:i.ok&&!hide&&sortBy==='gewinn',curve:i.ok?`<span${tone}>${spark(p.sym)}</span>`:'',
+  // Ein Tippen auf den Gewinn wechselt zwischen Euro und Prozent; bei ausgeblendeten Beträgen steht immer Prozent da
+  const won=i.ok&&`<span ${signed(i.v-i.cost)}>${hide||!inEur()?pct(i.gp):amount(i.v-i.cost)}</span>`;
+  return{p,sub,flip:i.ok&&!hide,curve:i.ok?`<span${tone}>${spark(p.sym)}</span>`:'',
    day:i.dd===null?'':`<span${tone}>${(d>=0?'+':'')+d.toLocaleString('de-DE',{maximumFractionDigits:Math.abs(d)<10?2:1})} %</span>`,
    right:i.ok?'<b>'+eur(i.v)+'</b>'+won:i.split?'<small>Split bestätigen</small>':rate&&priceOk?'<small>Kein Kurs</small>':'–'};
  });
