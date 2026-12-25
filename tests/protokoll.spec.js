@@ -24,7 +24,7 @@ test('Fehlerprotokoll: keine Zugangsdaten, höchstens 50 Einträge, abgelehnter 
  const page=await device({keys:{key:'FALSCH',secret:'GANZ-GEHEIM'},storage:{pos:[{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80}]}});
  await expect.poll(async()=>JSON.stringify(await local(page,'protokoll'))).toContain('Zugang abgelehnt');
  expect(JSON.stringify(await local(page,'protokoll'))).not.toMatch(/FALSCH|GEHEIM/);
- await page.evaluate(()=>{for(let i=0;i<60;i++)protokoll.add('Nr. '+i);protokoll.add('GET https://x.test/a?key=abc123 max@example.com AIzaSyApr0X1deq5GLHs4P30-nwXjwgkGE5mNdM')});
+ await page.evaluate(()=>{for(let i=0;i<60;i++)protokoll.add('Nr. '+i);protokoll.add('GET https://x.test/a?key=abc123 max@example.com '+'AIza'+'x'.repeat(35))});
  const l=await local(page,'protokoll');
  expect(l).toHaveLength(50);
  expect(l[49][3]).toBe('GET https://x.test/a?… (E-Mail) (entfernt)');
