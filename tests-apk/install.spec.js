@@ -19,11 +19,18 @@ function install(apk){
 }
 const version=async()=>Number((await sh(`dumpsys package ${PKG}`)).match(/versionCode=(\d+)/)?.[1]||0);
 async function open(){
- await sh(`am force-stop ${PKG}`);
- await sh(`am start -W -n ${PKG}/.MainActivity`);
- const page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
- await page.waitForLoadState();
- return page;
+ // Kurz nach dem Hochfahren startet der Emulator die App langsam oder zeigt sie gar nicht an: Sie läuft, ihr Fenster bleibt aber 0 x 0 groß.
+ // Wie in tests-android/app.spec.js abwarten und sonst neu starten
+ for(let n=1;;n++){
+  await sh(`am force-stop ${PKG}`);
+  await sh(`am start -W -n ${PKG}/.MainActivity`);
+  const page=await (await dev.webView({pkg:PKG},{timeout:6e4})).page();
+  await page.waitForLoadState();
+  await expect.poll(()=>page.evaluate(()=>window.depotReady===true),{timeout:6e4,message:'App ist vollständig gestartet'}).toBe(true);
+  if(await expect.poll(()=>page.evaluate(()=>Math.min(innerWidth,innerHeight)),{timeout:2e4}).toBeGreaterThan(200).then(()=>true,()=>false))return page;
+  console.log(`Start ${n}: Fenster ohne Größe. `+await sh('dumpsys window | grep -m4 -E "mCurrentFocus|mFocusedApp|KeyguardShowing|mAwake"'));
+  if(n===3)throw Error('Das Fenster der App bleibt ohne Größe');
+ }
 }
 async function fill(){
  let page=await open();
