@@ -1,0 +1,35 @@
+name: Live-Prüfung
+# Prüft die veröffentlichte App: erreichbar, richtiger Stand, Ladezeit, Dienste, gesperrte Kontodaten, bekannte Sicherheitslücken.
+# Schlägt ein geplanter Lauf fehl, schickt GitHub eine E-Mail an die Person, die diese Datei angelegt oder den Zeitplan zuletzt geändert hat.
+# Nach 60 Tagen ohne Änderung im Repository schaltet GitHub Zeitpläne ab; unter Actions lassen sie sich wieder einschalten.
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  # Nach jeder Veröffentlichung auf GitHub Pages
+  page_build:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:live
+      # Nur Pakete, die in der Android-App stecken. Die übrigen laufen nur in den Tests.
+      - name: Pakete der App auf bekannte Sicherheitslücken prüfen
+        if: always()
+        run: npm audit --omit=dev --audit-level=high

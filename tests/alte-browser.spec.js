@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),acorn=require('acorn');
 const {test,expect,appHtml,openPosition}=require('./helpers');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const html=appHtml(),files=[...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(m=>m[1]);
-const inline=[...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const inline=[...html.matchAll(/<script(?![^>]*\s(?:src=|type="application\/ld))[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 
 test('Alle Skripte sind für alte Browser lesbar',()=>{
  const check=(name,code,ecmaVersion)=>{

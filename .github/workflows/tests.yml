@@ -33,3 +33,17 @@ jobs:
           name: testbericht
           path: playwright-report/
           retention-days: 7
+
+  # Dieselben Hauptabläufe in WebKit, dem Browser-Teil von Safari, mit der Bildschirmgröße eines iPhones
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:safari

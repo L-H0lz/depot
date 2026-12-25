@@ -11,6 +11,8 @@ npm ci
 npx playwright install chromium   # einmalig
 npm test                          # alles
 npm run test:app                  # nur App, Zahleneingabe und Offline-Start, ohne Java
+npm run test:safari               # Hauptabläufe in WebKit (Safari), vorher: npx playwright install webkit
+npm run test:live                 # veröffentlichte App mit den echten Diensten, nur lesend (tests-live/)
 npm run test:android              # gebaute App in einem laufenden Android-Emulator (tests-android/)
 npm run test:android-alt          # dasselbe auf Android 9 mit dem Browser-Teil von 2018, den Playwright nicht steuern kann
 ```
@@ -34,6 +36,9 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `handy.spec.js` | Handy-App: Zurück-Taste, Dateien speichern, Rückkehr aus dem Hintergrund (Handy-Seite nachgebaut) |
 | `design.spec.js` | Fenster zum Wegziehen, Diagrammränder, Hell und Dunkel, großer Bildschirm, Börsentage, Weiterleitung von `/neu/` |
 | `ansichten.spec.js` | Sortierung, Charts, Watchlist, Logos, Passwort vergessen, Abmelden |
+| `barrierefrei.spec.js` | Jede Ansicht in Hell und Dunkel gegen die Regeln der WCAG 2.1 AA |
+| `netz.spec.js` | Erster Besuch über ein langsames Netz |
+| `protokoll.spec.js` | Fehlerprotokoll, E-Mail-Adresse bestätigen, Hinweise zum Datenschutz |
 | `alte-browser.spec.js` | Schreibweisen und Funktionen für alte Browser (ab Chromium 66), Meldung bei gescheitertem Start |
 | `simulation.spec.js` | Simulation: Rechenkern gegen bekannte Ergebnisse, Anzeige, Depotprognose mit Risikobeitrag, Kaufvorschau, Zoom, Bereich „Analysen“, eigene Werte im Konto und in der Sicherung |
 | `vergleich.spec.js` | Marktvergleich mit dem S&P 500 und der gemeinsame Speicher für Tageskurse |

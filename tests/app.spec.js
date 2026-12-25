@@ -48,7 +48,7 @@ test('Unbekannter Ticker wird abgelehnt',async({device})=>{
 test('Nachkauf mittelt den Kaufkurs',async({device})=>{
  const page=await device({storage:{pos:[AAPL]}});
  await openPosition(page,'AAPL');
- await page.getByRole('button',{name:'Nachkauf erfassen'}).click();
+ await page.getByRole('button',{name:'Kauf erfassen',exact:true}).click();
  await page.locator('#qform [name=qty]').fill('30');
  await page.locator('#qform [name=buy]').fill('100');
  await page.locator('#qform button').click();
