@@ -175,8 +175,9 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
   });
  });
  // WebKit meldet jeden Abruf, den ein Neuladen der Seite abbricht, zusätzlich als Seitenfehler, auch wenn die App ihn abfängt.
+ // Playwright trennt den Text am Doppelpunkt der Adresse, vollständig steht er nur in stack.
  // Ein wirklich unerlaubter Abruf fällt trotzdem auf: Er steht oben als „Nicht nachgebauter Abruf“.
- page.on('pageerror',e=>{if(!/^Fetch API cannot load \S+ due to access control checks\.?$/.test(e.message))problems.push('Fehler in der App: '+(e.stack||e))});
+ page.on('pageerror',e=>{if(!/^Fetch API cannot load \S+ due to access control checks\.?$/.test(String(e.stack||e).split('\n')[0]))problems.push('Fehler in der App: '+(e.stack||e))});
  // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
  page.dialogs=[];page.accept=true;
  page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
