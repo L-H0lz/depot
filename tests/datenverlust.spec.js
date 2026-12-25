@@ -123,7 +123,7 @@ test.describe('Beschädigte Einträge',()=>{
  const copies=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('defekt|')).map(k=>localStorage[k]));
 
  test('App startet trotz unlesbarer Einträge in allen Speicherplätzen',async({device})=>{
-  const a=await device({storage:{pos:[AAPL]}}),names=['pos','sales','watch','hist','acct','sync','syncx','assets','rate','ratedate','prices','views','hviews','hrange','hmode','tf','sort','wsort','line','hide','logokey','gapsok'];
+  const a=await device({storage:{pos:[AAPL]}}),names=['pos','sales','watch','hist','acct','sync','syncx','assets','rate','ratedate','prices','views','hviews','hrange','hmode','tf','sort','woneur','wsort','line','hide','logokey','gapsok'];
   for(const bad of ['{"a":','{"a":1}','5','"text"','[null,1,{"sym":5}]']){
    await setRaw(a,Object.fromEntries(names.map(k=>[k,bad])));
    await expect(a.locator('#warn')).toContainText('beschädigt');

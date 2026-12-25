@@ -40,6 +40,34 @@ test('Tabelle: Gewinn als Betrag, nach Gewinn sortiert in Prozent, ausgeblendet 
  await expect(last).toContainText('+25 %');
 });
 
+test('Sortierung nach Gewinn: Tippen auf den Gewinn wechselt alle Zeilen zwischen Prozent und Euro',async({device})=>{
+ const page=await device({market:market(),storage:{pos:[AAPL,MSFT]}}),row=s=>page.locator(`#list .row[data-sym=${s}]`),won=s=>row(s).locator('.rt>span');
+ // Tippt auf die Zahl selbst, wie mit dem Finger
+ const tap=async s=>{await won(s).scrollIntoViewIfNeeded();const b=await won(s).boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2)};
+ await expect(page.locator('#list .sw:visible')).toHaveCount(0);
+ await page.locator('#sort [value=gewinn]').click();
+ await expect(won('AAPL')).toHaveText('+25 %');
+ await tap('AAPL');
+ await expect(won('AAPL')).toHaveText('+200,00 €');
+ await expect(won('MSFT')).toHaveText('+500,00 €');
+ // Die Reihenfolge bleibt, und die Aktie öffnet sich nicht
+ await expect(page.locator('#list .nm')).toHaveText(['Microsoft Corporation','Apple Inc.']);
+ await expect(page.locator('#chartview')).toBeHidden();
+ await page.reload();
+ await expect(won('MSFT')).toHaveText('+500,00 €');
+ // Ausgeblendete Beträge bleiben ausgeblendet
+ await page.locator('#eyebtn').click();
+ await expect(won('MSFT')).toHaveText('+100 %');
+ await expect(page.locator('#list .sw:visible')).toHaveCount(0);
+ await page.locator('#eyebtn').click();
+ await tap('MSFT');
+ await expect(won('AAPL')).toHaveText('+25 %');
+ await expect(won('MSFT')).toHaveText('+100 %');
+ // Der Rest der Zeile öffnet weiterhin die Aktie, auch der Wert darüber
+ await row('AAPL').locator('.rt b').click();
+ await expect(page.locator('#chartview')).toBeVisible();
+});
+
 test('Aktie: Kennzahlen, diese Woche, Weg zum Kursziel und Reiter',async({device})=>{
  const m=market(),page=await device({market:m,storage:{pos:[AAPL,MSFT]}});
  await openPosition(page,'AAPL');

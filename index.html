@@ -186,6 +186,10 @@ details[open]>*:not(summary){animation:zeig .3s}
 #list .av{margin-right:10px}
 #list .rt{width:88px;width:var(--last);margin-left:8px;white-space:nowrap}
 #list .rt b,#list .rt small{display:block}
+/* Unsichtbare Tippfläche über dem Gewinn, neben der Zeile statt in ihr: Knöpfe dürfen nicht ineinander liegen */
+#list .sw{position:absolute;top:50%;right:-10px;bottom:0;width:108px;width:calc(var(--last) + 14px);min-height:0;padding:0;background:none}
+#list .sw[hidden]{display:none}
+#list .sw:active{transform:none}
 .logo{width:22px;height:22px;border-radius:6px;object-fit:contain;background:#fff;vertical-align:-4px;margin-left:8px}
 #statbox summary{margin-top:8px;padding:10px 0;font-size:.875rem;font-weight:400;color:var(--mute)}
 #statbox summary::after{display:none}
@@ -1130,7 +1134,7 @@ addEventListener('storage',e=>{
 addEventListener('pageshow',e=>{if(e.persisted)refresh()});
 // [Anzeige, Intervallname für die Kursquelle, Sekunden für Live-Kerzen, Tage zurück]
 const TFS=[['1 min','1Min',60,7],['5 min','5Min',300,20],['10 min','10Min',600,40],['1 h','1Hour',3600,200],['1 T','1Day',0,1500],['1 W','1Week',0,0],['1 M','1Month',0,0],['1 J','12Month',0,0]];
-let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),simCfg=read('simcfg'),sortBy=load('sort','wert'),keys=load('keys',null),sym=null,tf=load('tf',1);
+let pos=read('pos'),sales=read('sales'),divs=read('divs'),watch=read('watch'),simCfg=read('simcfg'),sortBy=load('sort','wert'),wonEur=load('woneur',false),keys=load('keys',null),sym=null,tf=load('tf',1);
 if(!TFS[tf])tf=1;
 if(!isObj(keys)||!source.settings.fields.every(f=>typeof keys[f.name]==='string'))keys=null;
 let logoKey=load('logokey',''),hide=load('hide',false),backTo='home',view='home',viewed=null,assets=load('assets',{}).list||[],assetsErr='',prev={},price={},bars=[],rate=load('rate',0)||null,stream=null,seq=0;
@@ -2864,7 +2868,7 @@ function setHTML(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
 function mkRow(table){
  const row=document.createElement('div');
  row.className='row';
- if(table)row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="mid"><span class="sp"></span><span class="dy"></span></span><span class="rt"></span></button>';
+ if(table)row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><small class="sb"></small></span><span class="mid"><span class="sp"></span><span class="dy"></span></span><span class="rt"></span></button><button class="sw" type="button" hidden></button>';
  else row.innerHTML='<button class="pick"><span class="av" aria-hidden="true"></span><span class="lt"><b class="nm"></b><span class="tk"></span><small class="sb"></small></span><span class="rt"></span></button><button class="del" aria-label="löschen">✕</button>';
  return row;
 }
@@ -2874,7 +2878,7 @@ function syncRows(box,rows,empty){
  if(!have.size)box.innerHTML='';
  box._h=null;
  // curve und day gibt es nur in der Tabelle der Positionen
- rows.forEach(({p,sub,right,onDel,key,onPick,asks,curve,day},i)=>{
+ rows.forEach(({p,sub,right,onDel,key,onPick,asks,curve,day,flip},i)=>{
   const id=(key||p.sym)+'|'+(p.name||'')+'|'+logoKey;
   let row=have.get(id);
   if(!row){
@@ -2891,7 +2895,10 @@ function syncRows(box,rows,empty){
   setHTML(row.querySelector('.sb'),sub);
   setHTML(row.querySelector('.rt'),right);
   row.querySelector('.pick').onclick=onPick||(()=>openChart(p.sym));
-  if(day!==undefined){setHTML(row.querySelector('.sp'),curve);setHTML(row.querySelector('.dy'),day)}
+  if(day!==undefined){setHTML(row.querySelector('.sp'),curve);setHTML(row.querySelector('.dy'),day);
+   const sw=row.querySelector('.sw');
+   sw.hidden=!flip;sw.setAttribute('aria-label',(p.name||p.sym)+': Gewinn in '+(wonEur?'Prozent':'Euro')+' anzeigen');
+   sw.onclick=()=>{wonEur=!wonEur;save('woneur',wonEur);render()}}
   else row.querySelector('.del').onclick=()=>{if(asks||confirm((p.name||p.sym)+' löschen?'))onDel()};
   if(box.children[i]!==row)box.insertBefore(row,box.children[i]||null);
  });
@@ -2916,9 +2923,9 @@ function render(){
  const nw=t=>`<span style="white-space:nowrap">${t}</span>`,rows=items.map(i=>{
   const p=i.p,sub=nw(p.qty.toLocaleString('de-DE',{maximumFractionDigits:6})+' Stück'+(i.ok&&value?',':''))+(i.ok&&value?' '+nw(share(i.v/value)):'')+(i.old?'<br>'+nw('Kurs vom '+dayTxt(priceAt[p.sym])):'');
   const tone=i.dd===null?'':' '+signed(i.dd),d=i.dp*100;
-  // Unter dem Wert steht der Gewinn als Betrag; bei Sortierung nach Gewinn und bei ausgeblendeten Beträgen in Prozent
-  const won=i.ok&&`<span ${signed(i.v-i.cost)}>${hide||sortBy==='gewinn'?pct(i.gp):amount(i.v-i.cost)}</span>`;
-  return{p,sub,curve:i.ok?`<span${tone}>${spark(p.sym)}</span>`:'',
+  // Unter dem Wert steht der Gewinn als Betrag, bei ausgeblendeten Beträgen in Prozent. Bei Sortierung nach Gewinn wechselt ein Tippen darauf zwischen beidem
+  const won=i.ok&&`<span ${signed(i.v-i.cost)}>${hide||sortBy==='gewinn'&&!wonEur?pct(i.gp):amount(i.v-i.cost)}</span>`;
+  return{p,sub,flip:i.ok&&!hide&&sortBy==='gewinn',curve:i.ok?`<span${tone}>${spark(p.sym)}</span>`:'',
    day:i.dd===null?'':`<span${tone}>${(d>=0?'+':'')+d.toLocaleString('de-DE',{maximumFractionDigits:Math.abs(d)<10?2:1})} %</span>`,
    right:i.ok?'<b>'+eur(i.v)+'</b>'+won:i.split?'<small>Split bestätigen</small>':rate&&priceOk?'<small>Kein Kurs</small>':'–'};
  });
