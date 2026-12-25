@@ -102,16 +102,20 @@ function identity(url,body,accounts){
   const uid=new URLSearchParams(body).get('refresh_token').slice(8);
   return[...accounts.values()].some(a=>a.uid===uid)?[200,{id_token:tokenFor(uid),refresh_token:'refresh-'+uid,expires_in:'3600'}]:fail('USER_NOT_FOUND');
  }
- const j=JSON.parse(body),a=accounts.get(j.email);
+ const j=JSON.parse(body),a=accounts.get(j.email),mine=()=>{const {sub}=JSON.parse(Buffer.from(j.idToken.split('.')[1],'base64url'));return[...accounts].find(x=>x[1].uid===sub)};
  switch(url.pathname.split(':')[1]){
   case 'signUp':
    if(a)return fail('EMAIL_EXISTS');
    accounts.set(j.email,{uid:'u'+randomUUID(),password:j.password});
    return[200,session(j.email,accounts.get(j.email))];
   case 'signInWithPassword':return a&&a.password===j.password?[200,session(j.email,a)]:fail('INVALID_LOGIN_CREDENTIALS');
-  case 'sendOobCode':accounts.resets=[...(accounts.resets||[]),j.email];return[200,{email:j.email}];
+  case 'sendOobCode':
+   if(j.requestType==='VERIFY_EMAIL'){const m=mine();accounts.checks=[...(accounts.checks||[]),m[0]];return[200,{email:m[0]}]}
+   accounts.resets=[...(accounts.resets||[]),j.email];return[200,{email:j.email}];
+  // Bestätigt ist eine Adresse, sobald der Test accounts.get(mail).verified setzt
+  case 'lookup':{const m=mine();return m?[200,{users:[{email:m[0],emailVerified:!!m[1].verified}]}]:fail('USER_NOT_FOUND')}
   case 'delete':
-   {const {sub}=JSON.parse(Buffer.from(j.idToken.split('.')[1],'base64url'));for(const [mail,x] of accounts)if(x.uid===sub)accounts.delete(mail)}
+   {const m=mine();if(m)accounts.delete(m[0])}
    return[200,{}];
  }
 }
@@ -174,7 +178,7 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
  // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
  page.dialogs=[];page.accept=true;
  page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
- page.net=net;
+ page.net=net;page.accounts=accounts;
  page.market=m;
  page.push=(sym,price)=>socket.send(JSON.stringify([{T:'t',S:sym,p:price,s:100,t:new Date().toISOString()}]));
  return problems;

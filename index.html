@@ -9,8 +9,23 @@
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>Depot</title>
-<script src="start-1.js"></script>
+<meta name="description" content="Depot zeigt den Wert deiner US-Aktien in Euro: Verlauf, Gewinn, Verkäufe, Dividenden, Watchlist, Simulation und Stresstest. Kostenlos und ohne Werbung.">
+<link rel="canonical" href="https://l-h0lz.github.io/depot/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Depot">
+<meta property="og:title" content="Depot: deine US-Aktien in Euro">
+<meta property="og:description" content="Wert, Verlauf, Gewinn und Risiko deines Depots auf einen Blick. Kostenlos und ohne Werbung.">
+<meta property="og:url" content="https://l-h0lz.github.io/depot/">
+<meta property="og:image" content="https://l-h0lz.github.io/depot/vorschau.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Die App Depot mit einem Beispieldepot">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Depot","url":"https://l-h0lz.github.io/depot/","description":"Zeigt den Wert von US-Aktien in Euro mit Verlauf, Gewinn, Verkäufen, Dividenden, Simulation und Stresstest.","applicationCategory":"FinanceApplication","operatingSystem":"Web, Android 9 oder neuer","inLanguage":"de","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
+<script src="start-2.js"></script>
 <script src="lightweight-charts-4.2.3.js"></script>
 <script src="handy-3.js"></script>
 <script id="simcore" src="simulation-4.js"></script>
@@ -42,6 +57,7 @@ h4{margin:16px 0 4px;font-size:.9375rem;font-weight:600}
 p{margin:4px 0}p>small:only-child{display:block}small{color:var(--mute);font-size:.8125rem;line-height:1.4}
 .up{color:var(--up)}.down{color:var(--down)}
 .note{font-size:.875rem;color:var(--mute)}
+#loglist{margin:8px 0;padding:0 0 0 18px;font-size:.8125rem;line-height:1.4;overflow-wrap:break-word;word-break:break-word}#logacts,#verifybtn{margin:8px 0}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .sh{font-size:1.0625rem;font-weight:600;margin:28px 0 8px}
 .card{background:var(--card);border-radius:20px;padding:14px var(--pad)}
@@ -444,11 +460,15 @@ h1,#cprice{font-size:3.25rem}
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
-<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist, der Depotverlauf und die Werte für die Simulation. Zugangsschlüssel bleiben auf diesem Gerät.</small>
+<small>Im Konto gespeichert werden deine Positionen, Verkäufe und Dividenden, die Watchlist, der Depotverlauf und die Werte für die Simulation. Zugangsschlüssel bleiben auf diesem Gerät. Für ein Konto gelten die Hinweise zu <a href="https://l-h0lz.github.io/depot/datenschutz.html" target="_blank" rel="noopener">Datenschutz und Nutzung</a>.</small>
 </form>
 <div id="acct" hidden>
 <p id="acctmail"></p>
 <p><small id="acctstate"></small></p>
+<div id="verify" hidden>
+<p class="note">Deine E-Mail-Adresse ist noch nicht bestätigt. Prüfe, ob sie stimmt: Nur darüber kannst du ein vergessenes Passwort zurücksetzen.</p>
+<button id="verifybtn" type="button">E-Mail zum Bestätigen senden</button>
+</div>
 <div class="two"><button id="syncnow" type="button">Jetzt abgleichen</button><button id="logout" type="button">Abmelden</button></div>
 <button id="delopen" type="button" class="link">Konto löschen</button>
 <form id="delform" hidden>
@@ -481,6 +501,17 @@ h1,#cprice{font-size:3.25rem}
 <button>Logo-Schlüssel speichern</button>
 <small>Für Firmenlogos. Den öffentlichen Schlüssel (pk_) verwenden, nie den geheimen (sk_). Leer speichern schaltet die Logos ab.</small>
 </form>
+</div>
+<h3 class="sh">Hilfe und Rechtliches</h3>
+<div class="card">
+<details id="logbox"><summary>Fehlerprotokoll</summary>
+<ul id="loglist"></ul>
+<p id="logempty" class="note">Bisher keine Fehler.</p>
+<div class="two" id="logacts"><button id="logsave" type="button">Als Datei sichern</button><button id="logclear" type="button">Leeren</button></div>
+<p id="logmsg" role="status"></p>
+<small>Bleibt auf diesem Gerät und wird nirgendwohin gesendet. Hilft bei der Fehlersuche.</small>
+</details>
+<p><a href="https://l-h0lz.github.io/depot/datenschutz.html" target="_blank" rel="noopener">Datenschutz und Nutzung</a></p>
 </div>
 </div>
 <div id="searchview" class="narrow" hidden>
@@ -1608,7 +1639,7 @@ async function loadPrices(){
  }
  if(!err&&syms.every(s=>rejected.has(s)))err=source.name+' lehnt die Abfrage ab';
  if(Object.keys(quotes).length)savePrices();
- priceErr=err;
+ priceErr=err;if(err)protokoll.add('Kurse: '+err);
  if(!err){priceOk=Date.now();notice=''}
  render();loadSparks();
 }
@@ -1624,7 +1655,7 @@ async function loadRate(){
   save('rate',r);save('ratedate',rateDate);
   render();
   if(old!==r){draw();if(bars.length)chartMsg('')}
- }catch{rateErr=true;render();clearTimeout(rateTimer);rateTimer=setTimeout(loadRate,6e4)}
+ }catch(e){rateErr=true;protokoll.add('Wechselkurs: '+(e&&e.message||'keine gültige Antwort'));render();clearTimeout(rateTimer);rateTimer=setTimeout(loadRate,6e4)}
 }
 
 // Viele Live-Kurse pro Sekunde zu höchstens zwei Anzeige-Aktualisierungen bündeln
@@ -2549,6 +2580,7 @@ function setView(v){
  if($('tpout').hidden)tpKey='';
  if($('srout').hidden)stockKey='';
  showToolProg();showDepotRisk();showStockRisk();
+ if(v==='settings'){checkVerified();showLog()}
  try{scrollTo(0,0)}catch{}
  if(typeof moveView==='function')moveView(was,v);
 }
@@ -2802,7 +2834,7 @@ function updateActs(){
  $('acts').hidden=$('actWatch').hidden=!sym;
  if(!sym)return;
  $('actPos').textContent=has?'Kauf':'Position anlegen';
- $('actPos').setAttribute('aria-label',has?'Nachkauf erfassen':'Position anlegen');
+ $('actPos').setAttribute('aria-label',has?'Kauf erfassen':'Position anlegen');
  const on=watch.some(w=>w.sym===sym);
  $('actWatch').setAttribute('aria-pressed',on);
  $('actWatch').setAttribute('aria-label',on?'Von der Watchlist entfernen':'Zur Watchlist hinzufügen');
@@ -3281,7 +3313,20 @@ async function call(url,opt){
  const e=j.error||{},raw=String(e.message||''),code=[raw.split(/[ :]/)[0],(e.details==null?undefined:(e.details.find==null?undefined:opt(e.details.find(d=>d.reason),o=>o.reason))),e.status].find(c=>ERR[c])||e.status||raw||'HTTP '+r.status;
  throw Object.assign(Error(ERR[code]||'Konto-Dienst meldet: '+(raw||code)),{code,http:r.status,raw});
 }
-const idp=(m,body)=>call('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(fb.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const idp=(m,body)=>call('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(fb.apiKey),{method:'POST',headers:{'Content-Type':'application/json','X-Firebase-Locale':'de'},body:JSON.stringify(body)});
+// E-Mail-Adresse bestätigen: freiwillig, die App funktioniert auch ohne. acct.ok = bestätigt
+const sendVerify=()=>idp('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:idTok});
+async function checkVerified(){
+ const who=acct;
+ if(!who||who.ok)return showVerify(false);
+ try{
+  const u=(await idp('lookup',{idToken:await token()})).users[0];
+  if(acct!==who)return;
+  if(u.emailVerified){who.ok=true;save('acct',who)}
+  showVerify(!u.emailVerified);
+ }catch(e){}
+}
+function showVerify(on){$('verify').hidden=!on}
 function setTok(j){idTok=j.idToken||j.id_token;idExp=Date.now()+(+(j.expiresIn||j.expires_in)-120)*1e3}
 async function token(){
  if(idTok&&Date.now()<idExp)return idTok;
@@ -3636,6 +3681,7 @@ async function sync(force){
   msg='Abgeglichen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.'+exNote;
  }catch(e){
   if(e.code==='LOGIN')note(e.message);
+  if(e.code!=='STALE')protokoll.add('Abgleich: '+(e.message||e));
   msg=e.code==='STALE'?'':'Nicht abgeglichen: '+e.message+(syncSt.dirty?' Änderungen sind auf diesem Gerät gespeichert.':'');
  }
  syncing=false;showAcct(msg);
@@ -3649,7 +3695,7 @@ function showAcct(state){
  $('acct').hidden=!fb||!acct;
  $('acctmail').textContent=acct?'Angemeldet als '+acct.email:'';
  $('acctstate').textContent=acctState;
- if(acct)closeSignin();
+ if(acct)closeSignin();else showVerify(false);
  // Eine Kursquelle, die die Anmeldung im Konto braucht, startet oder endet mit ihr
  if(started!==null&&started!==ready())start();
 }
@@ -3667,7 +3713,7 @@ async function busy(fn){
  if(acctBusy)return;
  acctBusy=true;note('Einen Moment …');
  const bs=document.querySelectorAll('#settingsview button,#signin button');bs.forEach(b=>b.disabled=true);
- try{note(await fn()||'')}catch(e){note(e.message)}
+ try{note(await fn()||'')}catch(e){note(e.message);protokoll.add('Konto: '+e.message)}
  bs.forEach(b=>b.disabled=false);acctBusy=false;
 }
 const signIn=mode=>busy(async()=>{
@@ -3676,8 +3722,12 @@ const signIn=mode=>busy(async()=>{
  acct={uid:j.localId,email:j.email||email,refresh:j.refreshToken};save('acct',acct);setTok(j);
  f.reset();showAcct('');
  sync();
- return mode==='signUp'?'Konto angelegt.':'';
+ if(mode!=='signUp'){checkVerified();return''}
+ showVerify(true);
+ try{await sendVerify();return'Konto angelegt. Bitte bestätige noch deine Adresse über den Link in der E-Mail an '+acct.email+'. Schau auch im Spam-Ordner nach.'}
+ catch(e){protokoll.add('Bestätigung: '+e.message);return'Konto angelegt.'}
 });
+$('verifybtn').onclick=()=>busy(async()=>{await token();await sendVerify();return'E-Mail zum Bestätigen ist unterwegs. Schau auch im Spam-Ordner nach.'});
 $('login').onsubmit=e=>{e.preventDefault();signIn('signInWithPassword')};
 $('signup').onclick=()=>{if($('login').reportValidity())signIn('signUp')};
 $('pwreset').onclick=()=>{
@@ -3809,6 +3859,18 @@ async function restoreBackup(file){
  show();handy.onColor(show);
  $('farbnote').textContent=handy.fixedDark?'Dieses Android kennt keine eigene Einstellung für Hell und Dunkel. „Wie das Gerät“ heißt hier dunkel.':'Gilt nur auf diesem Gerät.';
 }
+// ---------- Fehlerprotokoll (gesammelt in start-2.js) ----------
+const logTime=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+const logLine=([a,b,n,t])=>logTime(b)+(n>1?' ('+n+'-mal seit '+logTime(a)+')':'')+': '+t;
+function showLog(){
+ const l=protokoll.list().reverse(),box=$('loglist');
+ box.innerHTML='';
+ for(const x of l)box.append(Object.assign(document.createElement('li'),{textContent:logLine(x)}));
+ box.hidden=$('logacts').hidden=!l.length;$('logempty').hidden=!!l.length;$('logmsg').textContent='';
+}
+$('logbox').addEventListener('toggle',()=>{if($('logbox').open)showLog()});
+$('logclear').onclick=()=>{protokoll.clear();showLog()};
+$('logsave').onclick=()=>handy.saveFile('depot-fehlerprotokoll.txt',[navigator.userAgent,...protokoll.list().reverse().map(logLine)].join('\n'),'text/plain').then(r=>{$('logmsg').textContent=r==='abgebrochen'?'Sichern abgebrochen.':'Protokoll gesichert.'},()=>{$('logmsg').textContent='Die Datei konnte nicht gespeichert werden.'});
 $('bksave').onclick=saveBackup;
 // Android graut Sicherungen sonst aus, wenn die Dateiverwaltung sie nicht als JSON erkennt; geprüft wird der Inhalt ohnehin
 if(handy.app)$('bkfile').accept='*/*';
@@ -3852,7 +3914,7 @@ setInterval(loadClock,3e5);
 // Offline-Start: sw.js selbst nie aus dem Browser-Cache prüfen, damit auch dessen Änderungen sofort ankommen
 // In der Android-App liegen alle Dateien auf dem Gerät, dort wäre der Service Worker überflüssig.
 if(!window.Capacitor&&'serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
-// Ab hier sind alle Knöpfe verbunden. Fehlt das, zeigt start-1.js nach dem Laden eine Meldung.
+// Ab hier sind alle Knöpfe verbunden. Fehlt das, zeigt start-2.js nach dem Laden eine Meldung.
 // Wechselt Hell und Dunkel, während die App offen ist, färben sich auch die Diagramme um
 handy.onColor(()=>{
  readColors();theme();draw();

@@ -1,0 +1,7 @@
+// Hauptabläufe in WebKit (Safari) auf iPhone-Größe. Ohne Firestore-Emulator; Abgleich und Regeln prüft playwright.config.js.
+const {devices}=require('@playwright/test'),base=require('../playwright.config');
+const {defaultBrowserType,...iphone}=devices['iPhone 13'];
+module.exports={...base,testDir:__dirname,outputDir:'../test-results',
+ testMatch:['app.spec.js','ansichten.spec.js','zahlen.spec.js','design.spec.js','netz.spec.js'],
+ use:{...base.use,...iphone,browserName:'webkit'},
+ webServer:{...base.webServer,cwd:require('path').join(__dirname,'..')}};
