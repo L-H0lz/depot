@@ -164,8 +164,8 @@ jobs:
       - name: Dieselbe APK mit einem fremden Schlüssel signieren
         env:
           PROBE: 1
-          KEY_PASSWORD: fremder-schluessel
         run: |
+          export KEY_PASSWORD=$(openssl rand -hex 16)
           keytool -genkeypair -keystore "$RUNNER_TEMP/fremd.p12" -storetype PKCS12 -storepass "$KEY_PASSWORD" -alias fremd -dname CN=Fremd -keyalg RSA -keysize 2048 -validity 30
           KEY_BASE64=$(base64 -w0 "$RUNNER_TEMP/fremd.p12") tools/apk-signieren.sh apk/depot.apk apk/fremd.apk
       - name: Emulator einrichten
