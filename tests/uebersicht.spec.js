@@ -40,11 +40,10 @@ test('Tabelle: Gewinn als Betrag, nach Gewinn sortiert in Prozent, ausgeblendet 
  await expect(last).toContainText('+25 %');
 });
 
-test('Sortierung nach Gewinn: Tippen auf den Gewinn wechselt alle Zeilen zwischen Prozent und Euro',async({device})=>{
+test('Tippen auf den Gewinn wechselt alle Zeilen zwischen Prozent und Euro, in jeder Sortierung',async({device})=>{
  const page=await device({market:market(),storage:{pos:[AAPL,MSFT]}}),row=s=>page.locator(`#list .row[data-sym=${s}]`),won=s=>row(s).locator('.rt>span');
  // Tippt auf die Zahl selbst, wie mit dem Finger
  const tap=async s=>{await won(s).scrollIntoViewIfNeeded();const b=await won(s).boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2)};
- await expect(page.locator('#list .sw:visible')).toHaveCount(0);
  await page.locator('#sort [value=gewinn]').click();
  await expect(won('AAPL')).toHaveText('+25 %');
  await tap('AAPL');
@@ -63,6 +62,17 @@ test('Sortierung nach Gewinn: Tippen auf den Gewinn wechselt alle Zeilen zwische
  await tap('MSFT');
  await expect(won('AAPL')).toHaveText('+25 %');
  await expect(won('MSFT')).toHaveText('+100 %');
+ // Jede Sortierung lässt sich umschalten, und die Wahl gilt auch in den anderen
+ let euro=false;
+ for(const by of ['name','heute','wert','gewinn']){
+  await page.locator(`#sort [value=${by}]`).click();
+  await expect(won('AAPL')).toHaveText(euro?'+200,00 €':'+25 %');
+  await tap('AAPL');
+  euro=!euro;
+  await expect(won('AAPL')).toHaveText(euro?'+200,00 €':'+25 %');
+  await expect(won('MSFT')).toHaveText(euro?'+500,00 €':'+100 %');
+  await expect(page.locator('#chartview')).toBeHidden();
+ }
  // Der Rest der Zeile öffnet weiterhin die Aktie, auch der Wert darüber
  await row('AAPL').locator('.rt b').click();
  await expect(page.locator('#chartview')).toBeVisible();
