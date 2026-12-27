@@ -1,5 +1,5 @@
 // Mehrere Tabs, mehrere Geräte, voller Speicher und beschädigte Einträge dürfen keine Käufe oder Verkäufe kosten
-const {test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download,deletePosition}=require('./helpers');
+const {logout,test,expect,FIRESTORE,firestore,stored,docPath,local,addPosition,openPosition,download,deletePosition}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:2,buy:150},TSLA={sym:'TSLA',name:'Tesla, Inc.',qty:4,buy:100};
 const SALE={id:1,d:'2026-01-05',sym:'TSLA',name:'Tesla, Inc.',qty:1,price:120,buy:100};
 const symbols=a=>a.filter(p=>p.sym).map(p=>p.sym).sort();
@@ -308,7 +308,7 @@ test.describe('Zwei Geräte',()=>{
  test('Anmeldung mit einem anderen Konto vermischt nichts ungefragt',async({device})=>{
   const a=await device({storage:{pos:[AAPL]}});
   await login(a,true);await synced(a);
-  await a.locator('#logout').click();
+  await logout(a);
   await expect(a.locator('#acctmsg')).toContainText('Abgemeldet');
   const b=await device({storage:{pos:[MSFT]}});
   await login(b,true,'zwei@example.com');await synced(b);

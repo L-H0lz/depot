@@ -8,8 +8,9 @@ Der Block steht bewusst in `index.html` und nicht in einer eigenen Datei: `sw.js
 
 1. Im Block `quelle` die Funktion `createSource` durch eine eigene ersetzen, die alle Funktionen unten liefert. Sonst muss nichts geändert werden.
 2. Verlangt die neue Quelle andere Zugangsdaten, unter `settings.fields` andere Feldnamen verwenden. Gespeicherte Alpaca-Schlüssel gelten dann nicht mehr als Zugang.
-3. In `tests/helpers.js` die Funktion `alpaca` und die Live-Verbindung durch einen Nachbau der neuen Quelle ersetzen und `npm test` ausführen. Eine kurze, vollständige Quelle als Vorlage steht in `tests/quelle.spec.js` (`simulated`).
-4. Vor dem Umstieg klären, ob der Anbieter die Anzeige seiner Daten für andere Nutzer erlaubt.
+3. Die Adressen der neuen Quelle oben in `index.html` in der `Content-Security-Policy` unter `connect-src` eintragen und die von Alpaca entfernen. Sonst sperrt der Browser die Abrufe.
+4. In `tests/helpers.js` die Funktion `alpaca` und die Live-Verbindung durch einen Nachbau der neuen Quelle ersetzen und `npm test` ausführen. Eine kurze, vollständige Quelle als Vorlage steht in `tests/quelle.spec.js` (`simulated`).
+5. Vor dem Umstieg klären, ob der Anbieter die Anzeige seiner Daten für andere Nutzer erlaubt.
 
 Auf den Geräten bleiben zwischengespeichert: die Suchliste bis zu eine Woche, die letzten Kurse und die erkannten Splits bis zum nächsten Abruf. Bestand, Verkäufe und Verlauf hängen nicht von der Quelle ab.
 

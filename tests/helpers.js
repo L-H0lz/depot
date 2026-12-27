@@ -178,6 +178,8 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
  // Playwright trennt den Text am Doppelpunkt der Adresse, vollständig steht er nur in stack.
  // Ein wirklich unerlaubter Abruf fällt trotzdem auf: Er steht oben als „Nicht nachgebauter Abruf“.
  page.on('pageerror',e=>{if(!/^Fetch API cannot load \S+ due to access control checks\.?$/.test(String(e.stack||e).split('\n')[0]))problems.push('Fehler in der App: '+(e.stack||e))});
+ // Ruft die App eine Adresse auf, die in ihrer Content-Security-Policy fehlt, sperrt sie der Browser und meldet es nur in der Konsole
+ page.on('console',m=>{if(m.type()==='error'&&/Content.Security.Policy/i.test(m.text()))problems.push('Vom Browser gesperrt: '+m.text())});
  // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
  page.dialogs=[];page.accept=true;
  page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
@@ -268,6 +270,11 @@ async function addPosition(page,sym,qty,buy){
 // sym: Kürzel oder Anfang des Namens
 const openPosition=(page,sym)=>page.locator(`#list [data-sym="${sym}"]`).or(page.locator('#list .row',{hasText:sym})).locator('.pick').click();
 async function deletePosition(page,sym){await openPosition(page,sym);await page.locator('#actEdit').click();await page.locator('#actDel').click();await expect(page.locator('#homeview')).toBeVisible()}
+// Meldet das Konto ab, die Daten bleiben auf dem Gerät
+async function logout(page){
+ await page.locator('#logout').click();
+ await page.locator('#ask').getByRole('button',{name:'Abmelden, Daten behalten',exact:true}).click();
+}
 // Klickt button und liefert die Datei, die dabei gespeichert wird. In der echten App ersetzt dies den Speicherdialog von Android,
 // den tests-android/app.spec.js mit dem Gerät prüft.
 async function download(page,button){
@@ -281,4 +288,4 @@ async function download(page,button){
  return{name:d.suggestedFilename(),text:fs.readFileSync(await d.path(),'utf8')};
 }
 
-module.exports={skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};
+module.exports={logout,skipSignin,download,test,expect,simulate,KEYS,FIRESTORE,firestore,stored,docPath,local,appHtml,SOURCE,addPosition,openPosition,deletePosition};

@@ -7,7 +7,7 @@ test('Die App startet schnell und ohne Fehler',async({page})=>{
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto('');
- await page.waitForFunction('window.depotReady');
+ await page.waitForFunction(()=>window.depotReady);
  await page.locator('#homebtn').click();
  await expect(page.locator('#homeview')).toBeVisible();
  await expect(page.locator('#list')).toContainText('Noch keine Positionen');
