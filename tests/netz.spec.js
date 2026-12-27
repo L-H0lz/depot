@@ -28,7 +28,7 @@ test('Erster Besuch über ein langsames Mobilnetz: nach höchstens 10 Sekunden b
  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:200,downloadThroughput:750*128,uploadThroughput:250*128});
  const t0=Date.now();
  await page.goto('/index.html',{waitUntil:'commit'});
- await page.waitForFunction('window.depotReady');
+ await page.waitForFunction(()=>window.depotReady);
  console.log('Bedienbar nach '+(Date.now()-t0)+' ms');
  expect(Date.now()-t0).toBeLessThan(1e4);
  await context.close();

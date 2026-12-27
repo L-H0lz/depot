@@ -1,5 +1,5 @@
 const {readFileSync}=require('fs');
-const {test,expect,openPosition,local,FIRESTORE}=require('./helpers');
+const {logout,test,expect,openPosition,local,FIRESTORE}=require('./helpers');
 const POS=[{sym:'AAPL',name:'Apple Inc.',qty:10,buy:80}];
 const back=page=>page.evaluate(()=>phone.back());
 const minimized=page=>page.evaluate(()=>phone.calls.filter(c=>c==='App.minimizeApp').length);
@@ -167,7 +167,7 @@ test('Nach der Anmeldung schließt sich das Fenster und kommt erst nach dem Abme
  await expect(page.locator('#list')).toContainText('Apple');
  await expect(popup(page)).toBeHidden();
  await settings(page);
- await page.locator('#logout').click();
+ await logout(page);
  await expect(page.locator('#login')).toBeVisible();
  await page.reload();
  await expect(popup(page)).toBeVisible();

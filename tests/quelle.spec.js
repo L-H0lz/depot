@@ -1,5 +1,5 @@
 // Austauschbare Kursquelle: Die App läuft hier mit simulierten Quellen, Alpaca ist gesperrt. Schnittstelle: docs/kursquelle.md
-const {test,expect,local,appHtml,SOURCE,addPosition,openPosition}=require('./helpers');
+const {logout,test,expect,local,appHtml,SOURCE,addPosition,openPosition}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80};
 
 // Läuft im Browser. Kein eigener Zugang, eigene Fehlertexte. window.sim steuert die Quelle und merkt sich Abrufe.
@@ -44,7 +44,8 @@ const variant=change=>`ctx=>{const s=(${simulated})(ctx);(${change})(s,ctx);retu
 test('Außerhalb des Quellen-Blocks kommt Alpaca nicht vor',()=>{
  const html=appHtml();
  expect(html).toMatch(SOURCE);
- expect(html.replace(SOURCE,'')).not.toMatch(/alpaca|apca/i);
+ // Ausnahme: die erlaubten Adressen in der Content-Security-Policy, siehe docs/kursquelle.md
+ expect(html.replace(SOURCE,'').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,'')).not.toMatch(/alpaca|apca/i);
 });
 
 test('Quelle ohne eigenen Zugang: Start, Kurse, Suche, Name und Einstellungen',async({device})=>{
@@ -127,6 +128,19 @@ test('Quelle mit Kontoanmeldung: Kurse kommen mit der Anmeldung und enden mit ih
  await expect(page.locator('#total')).toHaveText('1.000,00 €');
  await expect(page.locator('#status')).toContainText('Live verbunden');
  expect(await page.evaluate('sim.token.split(".").length')).toBe(3);
- await page.locator('#logout').click();
+ await logout(page);
  await expect(page.locator('#status')).toHaveText('Noch nicht verbunden');
+});
+
+test('Fremde Adressen sperrt der Browser, auch wenn Code in der App sie aufruft',async({device})=>{
+ const page=await device();
+ await page.evaluate(()=>{window.hits=[];document.addEventListener('securitypolicyviolation',e=>hits.push(e.blockedURI))});
+ // Diese Sperre ist hier gewollt und darf den Test nicht scheitern lassen
+ page.removeAllListeners('console');
+ const got=await page.evaluate(async()=>{
+  const r=await fetch('https://boese.example/?k=geheim').then(()=>'durch',()=>'gesperrt');
+  const i=await new Promise(ok=>{const m=new Image();m.onload=()=>ok('durch');m.onerror=()=>ok('gesperrt');m.src='https://boese.example/x.png'});
+  return[r,i,hits.length];
+ });
+ expect(got).toEqual(['gesperrt','gesperrt',2]);
 });

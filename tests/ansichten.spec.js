@@ -1,5 +1,5 @@
 // Ansichten und Einstellungen: Sortierung, Kurs- und Verlaufschart, Watchlist, Firmenlogos, Passwort vergessen, Abmelden
-const {test,expect,FIRESTORE,local,openPosition}=require('./helpers');
+const {logout,test,expect,FIRESTORE,local,openPosition}=require('./helpers');
 const AAPL={sym:'AAPL',name:'Apple Inc.',qty:10,buy:80},MSFT={sym:'MSFT',name:'Microsoft Corporation',qty:2,buy:190},TSLA={sym:'TSLA',name:'Tesla, Inc.',qty:4,buy:200};
 const DAY=864e5;
 const pressed=(page,box)=>page.locator(box+' [aria-pressed=true]').allTextContents();
@@ -117,7 +117,7 @@ test('Abmelden behält die Daten auf dem Gerät und fragt bei offenen Änderunge
  await expect.poll(()=>page.dialogs.join()).toContain('Trotzdem abmelden?');
  await expect(page.locator('#acct')).toBeVisible();
  page.net.offline=false;page.accept=true;
- await page.locator('#logout').click();
+ await logout(page);
  await expect(page.locator('#login')).toBeVisible();
  expect((await local(page,'pos'))[0].qty).toBe(11);
  expect(await local(page,'acct')).toBeFalsy();
