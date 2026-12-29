@@ -106,6 +106,8 @@ function identity(url,body,accounts){
  switch(url.pathname.split(':')[1]){
   case 'signUp':
    if(a)return fail('EMAIL_EXISTS');
+   // Wie Firebase mit Passwortrichtlinie, nur auf Wunsch des Tests
+   if(accounts.strict&&!/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!?._-]).{8,}$/.test(j.password))return fail('PASSWORD_DOES_NOT_MEET_REQUIREMENTS : Missing password requirements: [Password must contain an upper case character]');
    accounts.set(j.email,{uid:'u'+randomUUID(),password:j.password});
    return[200,session(j.email,accounts.get(j.email))];
   case 'signInWithPassword':return a&&a.password===j.password?[200,session(j.email,a)]:fail('INVALID_LOGIN_CREDENTIALS');
