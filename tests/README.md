@@ -38,6 +38,7 @@ Einzelne Tests: `npx playwright test app.spec -g "Nachkauf"`. Für Sync und Rege
 | `ansichten.spec.js` | Sortierung, Charts, Watchlist, Logos, Passwort vergessen, Abmelden |
 | `barrierefrei.spec.js` | Jede Ansicht in Hell und Dunkel gegen die Regeln der WCAG 2.1 AA |
 | `netz.spec.js` | Erster Besuch über ein langsames Netz |
+| `robust.spec.js` | Doppeltes Tippen, ausbleibende Antworten, gelöschtes Konto auf einem zweiten Gerät, falsche Uhr, unbrauchbare Eingaben |
 | `protokoll.spec.js` | Fehlerprotokoll, E-Mail-Adresse bestätigen, Hinweise zum Datenschutz |
 | `alte-browser.spec.js` | Schreibweisen und Funktionen für alte Browser (ab Chromium 66), Meldung bei gescheitertem Start |
 | `simulation.spec.js` | Simulation: Rechenkern gegen bekannte Ergebnisse, Anzeige, Depotprognose mit Risikobeitrag, Kaufvorschau, Zoom, Bereich „Analysen“, eigene Werte im Konto und in der Sicherung |
