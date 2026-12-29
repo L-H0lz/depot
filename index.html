@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur diese Adressen darf die App aufrufen. Ein neuer Dienst muss hier dazu, sonst sperrt ihn der Browser. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.logo.dev; connect-src 'self' https://data.alpaca.markets https://paper-api.alpaca.markets wss://stream.data.alpaca.markets https://api.frankfurter.dev https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.logo.dev; connect-src 'self' https://data.alpaca.markets https://paper-api.alpaca.markets wss://stream.data.alpaca.markets https://api.frankfurter.dev https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Depot">
@@ -72,6 +72,7 @@ input,textarea{width:100%}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent)}
 ::-webkit-input-placeholder{color:var(--mute)}::placeholder{color:var(--mute);opacity:1}
 button{background:var(--soft);border:0;border-radius:14px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .25s var(--ease),background-color .2s,color .2s,opacity .2s}
+button[aria-busy=true]{opacity:.5}
 button:active{transform:scale(.97);opacity:.8;transition-duration:.08s}
 button:focus,summary:focus,a:focus{outline:0}
 .keys button:focus,.keys summary:focus,.keys a:focus,.keys input[type=range]:focus{outline:2px solid var(--accent);outline-offset:2px}
@@ -723,12 +724,13 @@ h1,#cprice{font-size:3.25rem}
 // ctx.access() = eingetragener Zugang oder null, ctx.signedIn() = im Konto angemeldet, ctx.idToken() = Promise mit dem Firebase-Ausweis
 const createSource=ctx=>{
  const DATA='https://data.alpaca.markets/',TRADE='https://paper-api.alpaca.markets/v2/',LIVE='wss://stream.data.alpaca.markets/v2/iex';
- const auth=()=>{const a=ctx.access();return{headers:{'APCA-API-KEY-ID':a.key,'APCA-API-SECRET-KEY':a.secret}}};
+ // Jeder Abruf hat eine Zeitgrenze: Eine tote Verbindung hielte sonst alles auf, was auf die Antwort wartet
+ const auth=ms=>{const a=ctx.access();return{headers:{'APCA-API-KEY-ID':a.key,'APCA-API-SECRET-KEY':a.secret},signal:AbortSignal.timeout(ms||6e4)}};
  async function api(path){
   let r;
   try{r=await fetch(DATA+'v2/stocks/'+path,auth())}catch{throw Error('Alpaca nicht erreichbar')}
   if(!r.ok)throw Object.assign(Error(r.status==401||r.status==403?'Zugang abgelehnt, Schlüssel prüfen':'Alpaca-Fehler '+r.status),{http:r.status});
-  return r.json();
+  try{return await r.json()}catch{throw Error('Alpaca nicht erreichbar')}
  }
  // Zeitstempel mit Nanosekunden kann nicht jeder Browser lesen
  const time=t=>Date.parse(String(t).replace(/(\.\d{3})\d+/,'$1'))||0;
@@ -759,7 +761,7 @@ const createSource=ctx=>{
   },
   ready:()=>!!ctx.access(),
   async clock(){
-   const r=await fetch(TRADE+'clock',auth());
+   const r=await fetch(TRADE+'clock',auth(15e3));
    if(!r.ok)return null;
    const j=await r.json();
    return{open:j.is_open,nextOpen:time(j.next_open),nextClose:time(j.next_close)};
@@ -817,7 +819,7 @@ const createSource=ctx=>{
    return(await r.json()).filter(a=>a.tradable&&a.exchange!=='OTC').map(a=>[a.symbol,cleanName(a.name)]);
   },
   async companyName(sym){
-   const r=await fetch(TRADE+'assets/'+sym,auth());
+   const r=await fetch(TRADE+'assets/'+sym,auth(1e4));
    if(r.status===404)return null;
    return r.ok?cleanName((await r.json()).name):'';
   },
@@ -825,7 +827,7 @@ const createSource=ctx=>{
    const out=[];
    let tok='';
    for(let n=0;n<10;n++){
-    const r=await fetch(DATA+'v1/corporate-actions?symbols='+syms.join(',')+'&types=forward_split,reverse_split&start='+from+'&end='+to+'&limit=1000'+(tok?'&page_token='+encodeURIComponent(tok):''),{...auth(),signal:AbortSignal.timeout(8000)});
+    const r=await fetch(DATA+'v1/corporate-actions?symbols='+syms.join(',')+'&types=forward_split,reverse_split&start='+from+'&end='+to+'&limit=1000'+(tok?'&page_token='+encodeURIComponent(tok):''),auth(8000));
     // Abgelehnt: der Alpaca-Zugang enthält diese Daten nicht
     if(r.status===401||r.status===403)throw Object.assign(Error('Alpaca gibt für diesen Zugang keine Splits heraus. Bitte Stückzahl und Kaufkurs nach einem Split selbst anpassen.'),{code:'DENIED'});
     if(!r.ok)throw Error('Alpaca-Fehler '+r.status);
@@ -1557,7 +1559,7 @@ function saveView(){
 }
 function restoreView(){
  const v=views[shown];
- if(!v)return chart.timeScale().fitContent();
+ if(!v||![v.from,v.to].every(Number.isFinite))return chart.timeScale().fitContent();
  chart.timeScale().setVisibleLogicalRange({from:v.from+bars.length,to:v.to+bars.length});
  // Gespeicherten Preisbereich nur nutzen, wenn der aktuelle Kurs darin liegt
  const c=bars[bars.length-1].c*rate;
@@ -1665,7 +1667,7 @@ async function loadPrices(){
 async function loadRate(){
  clearTimeout(rateTimer);rateTry=Date.now();
  try{
-  const j=await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')).json(),r=j.rates.EUR;
+  const j=await (await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR',{signal:AbortSignal.timeout(2e4)})).json(),r=j.rates.EUR;
   if(!(r>0))throw 0;
   const old=rate;
   rate=r;rateDate=isDate(j.date)?j.date:null;rateErr=false;
@@ -1746,14 +1748,17 @@ let hist=compact(read('hist')),hchart,hv,hc,hrange=load('hrange','1w'),hmode=loa
 // Depotverlauf auf festem 10-Minuten-Raster: ein Punkt je Zeitfenster, der Messwert nahe der Rastermarke gewinnt
 const SLOT=6e5;
 let lastRec=0,lastBackfill=0;
+// Ging die Uhr eines Geräts einmal vor, liegen Punkte in der Zukunft. Sie dürfen weder die Aufzeichnung anhalten noch die Anzeige strecken.
+// Gelöscht werden sie nicht: Es könnte auch die Uhr dieses Geräts nachgehen.
+const histUntil=ms=>{const end=Date.now()+ms;return hist.filter(p=>p.t<=end)};
 function record(v,c){
  pull(['hist']);
- const now=Date.now(),slot=Math.round(now/SLOT)*SLOT,l=hist[hist.length-1];
+ const now=Date.now(),slot=Math.round(now/SLOT)*SLOT,known=histUntil(36e5),later=hist.filter(p=>p.t>now+36e5),l=known[known.length-1];
  if(l&&l.t>slot)return;
  if(l&&l.t===slot&&(now-lastRec<15000||Math.abs(now-slot)>=Math.abs(((l.o==null?1e15:l.o))-slot)))return;
  lastRec=now;
  const pt={t:slot,v:Math.round(v*100)/100,c:Math.round(c*100)/100,o:now};
- hist=compact(l&&l.t===slot?[...hist.slice(0,-1),pt]:[...hist,pt]);
+ hist=compact([...(l&&l.t===slot?known.slice(0,-1):known),pt,...later]);
  save('hist',hist);drawHist(false);histChanged();
 }
 // Lücken (App war zu) schließen: 10-Minuten-Kurse der Positionen holen und den Depotwert nachrechnen.
@@ -1834,6 +1839,7 @@ function showHNote(){$('hnote').textContent=hpause||(hmode===CMP?cmpNote:hcount<
 // Gewinnkurve: Wert minus Einstand plus alles bis dahin Realisierte. Ein Kauf hebt Wert und Einstand gleich stark, ein Verkauf macht aus
 // Buchgewinn realisierten Gewinn: Beides verschiebt die Kurve nicht, nur Kursänderungen tun das.
 function profitPoints(){
+ const hist=histUntil(SLOT);
  // Wegen des 10-Minuten-Rasters kann der erste Punkt nach einem Verkauf eine frühere Uhrzeit tragen: Es zählt der Punkt, an dem der Einstand fiel
  const cuts=sales.map(x=>{
   let at=x.id,most=.02;
@@ -1902,7 +1908,7 @@ async function loadPriceData(syms,run){
  // Der laufende Tag fehlt absichtlich: Sein Schlusskurs steht noch nicht fest
  const past=a=>a.filter(x=>x[0]<today),before=n=>new Date(Date.parse(today)-n*864e5).toISOString().slice(0,10);
  const loadFx=async()=>{
-  const r=await fetch('https://api.frankfurter.dev/v1/2015-12-22..'+today+'?base=USD&symbols=EUR').catch(()=>null);
+  const r=await fetch('https://api.frankfurter.dev/v1/2015-12-22..'+today+'?base=USD&symbols=EUR',{signal:AbortSignal.timeout(6e4)}).catch(()=>null);
   if(!r||!r.ok)throw Error('Die früheren Wechselkurse sind gerade nicht abrufbar.');
   const rows=Object.entries((await r.json()).rates||{}).map(([d,x])=>[d,x.EUR]).filter(x=>x[1]>0).sort((a,b)=>a[0]<b[0]?-1:1);
   if(rows.length<800)throw Error('Die früheren Wechselkurse sind unvollständig.');
@@ -2045,7 +2051,7 @@ function drawHist(fit){
  if(!hchart)return;
  if(hmode===CMP)return drawCmp(fit);
  const days={'1d':1,'1w':7,'1m':30,'1y':365}[hrange],from=days?Date.now()-days*864e5:0;
- const profit=hmode==='gewinn',d=(profit?profitPoints():hist).filter(p=>p.t>=from),ret=profit&&hide?returnPoints(d):null;
+ const profit=hmode==='gewinn',d=(profit?profitPoints():histUntil(SLOT)).filter(p=>p.t>=from),ret=profit&&hide?returnPoints(d):null;
  const val=(p,i,k)=>profit?(k==='c'?0:ret?ret[i]:Math.round(p.g*100)/100):hide?(k==='v'&&p.c>0?(p.v/p.c-1)*100:0):p[k];
  const pt=k=>d.map((p,i)=>({time:local(Math.floor(p.t/1000)),value:val(p,i,k)}));
  const pv=asc(pt('v'));
@@ -3012,7 +3018,18 @@ function readNum(raw){
  const v=raw.trim(),out=[];
  if(/^[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(v))out.push(Number(v.replace(/\./g,'').replace(',','.')));
  if(/^(\d+[.,]?\d*|[.,]\d+)$/.test(v))out.push(Number(v.replace(',','.')));
- return out;
+ return out.filter(isFinite);
+}
+// Speichern kann auf eine Rückfrage oder eine Antwort aus dem Netz warten. Ein zweites Tippen darf den Eintrag dann nicht doppelt anlegen
+function onSave(id,fn){
+ let busy=false;
+ $(id).onsubmit=async e=>{
+  e.preventDefault();
+  if(busy)return;
+  const f=e.target,b=f.querySelector('button');
+  busy=true;b.setAttribute('aria-busy','true');
+  try{await fn(f)}finally{busy=false;b.removeAttribute('aria-busy')}
+ };
 }
 // Liefert die Zahl, NaN bei ungültiger Eingabe oder null bei Abbruch der Rückfrage
 async function askNum(label,raw){
@@ -3178,10 +3195,9 @@ async function addWatch(raw){
  render();loadPrices();subscribe();
  return true;
 }
-$('add').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(f.sym.value,f.qty.value,f.buy.value,f.fee.value)){f.reset();closeAdd()}};
-$('goal').onsubmit=async e=>{
- e.preventDefault();
- const s=sym,raw=e.target.elements.target.value.replace(/[+%€\s]/g,''),pct=e.target.elements.unit.value==='pct';
+onSave('add',async f=>{if(await addPos(f.sym.value,f.qty.value,f.buy.value,f.fee.value)){f.reset();closeAdd()}});
+onSave('goal',async f=>{
+ const s=sym,raw=f.elements.target.value.replace(/[+%€\s]/g,''),pct=f.elements.unit.value==='pct';
  if(!pos.some(x=>x.sym===s))return alert('Bitte zuerst eine Position anlegen.');
  if(raw&&!(readNum(raw)[0]>0))return alert('Bitte eine positive Zahl eingeben, '+NUM_HINT);
  const t=raw?await askNum('Kursziel',raw):0;
@@ -3191,7 +3207,7 @@ $('goal').onsubmit=async e=>{
  if(t===null||!p)return;
  p.target=raw&&!pct?t:undefined;p.pct=raw&&pct?t:undefined;
  if(savePos()){showForm(null);render()}
-};
+});
 function openAdd(){$('modal').hidden=false;$('add').elements.sym.focus();checkBuy()}
 function closeAdd(){$('modal').hidden=true;checkBuy()}
 $('addbtn').onclick=openAdd;
@@ -3264,9 +3280,9 @@ $('actDel').onclick=()=>{
 $('actEdit').onclick=()=>{fillEdit();showInput();toggleForm('editbox')};
 $('posinfo').onclick=e=>{if(e.target.id==='setgoal'){fillEdit();showForm('editbox');$('goal').elements.target.focus()}};
 $('actDiv').onclick=()=>{const f=$('dform');f.reset();f.elements.date.max=f.elements.date.value=today();toggleForm('dform')};
-$('dform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addDiv(sym,f.elements.amount.value,f.elements.date.value)){f.reset();f.hidden=true}};
-$('sform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await sellPos(sym,f.elements.qty.value,f.elements.price.value,f.elements.fee.value,f.elements.date.value)){f.reset();f.hidden=true}};
-$('eform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editPos(sym,f.elements))showForm(null)};
+onSave('dform',async f=>{if(await addDiv(sym,f.elements.amount.value,f.elements.date.value)){f.reset();f.hidden=true}});
+onSave('sform',async f=>{if(await sellPos(sym,f.elements.qty.value,f.elements.price.value,f.elements.fee.value,f.elements.date.value)){f.reset();f.hidden=true}});
+onSave('eform',async f=>{if(await editPos(sym,f.elements))showForm(null)});
 $('actWatch').onclick=()=>{
  const w=watch.find(x=>x.sym===sym);
  if(!w)return addWatch(sym);
@@ -3276,7 +3292,7 @@ $('actWatch').onclick=()=>{
  viewed={sym:w.sym,name:w.name};
  render();subscribe();
 };
-$('qform').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await addPos(sym,f.qty.value,f.buy.value,f.fee.value)){f.reset();f.hidden=true}};
+onSave('qform',async f=>{if(await addPos(sym,f.qty.value,f.buy.value,f.fee.value)){f.reset();f.hidden=true}});
 $('lform').onsubmit=e=>{
  e.preventDefault();
  const v=e.target.elements.lkey.value.trim();
@@ -3293,7 +3309,10 @@ $('lform').onsubmit=e=>{
 }
 $('keys').onsubmit=e=>{
  e.preventDefault();
- keys=Object.fromEntries(source.settings.fields.map(f=>[f.name,e.target.elements[f.name].value.trim()]));save('keys',keys);
+ const typed=Object.fromEntries(source.settings.fields.map(f=>[f.name,e.target.elements[f.name].value.trim()]));
+ // Der Browser verweigert solche Schlüssel beim Abruf, und die App meldete fälschlich ein Verbindungsproblem
+ if(Object.values(typed).some(v=>!/^[\x21-\x7e]+$/.test(v)))return alert('Im Schlüssel stecken Leerzeichen, Umlaute oder unsichtbare Zeichen. Bitte noch einmal kopieren.');
+ keys=typed;save('keys',keys);
  rejected.clear();dailyCache.clear();sparks={};sparkTry.clear();priceErr='';priceOk=0;notice='';
  e.target.reset();setView('home');start();
 };
@@ -3312,12 +3331,18 @@ function store(){
  pos=read('pos');sales=read('sales');divs=read('divs');simCfg=read('simcfg');
  return false;
 }
+// Ohne diese Bitte darf der Browser die Daten der Seite löschen, wenn das Gerät voll ist. Firefox fragt dafür nach, darum dort erst beim Speichern
+let kept=false;
+function keepStorage(){
+ if(kept||handy.app||!pos.length||!navigator.storage||!navigator.storage.persist)return;
+ kept=true;navigator.storage.persist().catch(()=>{});
+}
 const notSaved=()=>alert('Nicht gespeichert. '+FULL+' Deine Eingabe wurde nicht übernommen.');
 function savePos(){
  if(!store()){render();notSaved();return false}
  dropAsk();drawHist(false);
  syncSt.dirty=true;saveSync();
- syncSoon();
+ syncSoon();keepStorage();
  return true;
 }
 function saveWatch(){
@@ -3327,10 +3352,13 @@ function saveWatch(){
 }
 function syncSoon(){clearTimeout(syncTimer);syncTimer=setTimeout(sync,400)}
 const ERR={EMAIL_EXISTS:'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',INVALID_LOGIN_CREDENTIALS:'E-Mail oder Passwort stimmt nicht.',EMAIL_NOT_FOUND:'E-Mail oder Passwort stimmt nicht.',INVALID_PASSWORD:'E-Mail oder Passwort stimmt nicht.',INVALID_EMAIL:'Diese E-Mail-Adresse ist ungültig.',WEAK_PASSWORD:'Das Passwort ist zu schwach.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'Das Passwort erfüllt die Vorgaben nicht.',TOO_MANY_ATTEMPTS_TRY_LATER:'Zu viele Versuche. Bitte später noch einmal.',USER_DISABLED:'Dieses Konto ist gesperrt.',OPERATION_NOT_ALLOWED:'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht aktiviert.',ADMIN_ONLY_OPERATION:'Neue Konten sind in deinem Firebase-Projekt abgeschaltet.',CONFIGURATION_NOT_FOUND:'In Firebase ist „Authentication“ noch nicht eingerichtet.',API_KEY_INVALID:'Der Firebase-Schlüssel stimmt nicht.',PERMISSION_DENIED:'Firebase verweigert den Zugriff. Bitte die Firestore-Regeln prüfen.',NOT_FOUND:'In Firebase ist noch keine Firestore-Datenbank angelegt.',RESOURCE_EXHAUSTED:'Das kostenlose Firebase-Kontingent ist für heute verbraucht.'};
-async function call(url,opt){
+// Mit Zeitgrenze: Bliebe eine Antwort aus, stünde der Abgleich sonst bis zum Neustart still
+async function call(url,init){
+ const away=()=>Object.assign(Error('Keine Verbindung zum Konto-Dienst.'),{code:'OFFLINE'});
  let r,j;
- try{r=await fetch(url,opt)}catch{throw Object.assign(Error('Keine Verbindung zum Konto-Dienst.'),{code:'OFFLINE'})}
- try{j=await r.json()}catch{j={}}
+ try{r=await fetch(url,{...init,signal:AbortSignal.timeout(3e4)})}catch{throw away()}
+ // Eine abgebrochene Antwort ist keine leere Antwort
+ try{j=await r.json()}catch{if(r.ok)throw away();j={}}
  if(r.ok)return j;
  const e=j.error||{},raw=String(e.message||''),code=[raw.split(/[ :]/)[0],(e.details==null?undefined:(e.details.find==null?undefined:opt(e.details.find(d=>d.reason),o=>o.reason))),e.status].find(c=>ERR[c])||e.status||raw||'HTTP '+r.status;
  throw Object.assign(Error(ERR[code]||'Konto-Dienst meldet: '+(raw||code)),{code,http:r.status,raw});
@@ -3559,6 +3587,12 @@ async function syncOnce(){
    if(c==='b')return clear();
    keepEx();syncSt={uid:null,t:null,dirty:true};saveSync();
   };
+  // Hier lag schon ein Stand: Wurde das Konto auf einem anderen Gerät gelöscht, gilt der alte Ausweis noch bis zu einer Stunde.
+  // Ein neuer Ausweis klärt das. Sonst stünden die Daten nach dem Löschen wieder im Netz, und niemand könnte sie mehr entfernen.
+  if(syncSt.uid===who.uid&&syncSt.t){
+   idTok=null;await token();refresh();
+   if(acct!==who)return;
+  }
   syncSt={uid:who.uid,t:null,dirty:true,lost:true};
   return upload(null);
  }
@@ -3855,12 +3889,14 @@ $('fbform').onsubmit=e=>{
 // Ändert sich die Form so, dass alte Dateien anders gelesen werden müssen, BK_FORMAT erhöhen und alte Formate in readBackup umwandeln.
 // read = strenge Prüfung wie beim Konto, ok = zusätzliche Bedingung je Eintrag
 const BK_FORMAT=1;
+// Eine Nummer außerhalb der gültigen Zeitpunkte ließe spätere Einträge dieselbe Nummer bekommen
+const bkDated=x=>!isNaN(Date.parse(x.d))&&x.id<864e13;
 const BK={
  pos:{now:()=>pos,pack:cleanPos,read:cleanPos},
- sales:{now:()=>sales,pack:packSales,read:a=>readStand(JSON.stringify([{sales:a}])).sales,ok:x=>!isNaN(Date.parse(x.d))},
- divs:{now:()=>divs,pack:packDivs,read:a=>readStand(JSON.stringify([{sales:[],div:a}])).divs,ok:x=>!isNaN(Date.parse(x.d))},
+ sales:{now:()=>sales,pack:packSales,read:a=>readStand(JSON.stringify([{sales:a}])).sales,ok:x=>bkDated(x)},
+ divs:{now:()=>divs,pack:packDivs,read:a=>readStand(JSON.stringify([{sales:[],div:a}])).divs,ok:x=>bkDated(x)},
  watch:{now:()=>watch,pack:cleanWatch,read:cleanWatch},
- hist:{now:()=>hist,pack:packHist,read:unpackHist,ok:p=>p.t>0&&p.t<Date.now()+864e5},
+ hist:{now:()=>histUntil(864e5),pack:packHist,read:unpackHist,ok:p=>p.t>0&&p.t<Date.now()+864e5},
  // Steht nur in der Datei, wenn etwas eingestellt wurde; sonst bliebe sie für ältere App-Versionen unlesbar
  sim:{optional:true,now:()=>simCfg?[simCfg]:[],pack:a=>a.map(packSim),read:a=>a.map(unpackSim).filter(Boolean)}
 };
@@ -3985,6 +4021,7 @@ applyHide();
 $('wsort').value=wsortBy;
 showWarn();
 render();loadRate();start();sync();
+if(!/Firefox/.test(navigator.userAgent))keepStorage();
 setInterval(()=>{
  // Im Hintergrund seltener abfragen, damit der Verlauf weiterläuft
  if(!document.hidden||Date.now()-priceOk>12e4)loadPrices();

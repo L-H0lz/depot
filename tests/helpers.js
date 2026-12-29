@@ -181,7 +181,8 @@ async function simulate(context,page,{accounts=new Map(),problems=[],source,mark
  // Ein wirklich unerlaubter Abruf fällt trotzdem auf: Er steht oben als „Nicht nachgebauter Abruf“.
  page.on('pageerror',e=>{if(!/^Fetch API cannot load \S+ due to access control checks\.?$/.test(String(e.stack||e).split('\n')[0]))problems.push('Fehler in der App: '+(e.stack||e))});
  // Ruft die App eine Adresse auf, die in ihrer Content-Security-Policy fehlt, sperrt sie der Browser und meldet es nur in der Konsole
- page.on('console',m=>{if(m.type()==='error'&&/Content.Security.Policy/i.test(m.text()))problems.push('Vom Browser gesperrt: '+m.text())});
+ // Browser vor Chromium 75 kennen script-src-attr nicht und melden das; der Rest der Regel gilt dort trotzdem
+ page.on('console',m=>{if(m.type()==='error'&&/Content.Security.Policy/i.test(m.text())&&!/^Unrecognized Content-Security-Policy directive/.test(m.text()))problems.push('Vom Browser gesperrt: '+m.text())});
  // Meldungen (alert, confirm) landen in page.dialogs und werden bestätigt, solange page.accept true ist
  page.dialogs=[];page.accept=true;
  page.on('dialog',d=>{page.dialogs.push(d.message());return page.accept?d.accept():d.dismiss()});
