@@ -463,7 +463,8 @@ h1,#cprice{font-size:3.25rem}
 </form>
 <form id="login" hidden>
 <input name="email" type="email" placeholder="E-Mail" aria-label="E-Mail" autocomplete="username" required>
-<input name="pw" type="password" placeholder="Passwort (mindestens 8 Zeichen)" aria-label="Passwort" autocomplete="current-password" minlength="8" required>
+<input name="pw" type="password" placeholder="Passwort (mindestens 8 Zeichen)" aria-label="Passwort" autocomplete="current-password" minlength="8" aria-describedby="pwrules" required>
+<small id="pwrules"></small>
 <button name="in">Anmelden</button>
 <button name="up" id="signup" type="button">Neues Konto anlegen</button>
 <div><button id="pwreset" type="button" class="link">Passwort vergessen</button><button id="fbreset" type="button" class="link">Konto-Dienst ändern</button></div>
@@ -3350,7 +3351,7 @@ function saveWatch(){
  return true;
 }
 function syncSoon(){clearTimeout(syncTimer);syncTimer=setTimeout(sync,400)}
-const ERR={EMAIL_EXISTS:'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',INVALID_LOGIN_CREDENTIALS:'E-Mail oder Passwort stimmt nicht.',EMAIL_NOT_FOUND:'E-Mail oder Passwort stimmt nicht.',INVALID_PASSWORD:'E-Mail oder Passwort stimmt nicht.',INVALID_EMAIL:'Diese E-Mail-Adresse ist ungültig.',WEAK_PASSWORD:'Das Passwort ist zu schwach.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'Das Passwort erfüllt die Vorgaben deines Firebase-Projekts nicht.',TOO_MANY_ATTEMPTS_TRY_LATER:'Zu viele Versuche. Bitte später noch einmal.',USER_DISABLED:'Dieses Konto ist gesperrt.',OPERATION_NOT_ALLOWED:'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht aktiviert.',ADMIN_ONLY_OPERATION:'Neue Konten sind in deinem Firebase-Projekt abgeschaltet.',CONFIGURATION_NOT_FOUND:'In Firebase ist „Authentication“ noch nicht eingerichtet.',API_KEY_INVALID:'Der Firebase-Schlüssel stimmt nicht.',PERMISSION_DENIED:'Firebase verweigert den Zugriff. Bitte die Firestore-Regeln prüfen.',NOT_FOUND:'In Firebase ist noch keine Firestore-Datenbank angelegt.',RESOURCE_EXHAUSTED:'Das kostenlose Firebase-Kontingent ist für heute verbraucht.'};
+const ERR={EMAIL_EXISTS:'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',INVALID_LOGIN_CREDENTIALS:'E-Mail oder Passwort stimmt nicht.',EMAIL_NOT_FOUND:'E-Mail oder Passwort stimmt nicht.',INVALID_PASSWORD:'E-Mail oder Passwort stimmt nicht.',INVALID_EMAIL:'Diese E-Mail-Adresse ist ungültig.',WEAK_PASSWORD:'Das Passwort ist zu schwach.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'Das Passwort erfüllt die Vorgaben nicht.',TOO_MANY_ATTEMPTS_TRY_LATER:'Zu viele Versuche. Bitte später noch einmal.',USER_DISABLED:'Dieses Konto ist gesperrt.',OPERATION_NOT_ALLOWED:'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht aktiviert.',ADMIN_ONLY_OPERATION:'Neue Konten sind in deinem Firebase-Projekt abgeschaltet.',CONFIGURATION_NOT_FOUND:'In Firebase ist „Authentication“ noch nicht eingerichtet.',API_KEY_INVALID:'Der Firebase-Schlüssel stimmt nicht.',PERMISSION_DENIED:'Firebase verweigert den Zugriff. Bitte die Firestore-Regeln prüfen.',NOT_FOUND:'In Firebase ist noch keine Firestore-Datenbank angelegt.',RESOURCE_EXHAUSTED:'Das kostenlose Firebase-Kontingent ist für heute verbraucht.'};
 // Mit Zeitgrenze: Bliebe eine Antwort aus, stünde der Abgleich sonst bis zum Neustart still
 async function call(url,init){
  const away=()=>Object.assign(Error('Keine Verbindung zum Konto-Dienst.'),{code:'OFFLINE'});
@@ -3774,9 +3775,30 @@ async function busy(fn){
  try{note(await fn()||'')}catch(e){note(e.message);protokoll.add('Konto: '+e.message)}
  bs.forEach(b=>b.disabled=false);acctBusy=false;
 }
+// Vorgaben für neue Passwörter, wie in Firebase unter Authentication > Einstellungen > Passwortrichtlinie eingestellt. Ändern sie sich dort, hier
+// anpassen. Entscheiden tut Firebase: Die App zeigt sie nur an und sperrt nichts, damit eine Lockerung dort sofort gilt.
+// Umlaute zählen nicht als Buchstaben, und als Sonderzeichen gelten nur die, die Firebase nennt (zum Beispiel nicht + und =).
+const PW_RULES=[['mindestens 8 Zeichen',/^.{8,}$/],['ein Großbuchstabe',/[A-Z]/],['ein Kleinbuchstabe',/[a-z]/],['eine Ziffer',/[0-9]/],['ein Sonderzeichen wie ! ? . - _',/[\^$*.[\]{}()?"!@#%&\/\\,><':;|_~`-]/]];
+const pwMissing=pw=>PW_RULES.filter(r=>!r[1].test(pw)).map(r=>r[0]);
+function showPwRules(){
+ const miss=pwMissing($('login').elements.pw.value),box=$('pwrules');
+ box.textContent='Für ein neues Konto braucht das Passwort: ';
+ PW_RULES.forEach(([t],i)=>{
+  const e=document.createElement('span'),ok=!miss.includes(t);
+  e.style.whiteSpace='nowrap';if(ok)e.className='up';
+  e.textContent=(ok?'✓ ':'○ ')+t;
+  box.append(e,i<PW_RULES.length-1?', ':'');
+ });
+}
+$('login').elements.pw.addEventListener('input',showPwRules);
+$('login').addEventListener('reset',()=>setTimeout(showPwRules));
+showPwRules();
 const signIn=mode=>busy(async()=>{
  const f=$('login'),email=f.elements.email.value.trim(),password=f.elements.pw.value;
- const j=await idp(mode,{email,password,returnSecureToken:true});
+ const j=await idp(mode,{email,password,returnSecureToken:true}).catch(e=>{
+  const miss=e.code==='PASSWORD_DOES_NOT_MEET_REQUIREMENTS'?pwMissing(password):[];
+  throw miss.length?Error('Dem Passwort fehlt noch: '+miss.join(', ')+'.'+(mode==='signUp'?'':' Setze über „Passwort vergessen“ ein neues.')):e;
+ });
  acct={uid:j.localId,email:j.email||email,refresh:j.refreshToken};save('acct',acct);setTok(j);
  f.reset();showAcct('');
  sync();

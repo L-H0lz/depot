@@ -102,6 +102,24 @@ test('Passwort vergessen: erst E-Mail verlangen, dann bestätigen',async({device
  await expect(page.locator('#acctmsg')).toContainText('E-Mail zum Zurücksetzen unterwegs');
 });
 
+test('Neues Konto: Vorgaben für das Passwort stehen da, werden abgehakt und bei Ablehnung genannt',async({device})=>{
+ const page=await device(),rules=page.locator('#pwrules'),pw=page.locator('#login [name=pw]');
+ page.accounts.strict=true;
+ await page.locator('#setbtn').click();
+ await expect(rules.locator('span')).toHaveText(['○ mindestens 8 Zeichen','○ ein Großbuchstabe','○ ein Kleinbuchstabe','○ eine Ziffer','○ ein Sonderzeichen wie ! ? . - _']);
+ await page.locator('#login [name=email]').fill('test@example.com');
+ await pw.fill('äpfel+birne1');
+ await expect(rules).toContainText('✓ mindestens 8 Zeichen');
+ // Ein + zählt bei Firebase nicht als Sonderzeichen
+ await expect(rules).toContainText('○ ein Sonderzeichen');
+ await page.locator('#signup').click();
+ await expect(page.locator('#acctmsg')).toHaveText('Dem Passwort fehlt noch: ein Großbuchstabe, ein Sonderzeichen wie ! ? . - _.');
+ // Die Eingabe bleibt zum Ergänzen stehen
+ await expect(pw).toHaveValue('äpfel+birne1');
+ await pw.fill('Test-'+Date.now());
+ await expect(rules).not.toContainText('○');
+});
+
 test('Abmelden behält die Daten auf dem Gerät und fragt bei offenen Änderungen',async({device})=>{
  test.skip(!FIRESTORE,'Firestore-Emulator läuft nicht: bitte mit „npm test“ starten');
  const page=await device({storage:{pos:[AAPL]}});
